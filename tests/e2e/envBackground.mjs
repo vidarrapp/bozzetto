@@ -282,19 +282,27 @@ export const suites = {
           }
         return sum / cnt;
       }, name);
-    // Along the band's row-averaged profile, where the fixed dither noise has averaged out.
+    // Sharpness after a 3 x 3 average, where the fixed dither noise has mostly gone out.
     const profGrad = (name) =>
       page.evaluate((n) => {
         const { w, data } = window.__shots[n];
-        let prev = null;
-        let sum = 0;
-        for (let x = 10; x < w - 10; x++) {
+        const at = (x, y) => {
           let a = 0;
-          for (let y = 12; y < 70; y++) a += data[(y * w + x) * 4] + data[(y * w + x) * 4 + 1] + data[(y * w + x) * 4 + 2];
-          if (prev !== null) sum += Math.abs(a - prev) / 174;
-          prev = a;
-        }
-        return sum / (w - 21);
+          for (let dy = -1; dy <= 1; dy++)
+            for (let dx = -1; dx <= 1; dx++) {
+              const i = ((y + dy) * w + x + dx) * 4;
+              a += data[i] + data[i + 1] + data[i + 2];
+            }
+          return a / 27;
+        };
+        let sum = 0;
+        let cnt = 0;
+        for (let y = 12; y < 70; y += 2)
+          for (let x = 10; x < w - 10; x++) {
+            sum += Math.abs(at(x + 1, y) - at(x, y));
+            cnt++;
+          }
+        return sum / cnt;
       }, name);
     const gSharp = await profGrad('b0');
     const g01 = await profGrad('b01');
