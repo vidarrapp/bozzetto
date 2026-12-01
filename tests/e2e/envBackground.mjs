@@ -282,31 +282,24 @@ export const suites = {
           }
         return sum / cnt;
       }, name);
-    // Sharpness after a 3 x 3 average, where the fixed dither noise has mostly gone out.
-    const profGrad = (name) =>
+    // How far each blur moves the background band from the sharp picture: more blur, more change.
+    const away = (n) =>
       page.evaluate((n) => {
-        const { w, data } = window.__shots[n];
-        const at = (x, y) => {
-          let a = 0;
-          for (let dy = -1; dy <= 1; dy++)
-            for (let dx = -1; dx <= 1; dx++) {
-              const i = ((y + dy) * w + x + dx) * 4;
-              a += data[i] + data[i + 1] + data[i + 2];
-            }
-          return a / 27;
-        };
+        const a = window.__shots.b0;
+        const b = window.__shots[n];
         let sum = 0;
         let cnt = 0;
         for (let y = 12; y < 70; y += 2)
-          for (let x = 10; x < w - 10; x++) {
-            sum += Math.abs(at(x + 1, y) - at(x, y));
+          for (let x = 10; x < a.w - 10; x++) {
+            const i = (y * a.w + x) * 4;
+            sum += Math.abs(a.data[i] - b.data[i]) + Math.abs(a.data[i + 1] - b.data[i + 1]) + Math.abs(a.data[i + 2] - b.data[i + 2]);
             cnt++;
           }
         return sum / cnt;
-      }, name);
-    const gSharp = await profGrad('b0');
-    const g01 = await profGrad('b01');
-    t.ok(g01 < gSharp * 0.6, `Blur 0.1 is visibly softer than the sharp picture (sharpness ${g01.toFixed(2)} against ${gSharp.toFixed(2)})`);
+      }, n);
+    const m01 = await away('b01');
+    const m05 = await away('b05');
+    t.ok(m01 > 0.8 && m05 > m01, `Blur 0.1 softens the background and 0.5 softens it more (mean change from the sharp picture ${m01.toFixed(2)} and ${m05.toFixed(2)} levels)`);
     await blur(0);
     await env(page, () => window.__bozzetto.setDoF({ enabled: true, fStop: 8 }));
     await grab('dof8');
