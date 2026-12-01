@@ -179,6 +179,10 @@ The size and strength keys, symmetry, the mask, undo and redo, subdivision and t
 
 ## Changelog
 
+### v0.7.35
+
+- **The cavity finds creases, not outlines.** It darkens hollows such as wrinkles, pores, a carved groove or where two forms meet, at two sizes. It no longer draws a dark line behind the edge of a nose, a limb or a model in front of something farther away. Radius is in pixels of the working view and means the same at any zoom and in a Present image of any size. Saved looks keep their Strength and Radius.
+
 ### v0.7.34
 
 - **A proper blur for the environment background.** Bg blur is now a Gaussian over the background picture, from 0 (the sharp picture) up, with no blocks or steps and none of the model's colour in it at the silhouette. It never touches the model. A look keeps its Bg blur value and shows about the same softness.

@@ -187,7 +187,7 @@ export const PANELS: Topic[] = [
         ['Smooth shading', 'On by default. Off, the surface shows its flat facets.'],
         ['Wireframe', 'Draws the triangle edges over the model. Its hotkey, **Shift + W** by default, is in the **View** menu and in the tooltip.'],
         ['Wire opacity', 'From 0 to 1.'],
-        ['Cavity', 'In Sculpt only. Shades creases so form reads on flat facets. **Strength** from 0 to 2 and **Radius** in pixels from 2 to 12 show while it is on. Turning it on turns GTAO off.'],
+        ['Cavity', 'In Sculpt only. Darkens creases, pores and hollows, and nothing else: not the edge of a form that stands in front of another. **Strength** from 0 to 2 and **Radius** from 2 to 12 pixels of the working view (the size of a pore; it also looks a little wider) show while it is on. A Present image shows the same as the view. Turning it on turns GTAO off.'],
       ),
     ],
   },
