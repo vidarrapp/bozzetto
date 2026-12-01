@@ -123,7 +123,7 @@ const CAVITY_RAMP = [0.03, 0.25] as const;
 const CAVITY_JUMP = [1.25, 2.25] as const;
 const CAVITY_CONTINUOUS = [0.5, 1.2] as const;
 const CAVITY_ONE_SIDE = 0.6;
-const CAVITY_SCALE_GAIN = [1, 0.7, 0.35] as const;
+const CAVITY_SCALE_GAIN = [1, 0.5, 0.25] as const;
 
 /** The sculpt cavity's defaults: its strength, and its tap radius in pixels. */
 export const DEFAULT_CAVITY = { strength: 0.9, radius: 8 } as const;
