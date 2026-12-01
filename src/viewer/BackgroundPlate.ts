@@ -25,12 +25,13 @@ const HALF_WIDTH = 16;
 const MAX_LEVELS = 8;
 
 /**
- * The blur's sigma as a share of the picture's height. Smooth from 0 up and nothing to stop at: Bg
- * blur 0.3, which looked about as soft as a Gaussian of 1.5 % of the height before (measured against
- * the old look), is 0.0075 of the height; 0.7 about 0.045; 1 about 0.075.
+ * The blur's sigma as a share of the picture's height. Smooth from 0 up, nothing to stop at. Fitted to
+ * how soft the old Bg blur looked, by eye on the plaza behind the figure at 1180 x 820: 0.1 was a
+ * Gaussian of about 1.6 % of the height, 0.3 about 8 %, 0.7 about 29 %, so a saved look keeps its
+ * value and looks about as blurred as it did.
  */
 export function plateSigmaShare(blur: number): number {
-  return 0.075 * Math.pow(Math.max(0, blur), 1.8);
+  return 0.5 * Math.pow(Math.max(0, blur), 1.5);
 }
 
 /** What the viewer is asked to draw: the map (the 2k once it has come), its brightness, rotation about up and blur. */

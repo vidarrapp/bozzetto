@@ -162,7 +162,7 @@ export const suites = {
     await blur(0);
     await grab('b0');
     t.ok((await info()).sigmaPx === 0 && (await info()).passes === 1, `Blur 0 is the sharp picture alone: no blur pass (${JSON.stringify(await info())})`);
-    await blur(0.02);
+    await blur(0.003);
     await grab('b002');
     await blur(0.1);
     await grab('b01');
@@ -229,7 +229,7 @@ export const suites = {
     t.ok(stats.modelPixels > 2000, `the model is in the picture (${stats.modelPixels} pixels of ${stats.w} x ${stats.h})`);
     t.ok(stats.core.b0b05.n > 1000 && stats.core.b0b05.m === 0, `the model's pixels are the same at Blur 0 and 0.5 (${stats.core.b0b05.n} pixels, largest difference ${stats.core.b0b05.m})`);
     t.ok(stats.core.b0b01.m === 0, `and at 0.1 (largest difference ${stats.core.b0b01.m})`);
-    t.ok(stats.sharpSame.m <= 1, `Blur 0.02 is the sharp picture to within one level (largest difference ${stats.sharpSame.m})`);
+    t.ok(stats.sharpSame.m <= 1, `Blur 0.003 is the sharp picture to within one level (largest difference ${stats.sharpSame.m})`);
     t.ok(stats.bgMoved.m > 8, `Blur 0.5 does change the background (largest difference ${stats.bgMoved.m})`);
     await env(page, () => { window.__stats = null; });
   },
