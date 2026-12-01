@@ -13,6 +13,7 @@ import { downloadBlob } from '../download';
 import { setPicture } from '../Landing';
 import { openAfterAsking } from '../openToken';
 import { askWindow } from '../askWindow';
+import { replaceText, workAtRisk, type Risk } from '../workAtRisk';
 import { signInAgain, signInButton } from '../signIn';
 import { pageShell, setTagline } from '../pageShell';
 import { rowMenu } from '../rowMenu';
@@ -69,10 +70,12 @@ interface Page {
   offline: boolean;
   /** Ids this device keeps a copy of, which Sculpt opens offline. */
   copies: Set<string>;
-  /** Whether opening a scene would replace work in progress here (the autosave). */
-  workHere: boolean;
-  /** Whether opening an armature would replace the one in progress here. */
-  armatureHere: boolean;
+  /** What opening a scene would lose here: work in progress that exists nowhere else (ui/workAtRisk). */
+  risk: Risk;
+  /** The same for the project the autosave is of: opening it again keeps its armature. */
+  riskSame: Risk;
+  /** The project the autosave is of, if it is one. */
+  workProject: string | null;
 }
 
 export async function renderMyProjects(app: HTMLElement): Promise<void> {
@@ -144,8 +147,9 @@ export async function renderMyProjects(app: HTMLElement): Promise<void> {
     say,
     offline: !navigator.onLine,
     copies: await deviceCopies(),
-    workHere: await workInProgress(),
-    armatureHere: await armatureInProgress(),
+    risk: await workAtRisk(),
+    riskSame: await workAtRisk(true),
+    workProject: await workProject(),
   };
   if (state.offline) {
     say.note(
@@ -267,22 +271,13 @@ async function deviceCopies(): Promise<Set<string>> {
   }
 }
 
-/** Whether opening a scene would replace something here: the sculpt in progress. */
-async function workInProgress(): Promise<boolean> {
+/** The project the scene in progress on this device is of, when it is one. */
+async function workProject(): Promise<string | null> {
   try {
     const store = await import('../../sculpt/bridge/ScenePersist');
-    return await store.hasSavedScene();
+    return (await store.loadSceneStatus())?.project?.id ?? null;
   } catch {
-    return false;
-  }
-}
-
-/** Whether an armature is in progress on this device. */
-async function armatureInProgress(): Promise<boolean> {
-  try {
-    return await (await import('../../armature/persist')).hasArmature();
-  } catch {
-    return false;
+    return null;
   }
 }
 
@@ -419,19 +414,13 @@ function projectCard(page: Page, p: ProjectSummary): HTMLElement {
     open.href = href;
     thumb.href = href;
     const ask = (ev: MouseEvent, link: HTMLAnchorElement): void => {
-      const busy = p.mode === 'scene' ? page.workHere : p.mode === 'armature' ? page.armatureHere : false;
-      openAfterAsking(
-        ev,
-        link,
-        busy
-          ? {
-              title: `Open "${p.title}"?`,
-              text: `Your ${p.mode === 'armature' ? 'armature' : 'work'} in progress will be replaced.`,
-              yes: 'Replace',
-              danger: true,
-            }
-          : null,
-      );
+      const words =
+        p.mode === 'scene'
+          ? replaceText(p.id === page.workProject ? page.riskSame : page.risk, true)
+          : p.mode === 'armature' && page.risk.armature
+            ? 'Your armature in progress will be replaced.'
+            : null;
+      openAfterAsking(ev, link, words ? { title: `Open "${p.title}"?`, text: words, yes: 'Replace', danger: true } : null);
     };
     open.addEventListener('click', (ev) => ask(ev, open));
     thumb.addEventListener('click', (ev) => ask(ev, thumb));
@@ -517,6 +506,7 @@ function projectCard(page: Page, p: ProjectSummary): HTMLElement {
           // This device's copy goes by the same name.
           const lib = await import('../../sculpt/bridge/SceneLibrary');
           await lib.renameLibraryScene(p.id, row.title).catch(() => undefined);
+          await lib.renameLinkedWork(p.id, row.title);
         })
         .catch((err: unknown) => {
           save.disabled = false;

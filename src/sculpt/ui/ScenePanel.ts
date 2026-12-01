@@ -581,6 +581,11 @@ export class ScenePanel extends SidePanel {
 
   /** Delete: every selected object (the active one when nothing else is), after asking. */
   async deleteSelected(): Promise<void> {
+    // The armature's row holds the mark: Delete is for it, and not for the object behind it.
+    if (this.armatureRow?.()?.selected) {
+      await this.deleteArmature();
+      return;
+    }
     // A copy: deleteMesh edits the selection list while this walks it.
     const selected = [...this.session.getSelectedMeshes()];
     const targets = selected.length > 0 ? selected : this.session.getMesh() ? [this.session.getMesh()!] : [];
@@ -598,6 +603,22 @@ export class ScenePanel extends SidePanel {
     });
     if (!yes) return;
     for (const m of targets) this.session.deleteMesh(m);
+    this.refresh();
+  }
+
+  /** The armature's trash can, or Delete with its row marked: the scene's armature goes, after asking. */
+  private async deleteArmature(): Promise<void> {
+    const row = this.armatureRow?.();
+    if (!row) return;
+    // Ctrl+z brings it back. The armatures kept in the library stay where they are.
+    const yes = await askWindow({
+      title: `Delete ${row.name}?`,
+      text: 'Undo brings it back. Armatures saved to your library are not touched.',
+      yes: 'Delete',
+      danger: true,
+    });
+    if (!yes) return;
+    await this.armatureActions?.remove();
     this.refresh();
   }
 
@@ -761,12 +782,12 @@ export class ScenePanel extends SidePanel {
    * The scene's armature, while its mannequin stands in the scene as it is posed and no figure has
    * been made from it: a row of its own, marked by the armature's icon, with an eye (shown as on in
    * the Armature workspace, where the mannequin always shows) and none of an object's other controls
-   * (no lock, material or delete; it takes no strokes). `name` is the mannequin's own, never the
+   * (no lock or material, and a trash can once the row is marked; it takes no strokes). `name` is the mannequin's own, never the
    * scene's. Null: no row.
    */
   armatureRow: (() => { name: string; shown: boolean; selected: boolean } | null) | null = null;
   /** What the armature's row does: the eye, and a tap on the row (it takes the selection's mark off the objects; a tap on an object gives it back). */
-  armatureActions: { toggle(): void; select(): void; deselect(): void } | null = null;
+  armatureActions: { toggle(): void; select(): void; deselect(): void; remove(): Promise<void> } | null = null;
 
   /** The rows the list shows, in its order (the objects, then the armature): what the asset library's Models Scene lists. */
   sceneRows(): { id: string; name: string; active: boolean }[] {
@@ -877,7 +898,7 @@ export class ScenePanel extends SidePanel {
       row.dataset.role = 'armature-row';
       if (armature.selected) row.classList.add('outliner__row--active');
       if (!armature.shown) row.classList.add('outliner__row--hidden');
-      row.title = 'The armature: its posed mannequin, which cannot be sculpted. Make a figure from it in the Armature tab or the Model tab.';
+      row.title = 'The armature: its posed mannequin, which cannot be sculpted. Make a figure from it in the Armature tab or the Model tab. Delete takes it out of the scene.';
       const eye = this.iconBtn(armature.shown ? 'fi-ss-eye' : 'fi-ss-eye-crossed', armature.shown ? 'Hide' : 'Show', () => this.armatureActions?.toggle());
       eye.dataset.role = 'armature-eye';
       const mark = document.createElement('i');
@@ -887,6 +908,13 @@ export class ScenePanel extends SidePanel {
       name.className = 'outliner__name';
       name.textContent = armature.name;
       row.append(eye, mark, name);
+      // As an object's row, the trash can is on the row that is marked.
+      if (armature.selected) {
+        const del = this.iconBtn('fi-ss-trash', 'Delete armature', () => void this.deleteArmature());
+        del.classList.add('outliner__icon--danger');
+        del.dataset.role = 'armature-delete';
+        row.appendChild(del);
+      }
       row.addEventListener('click', () => this.armatureActions?.select());
       this.listEl.appendChild(row);
     }

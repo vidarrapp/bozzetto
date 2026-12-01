@@ -1,7 +1,8 @@
 import { Box3, Color as ThreeColor, Euler, Matrix4, Quaternion, Raycaster, Sphere, Vector2, Vector3 } from 'three';
 import { mat4 } from 'gl-matrix';
 import { CM_PER_M, formatLength, LEGACY_ARMATURE_SCALE, UNITS, type UnitsMarker } from '../viewer/units';
-import { markFigured } from '../armature/persist';
+import { clearArmature, markFigured } from '../armature/persist';
+import { replaceText, workAtRisk } from '../ui/workAtRisk';
 import { lookTimes } from '../viewer/lookUnits';
 import { armatureWorkspace, type ArmatureSlot } from '../armature/workspace';
 import type { ArmatureHost } from '../armature/host';
@@ -22,8 +23,8 @@ import {
   SMOOTH_REV,
   type SculptSettings,
   clearSavedScene,
-  hasSavedScene,
   loadSavedScene,
+  loadSceneStatus,
   clearSculptLook,
   loadSculptLook,
   saveSculptLook,
@@ -235,10 +236,16 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
   // page that sent this tab here asked already, about this same scene.
   // Declined, the work stays and boots as if no link had been followed.
   const askedAlready = sentHere === openKey;
-  if (saved && !askedAlready && (await hasSavedScene())) {
+  // The scene the device holds now, as the project it is (null for none): opening that same project
+  // again keeps its armature, and nothing of it is at risk.
+  const deviceProject = (await loadSceneStatus().catch(() => null))?.project ?? null;
+  const reopened = !!bootLink && deviceProject?.id === bootLink.id && (deviceProject.scope ?? null) === (bootLink.scope ?? null);
+  // Work that exists in its project as saved, or in a file, is not at risk: no question for it.
+  const replaceWords = saved && !askedAlready ? replaceText(await workAtRisk(reopened)) : null;
+  if (replaceWords) {
     const yes = await askWindow({
       title: `Open ${what}?`,
-      text: 'The work in progress on this device will be replaced.',
+      text: replaceWords,
       yes: 'Replace',
       danger: true,
     });
@@ -312,15 +319,14 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
         parsed = null;
         if (handoff.format && err instanceof Error) why = err.message.replace(/^That/, 'that');
       }
-      const atStake = await hasSavedScene();
+      const replaceWords = sentHere === `obj:${handoff.id}` ? null : replaceText(await workAtRisk());
       if (!parsed || !parsed.positions.length || !parsed.faceSizes.length) {
         bootFailure ??= `Could not import "${handoff.name}": ${why}`;
       } else if (
-        !atStake ||
-        sentHere === `obj:${handoff.id}` ||
+        !replaceWords ||
         (await askWindow({
           title: `Open "${handoff.name}" as a new scene?`,
-          text: 'The work in progress on this device will be replaced.',
+          text: replaceWords,
           yes: 'Replace',
           danger: true,
         }))
@@ -431,6 +437,49 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
       armatureSlot.figureChanged();
     }
     if (armatureSlot?.present()) void markFigured(figureMade());
+  };
+  /** The marks that a figure was made from the armature, forgotten with the armature. */
+  const forgetFigure = (): void => {
+    figureKept = false;
+    figureMesh = null;
+    figureStep = null;
+    figureWas = false;
+  };
+  /** The scene's armature is gone (a new scene, a delete): its row, its marks and the device's record go too. */
+  const dropArmature = async (): Promise<boolean> => {
+    const slot = armatureSlot;
+    if (!slot) return false;
+    if (inArmatureWorkspace) studio.go('sculpt');
+    const file = await slot.remove();
+    if (!file) {
+      // Nothing loaded yet but a record may wait (the page's own load not begun): the record goes too.
+      await clearArmature();
+      return false;
+    }
+    armatureSelected = false;
+    forgetFigure();
+    scenePanel?.refresh();
+    studio.material.refreshSurface();
+    viewer.invalidate();
+    return true;
+  };
+  /**
+   * The Scene row's Delete: the armature goes from the scene, with an undo step on the scene's history
+   * (Undo puts the armature back as it was, Redo takes it out again). The armatures saved to the library
+   * are not touched: this is the scene's own, the one the device keeps.
+   */
+  const deleteArmature = async (): Promise<void> => {
+    const slot = armatureSlot;
+    if (!slot?.present()) return;
+    const file = slot.mount()?.record();
+    if (!file) return;
+    if (!(await dropArmature())) return;
+    session.getStateManager().pushStateCustom(
+      () => {
+        void armatureSlot?.restore(file).then(() => scenePanel?.refresh());
+      },
+      () => void dropArmature(),
+    );
   };
   viewer.setShadowSubject(() => {
     shadowBox.makeEmpty();
@@ -1793,6 +1842,11 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
       session.render();
     },
     hasWork,
+    armatureAtRisk: () => !!armatureSlot?.atRisk(),
+    onSceneReplaced: (sameProject) => {
+      // A new or opened scene is not the old one's: its armature goes unless it is the same project's.
+      if (!sameProject) void dropArmature();
+    },
     cleanPoint: () => session.getStateManager().getCurrentState(),
     onSceneClean: markSceneClean,
     // The old scene's view would leave the new sphere off screen or tiny.
@@ -1831,12 +1885,18 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
     onNameChange: () => persist.markDirty(false),
     syncPoint: () => persist.editCount(),
     onSynced: (at) => persist.markSynced(at),
+    onFiled: (at) => persist.markFiled(at),
   });
   strip.onRename = (name) => fileActions.rename(name);
   // A scene always has a name: the project's, the one it was kept under,
   // the autosave's, or today's study.
   fileActions.adoptName(openedName ?? bootLink?.title ?? saved?.name ?? (saved?.savedAt ? defaultSceneName(new Date(saved.savedAt)) : await newSceneName()));
   fileActions.adoptLink(bootLink);
+  // The armature the device keeps is the scene in progress's. A scene opened on purpose - a template's
+  // copy, another project, a device copy, an imported model - is another scene, and starts with none:
+  // the old one must not stand in it (and so be saved with it, or drawn in it). The same project opened
+  // again keeps its own. Cleared before the page's own load of it (below) can find it.
+  if ((openedExplicitly || objMesh) && !reopened) await clearArmature();
   // What this device kept for the scene that opened: the autosave's pictures on a reload, a
   // library project's by its id (none when they were added on another device), nothing for a
   // template, an OBJ or anything else that opened as a new scene.
@@ -2418,6 +2478,7 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
   };
   persist.install();
   if (bootLink && bootSynced) persist.adoptSynced();
+  if (saved?.filed === true) persist.adoptFiled();
   // A scene opened from a library card or from Projects replaces the one in
   // the autosave: write it, with its link, as soon as the grace allows, so
   // a reload before the first stroke comes back to it and not to whatever
@@ -2827,6 +2888,7 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
       : null;
   scenePanel!.armatureActions = {
     toggle: () => armatureSlot?.setShown(!armatureSlot.shown()),
+    remove: () => deleteArmature(),
     select: () => {
       session.measure.select(null);
       session.cameras.select(null);

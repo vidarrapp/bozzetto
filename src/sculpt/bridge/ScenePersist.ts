@@ -321,6 +321,12 @@ export interface SavedScene {
    */
   synced?: boolean;
   /**
+   * The record is the scene as it was last written to a .bozz file (File > Save file), with no edit
+   * since: the work exists off the browser, so replacing it loses nothing (ui/workAtRisk). Only the
+   * autosave writes it; never in a .bozz file either.
+   */
+  filed?: boolean;
+  /**
    * The scene's name, as the title strip shows it ("Study 14 Nov"). The
    * autosave keeps it; a .bozz file leaves it out, as it does the link.
    */
@@ -347,6 +353,8 @@ export interface SceneStatus {
   project?: SceneLink;
   unsent?: string;
   synced: boolean;
+  /** SavedScene.filed. */
+  filed?: boolean;
   /** The scene's name, for the card's title; absent in a record from before names. */
   name?: string;
 }
@@ -777,6 +785,33 @@ export async function clearSavedScene(withReferences = false): Promise<void> {
   }
 }
 
+/**
+ * A library project was renamed (the gallery's card, My projects): the autosave, when it is that
+ * project's, takes the new name too, so the strip, the card and the next save say what the library
+ * says. The link's title is only as new as the last save otherwise, and a scene would go on being
+ * called by the name the project had.
+ */
+export async function renameSceneLink(id: string, title: string): Promise<void> {
+  try {
+    await withStore('readwrite', (s) => {
+      const scene = s.get(KEY);
+      scene.onsuccess = () => {
+        const rec = scene.result as SavedScene | undefined;
+        if (rec?.project?.id !== id || (rec.project.title === title && rec.name === title)) return;
+        s.put({ ...rec, name: title, project: { ...rec.project, title } }, KEY);
+        const status = s.get(STATUS_KEY);
+        status.onsuccess = () => {
+          const st = status.result as SceneStatus | undefined;
+          if (st?.project?.id === id) s.put({ ...st, name: title, project: { ...st.project, title } }, STATUS_KEY);
+        };
+      };
+      return scene;
+    });
+  } catch {
+    // Not remembered: the next save writes the name it has.
+  }
+}
+
 export class ScenePersist {
   private dirty = false;
   /** When the oldest unsaved change was made (meaningful while dirty). */
@@ -825,6 +860,8 @@ export class ScenePersist {
    * (SavedScene.synced).
    */
   private syncedAt = -1;
+  /** The edit count the scene was last written to a file at, or -1 (SavedScene.filed). */
+  private filedAt = -1;
 
   /**
    * Last chance to add to a record before it is written - the material
@@ -958,6 +995,17 @@ export class ScenePersist {
     this.markDirty(false);
   }
 
+  /** The scene as it stood at `at` (an editCount) was written to a file: the record says so, unless an edit has come since. */
+  markFiled(at: number): void {
+    this.filedAt = at;
+    this.markDirty(false);
+  }
+
+  /** The boot scene is as it was when last written to a file (an autosave that said so). */
+  adoptFiled(): void {
+    this.filedAt = this.edits;
+  }
+
   /** Whether the scene is as it was when last saved to its project (what the strip calls Saved). */
   isSynced(): boolean {
     return this.syncedAt === this.edits;
@@ -1005,9 +1053,11 @@ export class ScenePersist {
     // Read with the serialise, before anything waits: an edit made while
     // the put runs is not in this record.
     if (scene.project && this.syncedAt === this.edits) scene.synced = true;
+    if (this.filedAt === this.edits) scene.filed = true;
     const status: SceneStatus = {
       savedAt: scene.savedAt,
       synced: scene.synced === true,
+      ...(scene.filed ? { filed: true } : {}),
       ...(scene.project ? { project: { ...scene.project } } : {}),
       ...(scene.unsent ? { unsent: scene.unsent } : {}),
       ...(scene.name ? { name: scene.name } : {}),

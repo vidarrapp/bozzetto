@@ -10,8 +10,8 @@ export const MODES: Topic[] = [
     blocks: [
       h('The File menu in Sculpt'),
       options(
-        ['New scene', 'Starts over with an empty scene, and the Scene panel\'s choices to add something. It asks first if the current objects would be lost.'],
-        ['Open…', 'Opens a .bozz file, the scene format. It asks first if the current objects would be replaced.'],
+        ['New scene', 'Starts over with an empty scene, and the Scene panel\'s choices to add something. It has no armature either: the armature of the scene before goes with it. It asks first only if something would be lost: edits since you saved to the library or to a file, or an armature that is not saved to the library as it stands.'],
+        ['Open…', 'Opens a .bozz file, the scene format. It asks first only if the current work would be lost, as New scene does.'],
         ['Open recent', 'A list beside the menu of the last ten projects you opened or saved, in Sculpt, Armature or Present, newest first, each with its mode, where it lives and when. Choosing one opens it in its own mode, and asks first if the current work would be replaced. One that has been deleted or that you can no longer reach is said so and leaves the list. **Clear list** empties it. Files you opened from disk are not listed. Signing out removes the ones that needed your account.'],
         ['Rename…', 'Asks for a new name for the scene. You can also tap the name in the top bar. A new scene starts as "Study" and today\'s date.'],
         ['Save file', 'Downloads the scene as a .bozz file with a time stamp in its name. A file is the copy that does not depend on this device\'s storage, so it is the safest one to keep.'],

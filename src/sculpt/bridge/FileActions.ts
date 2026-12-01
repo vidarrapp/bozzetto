@@ -45,6 +45,16 @@ export interface FileActionHooks {
    * autosave, or edits since the last save or open.
    */
   hasWork(): boolean;
+  /**
+   * The scene's armature has changes that exist nowhere else (no Save to library has it as it
+   * stands). A scene made or opened in place replaces it, so it counts with the work to lose.
+   */
+  armatureAtRisk?(): boolean;
+  /**
+   * A new scene or an opened file or project replaced the scene: the armature the device kept for
+   * the old one goes with it, unless `sameProject` (the one opened is the project already on screen).
+   */
+  onSceneReplaced?(sameProject: boolean): void;
   /** The scene as it stands, as a token onSceneClean can be handed later. */
   cleanPoint(): unknown;
   /**
@@ -86,6 +96,8 @@ export interface FileActionHooks {
    * Called after onLinkChange, never for a save kept on the device.
    */
   onSynced?(at: number): void;
+  /** A Save file wrote the scene as it stood at `at` (a syncPoint taken as it was packed): the autosave record says so (SavedScene.filed). */
+  onFiled?(at: number): void;
 }
 
 /**
@@ -162,6 +174,15 @@ export class FileActions {
     return this.hooks.hasWork();
   }
 
+  /**
+   * Would replacing the scene lose something that exists nowhere else: edits since the last save
+   * or open (hasWork), or an armature no Save to library has as it stands. What the questions
+   * before New scene, Open and Recent ask on.
+   */
+  atRisk(): boolean {
+    return this.hooks.hasWork() || (this.hooks.armatureAtRisk?.() ?? false);
+  }
+
   get link(): SceneLink | null {
     return this.linked;
   }
@@ -230,12 +251,17 @@ export class FileActions {
   /** The scene was just written somewhere: it is no longer at risk. */
   markClean(): void {
     this.hooks.onSceneClean();
+    if (this.packedAt !== undefined) this.hooks.onFiled?.(this.packedAt);
   }
+
+  /** Where the edits stood as the last file was packed (markClean's, for the autosave record's `filed`). */
+  private packedAt: number | undefined;
 
   /** Start over from an empty scene (`sphere`: from the default sphere, for the tests). */
   async newScene(opts: { sphere?: boolean } = {}): Promise<void> {
     this.session.newScene(opts);
     this.generation++;
+    this.hooks.onSceneReplaced?.(false);
     // A new scene is nobody's project: saving it must not overwrite one.
     // Nor is the old one's unsent copy its own; that stays on the shelf.
     this.setLink(null);
@@ -265,6 +291,7 @@ export class FileActions {
 
   /** The scene as .bozz bytes: the scene alone, with no reference pictures. */
   async pack(): Promise<Blob> {
+    this.packedAt = this.hooks.syncPoint?.();
     return packScene(this.serialize());
   }
 
@@ -274,6 +301,7 @@ export class FileActions {
    * path may carry them; Save to library and Publish use pack().
    */
   async packFile(references: boolean): Promise<Blob> {
+    this.packedAt = this.hooks.syncPoint?.();
     const scene = this.serialize();
     if (references && this.hooks.references) {
       const refs = await this.hooks.references();
@@ -311,6 +339,7 @@ export class FileActions {
     this.hooks.adopt(scene);
     this.hooks.adoptReferences?.(scene.references);
     this.generation++;
+    this.hooks.onSceneReplaced?.(!!link && link.id === this.linked?.id && link.scope === this.linked?.scope);
     this.setLink(link);
     this.setUnsent(null);
     // A project is named by itself; a file has no name of its own to keep.

@@ -354,9 +354,9 @@ async function refresh(listEl: HTMLElement): Promise<void> {
       open.addEventListener('click', (e) => {
         e.preventDefault();
         void (async () => {
-          const store = await import('../armature/persist').catch(() => null);
-          const busy = store ? await store.hasArmature() : false;
-          if (busy && !(await askWindow({ title: `Open "${p.title}"?`, text: 'The armature in progress on this device will be replaced.', yes: 'Replace', danger: true }))) return;
+          const risk = await import('../ui/workAtRisk').then((m) => m.workAtRisk(), () => null);
+          // Only an armature no project holds as it stands is asked about.
+          if (risk?.armature && !(await askWindow({ title: `Open "${p.title}"?`, text: 'The armature in progress on this device will be replaced.', yes: 'Replace', danger: true }))) return;
           markOpen('project', p.id);
           window.location.href = open.href;
         })();
@@ -369,9 +369,10 @@ async function refresh(listEl: HTMLElement): Promise<void> {
       open.addEventListener('click', (e) => {
         e.preventDefault();
         void (async () => {
-          const store = await import('../sculpt/bridge/ScenePersist').catch(() => null);
-          const busy = store ? await store.hasSavedScene() : false;
-          if (busy && !(await askWindow({ title: `Open "${p.title}"?`, text: 'Your work in progress in Sculpt will be replaced.', yes: 'Replace', danger: true }))) return;
+          const risk = await import('../ui/workAtRisk').then((m) => m.workAtRisk(), () => null);
+          // Work that is a project's as saved, or in a file, loses nothing: no question for it.
+          const words = risk?.scene ? 'Your work in progress in Sculpt will be replaced.' : risk?.armature ? 'The armature in progress on this device will be replaced.' : null;
+          if (words && !(await askWindow({ title: `Open "${p.title}"?`, text: words, yes: 'Replace', danger: true }))) return;
           // Asked, or nothing to ask about: Sculpt need not ask again (ui/openToken).
           markOpen('project', p.id);
           window.location.href = open.href;

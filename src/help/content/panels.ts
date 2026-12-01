@@ -118,6 +118,7 @@ export const PANELS: Topic[] = [
       p('The **Scene** panel, on the left, lists the objects in the scene and adds new ones.'),
       h('Create'),
       p('A new scene is empty, and the Scene panel opens on the choices for adding something: the line "Add something to start." and the same tiles the **Create** button\'s menu has. Choosing one adds it, selects it and brings it into view, and the panel goes back to its list. If you delete the last object the choices come back. If you close the panel it stays closed until you open it, but a scene that is empty when the page loads opens it.'),
+      p('A scene that has an armature lists it after the objects, with an eye and a bone mark. Tap its row to mark it: its trash can, or **Delete**, takes the armature out of the scene after asking, and **Undo** brings it back as it was. The armatures you saved to your library are not touched, and a new scene never starts with the armature of the one before.'),
       p('Once the scene has objects, the **Create** button opens the same choices as a menu. The **Models** tab of the Asset library has the same choices as tiles.'),
       options(
         ['Primitives', 'Sphere, Cube, Cylinder, Torus, Cone, Capsule and Plane. In a scene on real units each one comes at a real size.'],

@@ -5,7 +5,8 @@ import type { SidePanel } from '../sculpt/ui/SidePanel';
 import { statusToast, type StatusToast } from '../sculpt/ui/statusToast';
 import type { ArmatureHost } from './host';
 import type { ArmatureMount } from './mode';
-import { armatureFigured } from './persist';
+import { armatureFigured, clearArmature, handArmature, saveArmature, type ArmatureFile } from './persist';
+import { mayStore } from '../ui/deviceStorage';
 
 /**
  * Armature as a workspace of the Sculpt page, loaded when it is first entered
@@ -85,6 +86,16 @@ export interface ArmatureSlot {
   figureChanged(): void;
   /** The posed mannequin as world triangles (Remesh to a figure); null before the load. */
   bake(): { positions: Float32Array; indices: Uint32Array } | null;
+  /**
+   * Take the armature out of the scene (the Scene row's Delete, a new scene): its mount goes and the
+   * device's record with it, nothing else of the library's or the gallery's. Resolves to the record it
+   * was, for Undo (`restore`); null when there was none. A later entry to Armature makes a new one.
+   */
+  remove(): Promise<ArmatureFile | null>;
+  /** Put a removed armature back as it was (Undo of Delete); one that has been made since is let go. */
+  restore(file: ArmatureFile): Promise<void>;
+  /** The armature has been changed and exists nowhere else: no Save to library has it as it stands. */
+  atRisk(): boolean;
 }
 
 export function armatureWorkspace(page: ArmaturePage): ArmatureSlot {
@@ -206,5 +217,44 @@ export function armatureWorkspace(page: ArmaturePage): ArmatureSlot {
       page.changed();
     },
     bake: () => mount?.bake() ?? null,
+    remove: async () => {
+      // A load still running finishes first: its mount is what goes.
+      if (loading) await loading.catch(() => undefined);
+      const gone = mount;
+      if (!gone) return null;
+      const file = gone.record();
+      wanted = false;
+      gone.discard();
+      mount = null;
+      loading = null;
+      waiting = false;
+      handArmature(null);
+      await clearArmature();
+      host.studio.refresh();
+      page.changed();
+      return file;
+    },
+    restore: async (file) => {
+      if (loading) await loading.catch(() => undefined);
+      if (mount) {
+        wanted = false;
+        mount.discard();
+        mount = null;
+        loading = null;
+      }
+      // The next load reads this one; the store keeps it for a reload when saving is on.
+      handArmature(file);
+      if (mayStore()) await saveArmature(file);
+      page.figured(file.figured === true);
+      waiting = true;
+      page.changed();
+      loading = load(true);
+      await loading;
+    },
+    atRisk: () => {
+      if (!mount || !mount.altered()) return false;
+      const file = mount.record();
+      return !(file.project && file.synced);
+    },
   };
 }

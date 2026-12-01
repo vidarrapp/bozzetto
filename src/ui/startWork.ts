@@ -2,6 +2,7 @@ import { requireSaving } from './deviceChoice';
 import { failNotice } from '../sculpt/ui/statusToast';
 import { markOpen } from './openToken';
 import { askWindow } from './askWindow';
+import { replaceText, workAtRisk } from './workAtRisk';
 
 /**
  * The ways to start work, as the gallery's Create card and the pages' File
@@ -24,17 +25,17 @@ export async function importObj(file: File): Promise<void> {
     failNotice(`"${file.name}" is not a model Sculpt reads. Use .obj, .glb, .stl or .ply.`);
     return;
   }
-  const [store, handoffs] = await Promise.all([import('../sculpt/bridge/ScenePersist'), import('../sculpt/bridge/objHandoff')]);
+  const handoffs = await import('../sculpt/bridge/objHandoff');
   const name = handoffs.objName(file.name);
   // The file crosses to Sculpt through the device's storage, so it needs saving on.
   if (!(await requireSaving('Import model needs to keep the file on this device.'))) return;
-  const hasWork = await store.hasSavedScene().catch(() => false);
-  const atRisk = hasWork && !(await inProject(store));
+  // Only work that exists nowhere else is asked about (ui/workAtRisk).
+  const replaceWords = replaceText(await workAtRisk());
   if (
-    atRisk &&
+    replaceWords &&
     !(await askWindow({
       title: `Open "${name}" as a new scene?`,
-      text: 'The work in progress on this device will be replaced.',
+      text: replaceWords,
       yes: 'Replace',
       danger: true,
     }))
@@ -67,14 +68,14 @@ export async function startSculpt(): Promise<void> {
   const armatures = await import('../armature/persist');
   // The scene's armature goes with it: a new scene has none.
   const hasWork = (await store.hasSavedScene().catch(() => false)) || (await armatures.hasArmature());
-  // Work that is its project's as saved (inProject) loses nothing: there
-  // is no card for it, and no question either.
-  const atRisk = hasWork && !(await inProject(store));
+  // Work that is its project's as saved (or in a file, as saved) loses nothing: there
+  // is no card for it, and no question either (ui/workAtRisk).
+  const replaceWords = replaceText(await workAtRisk());
   if (
-    atRisk &&
+    replaceWords &&
     !(await askWindow({
       title: 'Start a new scene?',
-      text: 'The work in progress on this device will be replaced.',
+      text: replaceWords,
       yes: 'Start new',
       danger: true,
     }))
@@ -96,8 +97,10 @@ export async function startSculpt(): Promise<void> {
 export async function startArmature(): Promise<void> {
   const store = await import('../armature/persist');
   const hasWork = await store.hasArmature().catch(() => false);
+  // One that is its project's as saved loses nothing.
+  const atRisk = hasWork && (await store.armatureSafe()) === false;
   if (
-    hasWork &&
+    atRisk &&
     !(await askWindow({
       title: 'Start a new armature?',
       text: 'The one in progress on this device will be replaced.',

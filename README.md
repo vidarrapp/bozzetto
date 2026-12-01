@@ -181,6 +181,10 @@ The size and strength keys, symmetry, the mask, undo and redo, subdivision and t
 
 ### Unreleased
 
+- **A new scene starts without the last scene's armature.** A template's copy, another project, a device copy, an imported model, File > New scene, File > Open and Create > New scene all start with no armature. Opening the same project again keeps its own. Armatures saved to the library are never touched.
+- **Delete the armature.** Tap the armature's row in the Scene panel, then its trash can, or press Delete with the row marked. It asks first, and Undo brings it back as it was. The scene saves without it, and a reload has none.
+- **One project, one card, one name.** A scene saved to the library, the copy of it on this device and the project in the gallery are one card under the name it was saved with, and a rename in the library reaches the scene on this device. If you have edited it since the save, the card says the latest is on this device and opens that copy. The armature card says "the latest pose is on this device" only when it is true.
+- **Fewer questions about work in progress.** Making or opening another scene asks only when something would be lost: edits since the last save to the library or to a file, or an armature no project holds as it stands. A scene saved with nothing changed since asks nothing.
 - **The full Material panel in Present.** Present's Material tab has the same Surface section as Sculpt and Paint (the material, Albedo, Roughness, Metalness, Clear coat and Subsurface), so you can tune the material while you light and frame.
 - **The HDRI background in orthographic.** It is drawn through the lens you had before switching, looking the same way, so it looks as it does in perspective instead of a few blurry pixels of the picture spread over the view.
 

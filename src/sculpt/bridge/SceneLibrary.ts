@@ -293,6 +293,19 @@ export async function renameLibraryScene(id: string, name: string): Promise<void
   await meta('readwrite', (s) => s.put({ ...entry, name: trimmed }, id));
 }
 
+/**
+ * A project was renamed in the library: whatever this device keeps of it is called by the new name
+ * - its own copy on the shelf (renameLibraryScene, as the caller has it), the scene in progress when
+ * it is that project's, and the armature in progress when it is. One project, one name.
+ */
+export async function renameLinkedWork(projectId: string, name: string): Promise<void> {
+  const trimmed = name.trim();
+  if (!trimmed) return;
+  const { renameSceneLink } = await import('./ScenePersist');
+  const { renameArmatureProject } = await import('../../armature/persist');
+  await Promise.all([renameSceneLink(projectId, trimmed), renameArmatureProject(projectId, trimmed)]);
+}
+
 /** Remove an entry and its geometry. Metadata first, so a half-delete
  *  leaves orphaned bytes rather than a card that opens nothing. */
 export async function deleteLibraryScene(id: string): Promise<void> {
