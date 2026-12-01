@@ -17,7 +17,7 @@ const sectionsOf = (page, cls) =>
     const out = {};
     for (const s of document.querySelectorAll(`.${c} .section`)) {
       if (s.hidden) continue;
-      out[s.querySelector('h3').textContent] = [...s.querySelectorAll('label > span:first-child, .label-row > span:first-child, .checkbox > span')].map((e) => e.textContent.replace(/\s+/g, ' ').trim());
+      out[s.querySelector('h3').textContent] = [...s.querySelectorAll('label > span:first-child, .label-row > span:first-child, .checkbox > span')].filter((e) => !e.closest('[hidden]')).map((e) => e.textContent.replace(/\s+/g, ' ').trim());
     }
     return out;
   }, cls);
@@ -75,7 +75,7 @@ export const suites = {
     // Its sections.
     const mat = await sectionsOf(page, 'panel--material');
     t.eq(Object.keys(mat).join(','), 'Surface,Display', 'Material has two sections, Surface and Display');
-    t.eq(mat.Surface.join(','), 'Material,Albedo,Roughness,Metalness', 'Surface: the assigned Material, Albedo, Roughness, Metalness');
+    t.eq(mat.Surface.join(','), 'Material,Albedo,Roughness,Metalness,Clear coat,Subsurface', 'Surface: the assigned Material, Albedo, Roughness, Metalness, Clear coat, Subsurface (the coat roughness and subsurface colour wait for their strength)');
     t.eq(mat.Display.join(','), 'Mode,Colour,Smooth shading,Wireframe,Wire opacity,Cavity,Strength,Radius', `Display: Mode, Colour, Smooth shading, Wireframe, Wire opacity, Cavity with its Strength and Radius (${mat.Display.join(',')})`);
 
     // Gone from Model: a control is shown once.

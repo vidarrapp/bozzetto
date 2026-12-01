@@ -163,11 +163,14 @@ try {
   }
 
   // The preset materials: each ball in Lit under the Three-point rig and the Neutral studio environment.
-  const presets = [...readFileSync(resolve('src/library/assets.ts'), 'utf8').matchAll(/^\s*preset\('\w+', '([\w-]+)', '[^']*', '(#[0-9a-f]{6})', ([\d.]+), ([\d.]+)\),$/gm)].map((m) => ({
+  const presets = [...readFileSync(resolve('src/library/assets.ts'), 'utf8').matchAll(/^\s*preset\('\w+', '([\w-]+)', '[^']*', '(#[0-9a-f]{6})', ([\d.]+), ([\d.]+)(?:, \{ ([^}]*) \})?\),$/gm)].map((m) => ({
     id: m[1],
     albedo: m[2],
     roughness: Number(m[3]),
     metalness: Number(m[4]),
+    // The clear coat and subsurface a preset has (`{ clearcoat: 0.3 }`), else none.
+    clearcoat: Number(/clearcoat: ([\d.]+)/.exec(m[5] ?? '')?.[1] ?? 0),
+    subsurface: Number(/subsurface: ([\d.]+)/.exec(m[5] ?? '')?.[1] ?? 0),
   }));
   if (!presets.length) throw new Error('no preset materials found in src/library/assets.ts');
   await page.evaluate((intensity) => {
@@ -182,7 +185,7 @@ try {
     // Through the scene's own material, as the library's tap does, and wait until the ball shows its albedo.
     await page.evaluate((m) => {
       const { library, session } = window.__sculpt;
-      library.update(library.materialFor(session.getMesh()).id, { albedo: m.albedo, roughness: m.roughness, metalness: m.metalness });
+      library.update(library.materialFor(session.getMesh()).id, { albedo: m.albedo, roughness: m.roughness, metalness: m.metalness, clearcoat: m.clearcoat, subsurface: m.subsurface });
       session.render();
     }, p);
     await page.waitForFunction(

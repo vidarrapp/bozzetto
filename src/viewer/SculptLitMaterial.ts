@@ -14,7 +14,9 @@ type N = any; // eslint-disable-line @typescript-eslint/no-explicit-any
  *  - a clear coat (three's own: `clearcoatNode` and `clearcoatRoughnessNode`), and
  *  - wrap lighting, a soft subsurface look. For every direct light (key, fill, rim, spot) the diffuse term
  *    reaches past the terminator: `saturate((N.L + w) / (1 + w))` in place of `saturate(N.L)`, and the
- *    part that lies beyond the plain Lambert term takes the tint's colour. At w = 0 the two are the same
+ *    part that lies beyond the plain Lambert term takes the tint's colour (times the square root of the
+ *    albedo: light that has been through the material keeps less of the surface colour, and the full albedo
+ *    would leave a dark clay with next to nothing of it). At w = 0 the two are the same
  *    number, so the extra term is exactly zero and nothing is changed.
  */
 export class SculptLitMaterial extends MeshPhysicalNodeMaterial {
@@ -36,7 +38,7 @@ export class SculptLitMaterial extends MeshPhysicalNodeMaterial {
       const wrapped = dotNL.add(w).div(w.add(1)).clamp();
       const extra = wrapped.sub(dotNL.clamp());
       data.reflectedLight.directDiffuse.addAssign(
-        (data.lightColor as N).mul(extra).mul(tint).mul((BRDF_Lambert as N)({ diffuseColor: diffuseContribution })),
+        (data.lightColor as N).mul(extra).mul(tint).mul((BRDF_Lambert as N)({ diffuseColor: (diffuseContribution as N).sqrt() })),
       );
     };
     return base;

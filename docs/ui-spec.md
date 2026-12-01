@@ -576,6 +576,29 @@ the last thing tapped; the Material row then reads Armature. The eye and the
 material are kept in the armature's record on the device (`mannequin`); an old
 record has neither. Remesh to a figure assigns the figure that material.
 
+### The Material panel's Surface section: clear coat and subsurface
+
+The active object's own material, after Roughness and Metalness, four rows in
+the same compact slider and colour rows:
+
+- **Clear coat**, 0 to 1. A thin glossy layer over the surface, as on wet clay
+  or plastic.
+- **Coat roughness**, 0 to 1. Shown only while Clear coat is above 0.
+- **Subsurface**, 0 to 1. A soft look for skin and wax: the light of the key,
+  fill, rim and spot lights wraps a little past the edge of the lit side, which
+  goes soft and lighter there, and the extra light takes the colour below.
+  About 0.3 to 0.5 reads well.
+- **Subsurface colour**. Shown only while Subsurface is above 0. A warm
+  red-orange by default.
+
+At 0 a value does nothing, and a material saved before these rows existed has
+none and looks as it did. They are values of the material (saved with it, and
+set by the presets: wax and plasteline have some subsurface, wet clay, porcelain
+and plastic some clear coat), read by the shader for each object, so moving a
+slider builds no shader. Only the active object's own material has them: the
+armature's mannequin does not, and the rows are hidden while the section is
+its. A later transmission value (light through thin wax) will sit beside them.
+
 ### The Reference panel
 
 Pictures to look at while you work (`src/reference/`), on the right after
