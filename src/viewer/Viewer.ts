@@ -118,6 +118,10 @@ const PLAYBACK_MIN_BUFFER = 4;
  */
 export const DEFAULT_AO = { intensity: 1, radius: 0.3, radiusCm: 2 } as const;
 
+/** The cavity's ramp on the sag (as a share of the tap length) and the depth jump (in tap lengths) past which a tap is another surface. */
+const CAVITY_RAMP = [0.04, 0.3] as const;
+const CAVITY_JUMP = [2.5, 4] as const;
+
 /** The sculpt cavity's defaults: its strength, and its tap radius in pixels. */
 export const DEFAULT_CAVITY = { strength: 0.9, radius: 8 } as const;
 
@@ -3394,7 +3398,6 @@ export class Viewer {
     // Depth ignores facet normals, so flat shading shows no grid at facet
     // edges (a normal-divergence term did); only real creases occlude.
     const suv = uv();
-    const pixel = vec2(1, 1).div(screenSize).mul(this.sculptAoRadiusU);
     // near/far must be bound to the SCENE camera explicitly. The contextual
     // cameraNear/cameraFar accessors update per render call, and this code
     // runs in the pipeline's fullscreen quad, whose orthographic camera
@@ -3415,36 +3418,55 @@ export class Viewer {
         camFarU,
       ).negate() as unknown as Node;
     const centerDist = viewDist(suv) as ReturnType<typeof float>;
-    // Four OPPOSED tap pairs, measuring concavity rather than closeness: the
-    // centre against the average of each pair. On a slope the nearer and
-    // farther neighbour cancel, so smoothly curved surfaces (a sphere's
-    // whole limb) read zero however steep they get on screen - a
-    // one-sided "neighbour is closer" diff fired across half of every
-    // curved surface. Only a genuine crease, where BOTH sides sit closer,
-    // pushes the average under the centre; at silhouettes the far side
-    // blows the average out the other way and the term goes negative.
-    const axes: Array<[number, number]> = [
-      [1, 0], [0, 1], [0.7, 0.7], [0.7, -0.7],
+    // The cavity: how far the surface sags below the chord between two
+    // opposite taps, in the taps' own length scale, so a crease reads the same
+    // at any distance, zoom and image size. Four things make it a crease
+    // finder and not an outline finder:
+    //  - It works in view space. The tap radius is the Radius control in CSS
+    //    pixels of the working view (a fraction of the view's height, so a
+    //    capture at any size takes the same fraction), turned into a length
+    //    at the centre's depth from the projection; the sag is divided by it.
+    //  - It averages the taps' 1/depth, not their depth: 1/depth is exactly
+    //    linear across a flat surface seen at any angle, so a plane, however
+    //    grazing, has no sag, and only a real hollow has.
+    //  - A tap whose depth differs from the centre's by more than a few
+    //    times the tap length is another surface (a nose in front of a cheek,
+    //    the background): its pair counts for nothing, so no silhouette,
+    //    from either side, makes a dark line.
+    //  - Three scales (the radius, and about 2.5 and 6 times it) each
+    //    with two opposed pairs, the second scale turned 45 degrees: a pore, a wrinkle and
+    //    a broad fold each register. 12 taps and the centre, 13 depth reads a pixel (9 before).
+    // Convex and flat surfaces sag the other way or not at all and read zero.
+    const camProjYU = uniform(1).onRenderUpdate(() => this.camera.projectionMatrix.elements[5]);
+    const viewHeightU = uniform(1).onRenderUpdate(() => Math.max(1, this.container.clientHeight));
+    const fl = (n: unknown): ReturnType<typeof float> => n as ReturnType<typeof float>;
+    const radiusUv = fl(fl(this.sculptAoRadiusU).div(viewHeightU as never));
+    const tapUv = vec2(fl(screenSize.y).div(fl(screenSize.x) as never), float(1)).mul(radiusUv as never);
+    // View-space length of one radius at the centre's depth (a unit of view height is 2 d / P11).
+    const tapLength = fl(centerDist).mul(2).div(camProjYU as never).mul(radiusUv as never);
+    const scales: Array<{ k: number; axes: Array<[number, number]> }> = [
+      { k: 1, axes: [[1, 0], [0, 1]] },
+      { k: 2.5, axes: [[0.7071, 0.7071], [0.7071, -0.7071]] },
+      { k: 6, axes: [[1, 0], [0, 1]] },
     ];
     let occlusion: Node = float(0);
-    for (const [ox, oy] of axes) {
-      const off = vec2(ox, oy).mul(pixel);
-      const a = viewDist(suv.add(off)) as ReturnType<typeof float>;
-      const b = viewDist(suv.sub(off)) as ReturnType<typeof float>;
-      const cav = (centerDist
-        .sub(a.add(b as never).mul(0.5) as never)
-        .div(centerDist.max(float(1e-4) as never) as never) as unknown) as ReturnType<typeof float>;
-      // The floor sits ~5x above a sphere's curvature term at the default
-      // radius (second-order, ~1.5e-4 of view distance) and well under a
-      // sculpted crease (~1e-2, measured); the ceiling fades out gaps seen
-      // clean through the model, where the background is the centre.
-      const crease = smoothstep(float(0.0008), float(0.006), cav).mul(
-        float(1).sub(smoothstep(float(0.15), float(0.5), cav)),
-      );
-      occlusion = (occlusion as ReturnType<typeof float>).add(crease) as unknown as Node;
+    for (const { k, axes } of scales) {
+      const len = tapLength.mul(k);
+      let worst: Node = float(0);
+      for (const [ox, oy] of axes) {
+        const off = vec2(ox * k, oy * k).mul(tapUv as never);
+        const a = viewDist(suv.add(off)) as ReturnType<typeof float>;
+        const b = viewDist(suv.sub(off)) as ReturnType<typeof float>;
+        const same = (d: ReturnType<typeof float>): ReturnType<typeof float> =>
+          fl(float(1).sub(smoothstep(float(CAVITY_JUMP[0]), float(CAVITY_JUMP[1]), fl(d.sub(centerDist as never)).abs().div(len as never)) as never));
+        const sag = fl(centerDist).sub(float(2).div(float(1).div(a as never).add(float(1).div(b as never) as never) as never) as never).div(len as never);
+        const crease = smoothstep(float(CAVITY_RAMP[0]), float(CAVITY_RAMP[1]), sag).mul(same(a)).mul(same(b));
+        worst = fl(worst).max(crease as never) as unknown as Node;
+      }
+      occlusion = fl(occlusion).max(worst as never) as unknown as Node;
     }
     const sculptAo = float(1)
-      .sub((occlusion as ReturnType<typeof float>).div(axes.length).mul(this.cavityStrengthU))
+      .sub((occlusion as ReturnType<typeof float>).mul(this.cavityStrengthU))
       .clamp(0.35, 1);
 
     // The cavity gates itself through its strength (1.0 at strength 0), so
@@ -3464,7 +3486,7 @@ export class Viewer {
     // dead cavity can be blamed on depth, ramp or composite in one frame.
     this.sculptAoDebugNode = vec4(
       (centerDist as unknown as ReturnType<typeof float>).div(debugDepthU),
-      (occlusion as ReturnType<typeof float>).div(axes.length),
+      (occlusion as ReturnType<typeof float>),
       sculptAo,
       float(1),
     ) as unknown as Node;
