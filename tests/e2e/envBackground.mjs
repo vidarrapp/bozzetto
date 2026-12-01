@@ -124,4 +124,113 @@ export const suites = {
     s = await env(page, () => window.__bozzetto.environment.backgroundMap());
     t.eq(s, '1k', 'an environment with no 2k, with the background on, shows the 1k as it did');
   },
+
+  async envBackgroundLook(page, base, t) {
+    await page.setViewportSize({ width: 640, height: 480 });
+    await openSculpt(page, base, '&q=low');
+    await page.waitForFunction(() => !document.getElementById('overlay') && !!window.__bozzetto?.pipeline, null, { timeout: 90_000 });
+    await env(page, async () => {
+      const v = window.__bozzetto;
+      v.setAntialias('always');
+      await v.environment.applyState({ v: 2, id: 'plaza', intensity: 1, background: 'hdri', bgBrightness: 1, rotation: 0, blur: 0 });
+    });
+    await page.waitForFunction(() => !!window.__bozzetto.scene.environment, null, { timeout: 60_000 });
+
+    // Read a capture into the page, by name: { w, h, data }.
+    const grab = async (name) => {
+      await page.evaluate(async (n) => {
+        const blob = await window.__bozzetto.captureStill(1);
+        const bmp = await createImageBitmap(blob);
+        const c = new OffscreenCanvas(bmp.width, bmp.height);
+        const g = c.getContext('2d');
+        g.drawImage(bmp, 0, 0);
+        const d = g.getImageData(0, 0, bmp.width, bmp.height);
+        (window.__shots ??= {})[n] = { w: bmp.width, h: bmp.height, data: d.data };
+      }, name);
+    };
+    const blur = (v) => page.evaluate((b) => window.__bozzetto.environment.setBackgroundBlur(b), v);
+    const info = () => page.evaluate(() => window.__bozzetto.plateInfo());
+
+    // The model's own mask: what differs from a flat background colour.
+    await env(page, () => {
+      const e = window.__bozzetto.environment;
+      e.setBackgroundMode('color');
+      e.setBackgroundColor('#ff00ff');
+    });
+    await grab('flat');
+    await env(page, () => window.__bozzetto.environment.setBackgroundMode('hdri'));
+    await blur(0);
+    await grab('b0');
+    t.ok((await info()).sigmaPx === 0 && (await info()).passes === 1, `Blur 0 is the sharp picture alone: no blur pass (${JSON.stringify(await info())})`);
+    await blur(0.02);
+    await grab('b002');
+    await blur(0.1);
+    await grab('b01');
+    await blur(0.5);
+    await grab('b05');
+
+    const stats = await page.evaluate(() => {
+      const S = window.__shots;
+      const { w, h } = S.flat;
+      const px = (n, x, y) => {
+        const i = (y * w + x) * 4;
+        return [S[n].data[i], S[n].data[i + 1], S[n].data[i + 2]];
+      };
+      const corner = px('flat', 2, 2);
+      // The model: not the flat colour; grown by `grow` pixels (negative: shrunk) for a margin.
+      const model = new Uint8Array(w * h);
+      for (let y = 0; y < h; y++)
+        for (let x = 0; x < w; x++) {
+          const p = px('flat', x, y);
+          if (Math.abs(p[0] - corner[0]) + Math.abs(p[1] - corner[1]) + Math.abs(p[2] - corner[2]) > 6) model[y * w + x] = 1;
+        }
+      const dist = (grow, test) => {
+        // Chebyshev-ish distance to the nearest model pixel, by a box window of radius `grow`.
+        const out = new Uint8Array(w * h);
+        for (let y = 0; y < h; y++)
+          for (let x = 0; x < w; x++) {
+            let any = false;
+            for (let dy = -grow; dy <= grow && !any; dy++)
+              for (let dx = -grow; dx <= grow; dx++) {
+                const xx = x + dx;
+                const yy = y + dy;
+                if (xx >= 0 && yy >= 0 && xx < w && yy < h && model[yy * w + xx] === test) {
+                  any = true;
+                  break;
+                }
+              }
+            out[y * w + x] = any ? 1 : 0;
+          }
+        return out;
+      };
+      const near = dist(4, 1); // within 4 px of the model (or in it)
+      const inside = dist(4, 0); // within 4 px of non-model: the model's rim is out
+      const maxDiff = (a, b, pick) => {
+        let m = 0;
+        let n = 0;
+        for (let i = 0; i < w * h; i++)
+          if (pick(i)) {
+            n++;
+            for (let c = 0; c < 3; c++) m = Math.max(m, Math.abs(S[a].data[i * 4 + c] - S[b].data[i * 4 + c]));
+          }
+        return { m, n };
+      };
+      let modelPixels = 0;
+      for (let i = 0; i < w * h; i++) modelPixels += model[i];
+      return {
+        w,
+        h,
+        modelPixels,
+        core: { b0b05: maxDiff('b0', 'b05', (i) => !inside[i]), b0b01: maxDiff('b0', 'b01', (i) => !inside[i]) },
+        sharpSame: maxDiff('b0', 'b002', () => true),
+        bgMoved: maxDiff('b0', 'b05', (i) => !near[i]),
+      };
+    });
+    t.ok(stats.modelPixels > 2000, `the model is in the picture (${stats.modelPixels} pixels of ${stats.w} x ${stats.h})`);
+    t.ok(stats.core.b0b05.n > 1000 && stats.core.b0b05.m === 0, `the model's pixels are the same at Blur 0 and 0.5 (${stats.core.b0b05.n} pixels, largest difference ${stats.core.b0b05.m})`);
+    t.ok(stats.core.b0b01.m === 0, `and at 0.1 (largest difference ${stats.core.b0b01.m})`);
+    t.ok(stats.sharpSame.m <= 1, `Blur 0.02 is the sharp picture to within one level (largest difference ${stats.sharpSame.m})`);
+    t.ok(stats.bgMoved.m > 8, `Blur 0.5 does change the background (largest difference ${stats.bgMoved.m})`);
+    await env(page, () => { window.__stats = null; });
+  },
 };

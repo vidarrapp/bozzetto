@@ -75,6 +75,7 @@ export class BackgroundPlateNode extends TempNode {
   private readonly mats: NodeMaterial[] = [];
   private hSrc: N = null;
   private warmed = false;
+  private holding = false;
   private readonly _m = new Matrix4();
   private readonly _bg = new Matrix4();
 
@@ -89,6 +90,13 @@ export class BackgroundPlateNode extends TempNode {
     this.mapNode = tslTexture(placeholder);
     this.reduceSrc = tslTexture(this.levels[0].texture);
     this.outTex = tslTexture(this.levels[0].texture);
+  }
+
+  /** The background went off: the targets give their memory back (they come again, at the size wanted, with the next plate). */
+  private release(): void {
+    this.holding = false;
+    for (const rt of [...this.levels, this.tmp, this.fin]) if (rt.width > 1 || rt.height > 1) rt.setSize(1, 1);
+    this.outTex.value = this.levels[0].texture;
   }
 
   private level(i: number): RenderTarget {
@@ -108,9 +116,13 @@ export class BackgroundPlateNode extends TempNode {
     const src = this.source();
     this.activeU.value = src ? 1 : 0;
     this.last.passes = 0;
-    if (!src || this.mats.length < 4) return undefined;
+    if (!src || this.mats.length < 4) {
+      if (this.holding) this.release();
+      return undefined;
+    }
     const renderer = frame.renderer as N;
     this.frames++;
+    this.holding = true;
     const size = renderer.getDrawingBufferSize(_size);
     const w = Math.max(1, size.width);
     const h = Math.max(1, size.height);
