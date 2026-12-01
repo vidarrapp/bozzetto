@@ -82,8 +82,8 @@ export const ACTIONS: ActionDef[] = [
   { id: 'gizmo.rotate', label: 'Rotate the object (gizmo)', group: 'Sculpting', mode: 'sculpt', chord: 'e' },
   { id: 'gizmo.scale', label: 'Scale the object (gizmo)', group: 'Sculpting', mode: 'sculpt', chord: 'r' },
   { id: 'gizmo.exit', label: 'Back to sculpting (put the gizmo away)', group: 'Sculpting', mode: 'sculpt', chord: null },
-  { id: 'edit.undo', label: 'Undo', group: 'Sculpting', mode: 'sculpt', chord: 'ctrl+z', repeat: true },
-  { id: 'edit.redo', label: 'Redo', group: 'Sculpting', mode: 'sculpt', chord: 'ctrl+shift+z', repeat: true },
+  { id: 'edit.undo', present: true, label: 'Undo', group: 'Sculpting', mode: 'sculpt', chord: 'ctrl+z', repeat: true },
+  { id: 'edit.redo', present: true, label: 'Redo', group: 'Sculpting', mode: 'sculpt', chord: 'ctrl+shift+z', repeat: true },
   // --- sculpt: masking ---
   { id: 'gesture.mask', label: 'Paint mask (+ Alt to unmask)', group: 'Masking', mode: 'sculpt', chord: null, gesture: true, note: 'Ctrl + drag' },
   { id: 'gesture.loopMask', label: 'Mask one side of an edge loop (+ Alt to unmask)', group: 'Masking', mode: 'sculpt', chord: null, gesture: true, note: 'Ctrl + Shift + drag' },
@@ -142,6 +142,7 @@ export const ACTIONS: ActionDef[] = [
   { id: 'view.arrange', label: 'Arrange the reference pictures (unlock / lock)', group: 'Lighting', mode: 'sculpt', chord: 'alt+r' },
   { id: 'light.move', present: true, presentLabel: 'Move the picked light (hold + drag: across / up; View > Move light does it with one drag)', label: 'Move the key light (hold + drag: across / up; View > Move light does it with one drag)', group: 'Lighting', mode: 'sculpt', chord: 'l', hold: true },
   // Present: 1 to 5 pick which light L moves (Key, Fill, Rim, Spot 1, Spot 2), where they pick tools in Sculpt.
+  { id: 'present.lightHandle', label: 'Move the picked light: drag its arrows, its aim ring or its marker', group: 'Lighting', mode: 'present', chord: null, gesture: true, note: 'Drag a handle' },
   { id: 'present.light1', label: 'Pick the key light for L', group: 'Lighting', mode: 'present', chord: '1' },
   { id: 'present.light2', label: 'Pick the fill light for L', group: 'Lighting', mode: 'present', chord: '2' },
   { id: 'present.light3', label: 'Pick the rim light for L', group: 'Lighting', mode: 'present', chord: '3' },
@@ -159,7 +160,7 @@ export const ACTIONS: ActionDef[] = [
   { id: 'gesture.viewOrbit', label: 'Orbit (one finger, the Pencil or the mouse)', group: 'View', mode: 'view', chord: null, gesture: true, note: 'Drag' },
   { id: 'gesture.viewPan', label: 'Pan (two-finger drag on touch)', group: 'View', mode: 'view', chord: null, gesture: true, note: 'Cmd / Shift + drag' },
   { id: 'gesture.viewZoom', label: 'Zoom', group: 'View', mode: 'view', chord: null, gesture: true, note: 'Scroll / pinch' },
-  { id: 'gesture.focusPoint', label: 'Set focus point (double-tap on touch)', group: 'View', mode: 'view', chord: null, gesture: true, note: 'Double-click' },
+  { id: 'gesture.focusPoint', present: true, label: 'Set focus point (double-tap on touch)', group: 'View', mode: 'view', chord: null, gesture: true, note: 'Double-click' },
   // --- viewer: material ---
   { id: 'material.lit', label: 'Lit (PBR)', group: 'Material', mode: 'view', chord: '1' },
   { id: 'material.matcap1', label: 'Matcap 1', group: 'Material', mode: 'view', chord: '2' },

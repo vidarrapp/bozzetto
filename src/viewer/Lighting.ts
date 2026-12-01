@@ -35,6 +35,9 @@ export const SPOT_LABELS: Record<SpotId, string> = { spot1: 'Spot 1', spot2: 'Sp
 /** A point in the scene in centimetres, from the subject's floor centre (x across, y up, z toward the front). */
 export type Point3 = [number, number, number];
 
+/** Where a light is, as the handles read and put it back. */
+export type LightPose = { azimuth: number; elevation: number } | { position: Point3; aim: Point3 | null };
+
 /**
  * A spot light. Position and aim are in centimetres from the subject's
  * floor centre; no aim means the subject's centre, wherever it grows to.
@@ -853,6 +856,51 @@ export class Lighting {
     if (az < -180) az += 360;
     const el = Math.max(-20, Math.min(90, light.elevation + deltaElevation));
     this.setAngles(id, az, el);
+  }
+
+  /** A light's place as the handles move it: a directional light's angles, or a spot's position and aim, for one undo step. */
+  lightPose(id: AnyLightId): LightPose | null {
+    if (id === 'spot1' || id === 'spot2') {
+      const c = this.spotConf[id];
+      return c ? { position: [...c.position], aim: c.aim ? [...c.aim] : null } : null;
+    }
+    return { azimuth: this.config[id].azimuth, elevation: this.config[id].elevation };
+  }
+
+  setLightPose(id: AnyLightId, pose: LightPose): void {
+    if ('position' in pose) {
+      if (id === 'spot1' || id === 'spot2') this.setSpot(id, { position: [...pose.position], aim: pose.aim ? [...pose.aim] : null });
+      return;
+    }
+    if (id !== 'spot1' && id !== 'spot2') this.setAngles(id, pose.azimuth, pose.elevation);
+  }
+
+  private readonly worldScratch = new Vector3();
+  private readonly turnScratch = new Quaternion();
+
+  /**
+   * Turn a directional light to come from a direction in the world (from the
+   * subject toward the light, the rig's turn included): what dragging its
+   * marker does. The elevation is held where hold-L holds it.
+   */
+  aimLightFromWorld(id: LightId, worldDir: Vector3): void {
+    this.rig.updateMatrixWorld(true);
+    const local = this.worldScratch.copy(worldDir).normalize().applyQuaternion(this.turnScratch.copy(this.rig.quaternion).invert());
+    const az = MathUtils.radToDeg(Math.atan2(local.x, local.z));
+    const el = Math.max(-20, Math.min(90, MathUtils.radToDeg(Math.asin(Math.max(-1, Math.min(1, local.y))))));
+    this.setAngles(id, az, el);
+  }
+
+  /** Put a spot's lamp and/or its aim at world points (the rig slider's turn undone, measured from the floor centre). */
+  placeSpotFromWorld(id: SpotId, position: Vector3 | null, aim: Vector3 | null): void {
+    if (!this.spotConf[id]) return;
+    const fc = this.floorCentre(this.spotFloor);
+    const q = this.turnScratch.setFromAxisAngle(UP_AXIS, -MathUtils.degToRad(this.rigRotationDeg));
+    const local = (w: Vector3): Point3 => {
+      const v = this.worldScratch.copy(w).sub(fc).applyQuaternion(q);
+      return [v.x, v.y, v.z];
+    };
+    this.setSpot(id, { ...(position ? { position: local(position) } : {}), ...(aim ? { aim: local(aim) } : {}) });
   }
 
   private readonly markScratch = new Vector3();

@@ -2267,6 +2267,7 @@ export class Viewer {
     if (!this.dofEnabled) this.setDoF({ enabled: true });
     this.updateDofFocus(); // apply this frame, not next
     this.flashReticle(clientX - rect.left, clientY - rect.top);
+    this.onDofChange?.(); // the Camera tab's focus row follows
     return true;
   }
 
@@ -4469,6 +4470,8 @@ export class Viewer {
    */
   /** Sculpt mode turns the double-tap focus off: two quick dabs are strokes. */
   tapToFocus = true;
+  /** A double-tap here is not a focus request (Present: on a light's handle or a lamp). */
+  tapFocusVeto: ((clientX: number, clientY: number) => boolean) | null = null;
 
   private readonly onTapEnd = (e: PointerEvent): void => {
     this.activeTouches.delete(e.pointerId);
@@ -4490,6 +4493,7 @@ export class Viewer {
       dx * dx + dy * dy <= DOUBLE_TAP_DIST * DOUBLE_TAP_DIST;
     if (isDouble) {
       this.lastTapTime = -1; // consume — a third tap starts fresh
+      if (this.tapFocusVeto?.(this.tapStartX, this.tapStartY)) return;
       e.preventDefault(); // suppress the synthesised click / double-tap zoom
       if (this.focusAtPointer(this.tapStartX, this.tapStartY)) {
         navigator.vibrate?.(15); // haptic confirm where supported (ignored on iOS)
