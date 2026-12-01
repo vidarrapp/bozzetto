@@ -277,7 +277,7 @@ export class BackgroundPlateNode extends TempNode {
     const hash = (p: N): N => fract(sin(dot(p, vec2(12.9898, 78.233))).mul(43758.5453));
     const noise = hash(screenCoordinate).add(hash((screenCoordinate as N).add(vec2(37.2, 17.7)))).sub(1);
     const level = max(vec3(0.0003), pow(max(blurred.rgb, vec3(0)), vec3(0.583)).mul(0.0094));
-    const plate = vec4(blurred.rgb.add(level.mul(noise).mul(this.dither).mul(1.5)), blurred.a);
+    const plate = vec4(blurred.rgb.add(level.mul(noise).mul(this.dither)), blurred.a);
     // Gated by a uniform, so a plate that is off is not read at all (select, not a product: no stale
     // texel can reach the picture as a NaN times zero).
     return (this.activeU as N).greaterThan(0.5).select(plate, vec4(0));

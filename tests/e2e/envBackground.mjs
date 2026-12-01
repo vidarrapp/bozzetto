@@ -282,8 +282,22 @@ export const suites = {
           }
         return sum / cnt;
       }, name);
-    const gSharp = await grad('b0');
-    const g01 = await grad('b01');
+    // Along the band's row-averaged profile, where the fixed dither noise has averaged out.
+    const profGrad = (name) =>
+      page.evaluate((n) => {
+        const { w, data } = window.__shots[n];
+        let prev = null;
+        let sum = 0;
+        for (let x = 10; x < w - 10; x++) {
+          let a = 0;
+          for (let y = 12; y < 70; y++) a += data[(y * w + x) * 4] + data[(y * w + x) * 4 + 1] + data[(y * w + x) * 4 + 2];
+          if (prev !== null) sum += Math.abs(a - prev) / 174;
+          prev = a;
+        }
+        return sum / (w - 21);
+      }, name);
+    const gSharp = await profGrad('b0');
+    const g01 = await profGrad('b01');
     t.ok(g01 < gSharp * 0.6, `Blur 0.1 is visibly softer than the sharp picture (sharpness ${g01.toFixed(2)} against ${gSharp.toFixed(2)})`);
     await blur(0);
     await env(page, () => window.__bozzetto.setDoF({ enabled: true, fStop: 8 }));
