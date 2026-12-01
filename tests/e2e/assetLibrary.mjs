@@ -1082,17 +1082,23 @@ export const suites = {
     await boot(page, base);
     const pen = await pointer(page, 'pen');
     const menu = (p) => p.evaluate(() => [...document.querySelectorAll('[data-role="tile-menu"] .file-menu__item')].map((b) => b.textContent));
+    // A long press: down, wait until the app has lifted the tile (its ghost stands; the timer has run), then up and
+    // wait for the menu. The test browser's main thread can be blocked for seconds, so no fixed waits.
+    const hold = async (p, dev, hx, hy) => {
+      await dev.down(hx, hy);
+      await p.waitForFunction(() => document.querySelectorAll('.dock-ghost').length > 0, null, { timeout: 20000 }).catch(() => {});
+      await dev.up();
+      await p.waitForFunction(() => !!document.querySelector('[data-role="tile-menu"]'), null, { timeout: 20000 }).catch(() => {});
+    };
     const press = async (p, label) => {
       await p.evaluate((l) => [...document.querySelectorAll('[data-role="tile-menu"] .file-menu__item')].find((b) => b.textContent === l)?.click(), label);
+      await p.waitForFunction(() => !document.querySelector('[data-role="tile-menu"]'), null, { timeout: 20000 }).catch(() => {});
       await wait(p, 300);
     };
 
     // --- the menu of a bar tile: a long press that ends without moving ---
     let [x, y] = await centre(page, 'bz.pinch');
-    await pen.down(x, y);
-    await wait(page, 800);
-    await pen.up();
-    await wait(page, 200);
+    await hold(page, pen, x, y);
     t.eq((await menu(page)).join(), 'Tool settings,Remove from tool bar', 'a long press on a bar tile that ends without moving opens its menu');
     t.eq(await ghosts(page), 0, 'with no ghost');
     t.eq((await order(page)).join(), SCULPT_BAR.join(), 'and nothing changed');
@@ -1104,22 +1110,17 @@ export const suites = {
     t.ok(mrect.above && mrect.near && !mrect.overlaps, `it stands at the tile, above it (${JSON.stringify(mrect)})`);
     // It closes on a tap outside.
     await page.mouse.click(300, 300);
-    await wait(page, 150);
+    await page.waitForFunction(() => !document.querySelector('[data-role="tile-menu"]'), null, { timeout: 20000 }).catch(() => {});
     t.eq((await menu(page)).length, 0, 'a tap outside closes it');
     // And on Esc.
-    await pen.down(x, y);
-    await wait(page, 800);
-    await pen.up();
-    await wait(page, 200);
+    await hold(page, pen, x, y);
     await page.keyboard.press('Escape');
-    await wait(page, 100);
+    await page.waitForFunction(() => !document.querySelector('[data-role="tile-menu"]'), null, { timeout: 20000 }).catch(() => {});
     t.eq((await menu(page)).length, 0, 'Esc closes it');
     // Tool settings: the tool in hand, the Tool panel open.
-    await pen.down(x, y);
-    await wait(page, 800);
-    await pen.up();
-    await wait(page, 200);
+    await hold(page, pen, x, y);
     await press(page, 'Tool settings');
+    await page.waitForFunction(() => !document.querySelector('.panel--sculpt')?.classList.contains('panel--collapsed'), null, { timeout: 20000 }).catch(() => {});
     t.eq(await inHand(page), 'bz.pinch', 'Tool settings takes the tool in hand');
     t.eq(await page.evaluate(() => !document.querySelector('.panel--sculpt').classList.contains('panel--collapsed')), true, 'and opens the Tool panel');
     t.eq(await page.evaluate(() => document.querySelector('.panel--sculpt .panel__title').textContent), 'Pinch', 'on its settings');
@@ -1127,40 +1128,28 @@ export const suites = {
     await wait(page, 100);
     // Remove from tool bar.
     [x, y] = await centre(page, 'bz.pinch');
-    await pen.down(x, y);
-    await wait(page, 800);
-    await pen.up();
-    await wait(page, 200);
+    await hold(page, pen, x, y);
     await press(page, 'Remove from tool bar');
     t.eq((await order(page)).join(), SCULPT_BAR.filter((i) => i !== 'bz.pinch').join(), 'Remove from tool bar takes it off');
     t.eq((await notes(page)).join('|'), 'Pinch is off the tool bar. It is still in the library.', 'with the same notice');
     t.eq((await bar(page)).filter((b) => b.extra).map((b) => b.id).join(), 'bz.pinch', 'a tool in hand that is removed stays as the extra tile');
     // The extra tile's own menu offers to keep it.
     [x, y] = await centre(page, 'bz.pinch');
-    await pen.down(x, y);
-    await wait(page, 800);
-    await pen.up();
-    await wait(page, 200);
+    await hold(page, pen, x, y);
     t.eq((await menu(page)).join(), 'Tool settings,Add to tool bar', "the extra tile's menu offers Add to tool bar");
     await press(page, 'Add to tool bar');
     t.eq((await order(page)).at(-1), 'bz.pinch', 'which puts it at the end of the bar');
     // A mouse long press opens it too.
     const mouse = await pointer(page, 'mouse');
     [x, y] = await centre(page, 'bz.drag');
-    await mouse.down(x, y);
-    await wait(page, 800);
-    await mouse.up();
-    await wait(page, 200);
+    await hold(page, mouse, x, y);
     t.eq((await menu(page)).length, 2, 'a mouse held without moving opens it too');
     await page.keyboard.press('Escape');
 
     // --- the window's menu ---
     await openLib(page);
     [x, y] = await tileC(page, 'bz.polish');
-    await pen.down(x, y);
-    await wait(page, 800);
-    await pen.up();
-    await wait(page, 200);
+    await hold(page, pen, x, y);
     t.eq((await menu(page)).join(), 'Use,Remove from tool bar', 'in the window a long press on a tile that is on the bar opens Use and Remove from tool bar');
     const wm = await page.evaluate(() => {
       const m = document.querySelector('[data-role="tile-menu"]').getBoundingClientRect();
@@ -1170,27 +1159,18 @@ export const suites = {
     t.ok(wm.under && Number(wm.z) > 30, `at the tile, over the window (${JSON.stringify(wm)})`);
     await press(page, 'Use');
     t.eq(await inHand(page), 'bz.polish', 'Use takes the tool in hand');
-    await pen.down(x, y);
-    await wait(page, 800);
-    await pen.up();
-    await wait(page, 200);
+    await hold(page, pen, x, y);
     await press(page, 'Remove from tool bar');
     t.ok(!(await order(page)).includes('bz.polish'), 'Remove from tool bar takes it off');
     t.eq(await page.evaluate(() => document.querySelector('.lib-tile[data-tool="bz.polish"]').classList.contains('is-kept')), false, "and its tile loses the mark");
-    await pen.down(x, y);
-    await wait(page, 800);
-    await pen.up();
-    await wait(page, 200);
+    await hold(page, pen, x, y);
     t.eq((await menu(page)).join(), 'Use,Add to tool bar', 'a tool that is off the bar offers Add to tool bar');
     await press(page, 'Add to tool bar');
     t.eq((await order(page)).at(-1), 'bz.polish', 'which puts it at the end');
     t.eq(await page.evaluate(() => document.querySelector('.lib-tile[data-tool="bz.polish"]').classList.contains('is-kept')), true, 'and the mark comes back');
-    await pen.down(x, y);
-    await wait(page, 800);
-    await pen.up();
-    await wait(page, 200);
+    await hold(page, pen, x, y);
     await page.mouse.click(60, 700);
-    await wait(page, 150);
+    await page.waitForFunction(() => !document.querySelector('[data-role="tile-menu"]'), null, { timeout: 20000 }).catch(() => {});
     t.eq((await menu(page)).length, 0, 'a tap outside closes the window tile menu');
 
     // --- Reset tool bar brings back removed tools ---
