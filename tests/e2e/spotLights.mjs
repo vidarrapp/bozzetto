@@ -302,6 +302,10 @@ export const suites = {
       return v.lamps.hit(x, y, v.camera, v.captureCanvas.getBoundingClientRect(), v.subjectBoundsNow(), v.lighting);
     }, [lx, ly]);
     t.eq(found, 'spot1', `the lamp is found under a press at ${lx.toFixed(0)}, ${ly.toFixed(0)}`);
+    // A notice (a save or a load in progress) may stand over the press point for a while in a slow browser: wait until the view is what is there.
+    await page
+      .waitForFunction(([x, y]) => !document.elementFromPoint(x, y)?.closest('.sculpt-toast'), [lx, ly], { timeout: 30000 })
+      .catch(() => {});
     const posA = (await spots(page))[0].position;
     await page.evaluate(() => {
       window.__lampLog = [];
