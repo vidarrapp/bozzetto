@@ -3447,7 +3447,9 @@ export class Viewer {
     // missing of them. The pass's colour is premultiplied (cleared to nothing, blended over it), so
     // the model's edge is its own colour and its own coverage, with no background in it to blur.
     const sceneColour = scenePass.getTextureNode('output');
-    const plate = new BackgroundPlateNode(this.camera, () => this.environment.plate(), placeholderTexture());
+    const plate = new BackgroundPlateNode(this.camera, () => this.environment.plate(), placeholderTexture(), () =>
+      this.orthographic ? (360 / Math.PI) * Math.atan(this.camera.getFilmHeight() / (2 * this.focalLength)) : null,
+    );
     this.plateNode = plate;
     const colour = (sceneColour as unknown as ReturnType<typeof vec4>).add(
       (plate as unknown as ReturnType<typeof vec4>).mul(float(1).sub((sceneColour as unknown as { a: ReturnType<typeof float> }).a)),

@@ -309,6 +309,26 @@ export const suites = {
     const g = { off: await grab('b0').then(() => grad('b0')), f8: await grad('dof8'), f14: await grad('dof14') };
     t.ok(g.f8 < g.off * 0.95 && g.f14 < g.f8 * 0.95, `with depth of field on the background is more blurred than off, and more at a wider aperture (sharpness ${g.off.toFixed(2)} off, ${g.f8.toFixed(2)} at f/8, ${g.f14.toFixed(2)} at f/1.4)`);
 
+    // Orthographic is a very long lens: the picture is drawn through the lens the view had, so it looks as it did
+    // and not like a few texels of the map spread over the view.
+    await env(page, () => window.__bozzetto.setOrthographic(true));
+    await grab('ortho');
+    await env(page, () => window.__bozzetto.setOrthographic(false));
+    const orthoDiff = await page.evaluate(() => {
+      const S = window.__shots;
+      const { w } = S.b0;
+      let sum = 0;
+      let n = 0;
+      for (let y = 4; y < 64; y++)
+        for (let x = 4; x < 124; x++) {
+          const i = (y * w + x) * 4;
+          for (let c = 0; c < 3; c++) sum += Math.abs(S.b0.data[i + c] - S.ortho.data[i + c]);
+          n += 3;
+        }
+      return sum / n;
+    });
+    t.ok(orthoDiff < 4, `in orthographic the background looks as it does in perspective (mean difference ${orthoDiff.toFixed(2)} levels in the top corner)`);
+
     // Dragging Blur builds nothing; a plate that is off draws nothing.
     await blur(0.3);
     await page.waitForFunction(() => window.__bozzetto.plateInfo().sigmaPx > 0, null, { timeout: 30_000 });

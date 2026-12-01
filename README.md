@@ -179,6 +179,10 @@ The size and strength keys, symmetry, the mask, undo and redo, subdivision and t
 
 ## Changelog
 
+### Unreleased
+
+- **The HDRI background in orthographic.** It is drawn through the lens you had before switching, looking the same way, so it looks as it does in perspective instead of a few blurry pixels of the picture spread over the view.
+
 ### v0.7.36
 
 - **Clear coat and subsurface on a material.** The Material panel's Surface section has **Clear coat** and **Coat roughness** for a thin glossy layer, and **Subsurface** and **Subsurface colour** for a soft, warm look on skin and wax: the light wraps a little past the edge of the lit side. Each object keeps its own, saved with its material. At 0 nothing changes, and a scene from before looks as it did. The wax and plasteline presets have some subsurface, and wet clay, porcelain and plastic some clear coat.
