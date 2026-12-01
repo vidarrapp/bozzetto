@@ -37,6 +37,7 @@ import { sanitizeOrder, toolBars } from './tools/bars';
 import { TOOLS } from './tools/registry';
 import { TransformGizmo, type GizmoMode, type GizmoParts } from './bridge/transform';
 import { MaterialLibrary, type SculptMaterial } from './bridge/materials';
+import { DEFAULT_COAT_ROUGHNESS, DEFAULT_SUBSURFACE_COLOR } from '../viewer/surfaceDefaults';
 import { presentationPatch, saveModelToGallery } from './bridge/GallerySave';
 import { mergeSceneArrays, packScene, unpackScene } from './bridge/SceneFile';
 import { galleryForm } from './ui/galleryForm';
@@ -606,6 +607,12 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
       mats.setAlbedo(mat.albedo);
       mats.setRoughness(mat.roughness);
       mats.setMetalness(mat.metalness);
+      mats.setSurfaceValues({
+        clearcoat: mat.clearcoat ?? 0,
+        clearcoatRoughness: mat.clearcoatRoughness ?? DEFAULT_COAT_ROUGHNESS,
+        subsurface: mat.subsurface ?? 0,
+        subsurfaceColor: mat.subsurfaceColor ?? DEFAULT_SUBSURFACE_COLOR,
+      });
     } finally {
       syncingPanel = false;
     }
@@ -619,6 +626,17 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
     if (st.roughness !== mat.roughness || st.metalness !== mat.metalness) {
       pushActiveMaterial({ roughness: st.roughness, metalness: st.metalness });
     }
+  };
+  viewer.materials.onSurfaceChange = () => {
+    if (syncingPanel) return;
+    const v = viewer.materials.getSurfaceValues();
+    const mat = activeMaterial();
+    const same =
+      v.clearcoat === (mat.clearcoat ?? 0) &&
+      v.clearcoatRoughness === (mat.clearcoatRoughness ?? DEFAULT_COAT_ROUGHNESS) &&
+      v.subsurface === (mat.subsurface ?? 0) &&
+      v.subsurfaceColor.toLowerCase() === (mat.subsurfaceColor ?? DEFAULT_SUBSURFACE_COLOR).toLowerCase();
+    if (!same) pushActiveMaterial(v);
   };
   // No stage under a work in progress: the floor/pedestal hid the sculpt's
   // underside. g (or the panel) cycles it back on when wanted.
@@ -689,7 +707,11 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
   const syncAlbedos = (): void => {
     const active = session.getMesh();
     viewer.setSculptAlbedo('primary', active ? library.materialFor(active).albedo : '#ffffff');
-    for (const [mesh, e] of extras) viewer.setSculptAlbedo(e.handle, library.materialFor(mesh).albedo);
+    viewer.setSculptSurface('primary', active ? library.materialFor(active) : {});
+    for (const [mesh, e] of extras) {
+      viewer.setSculptAlbedo(e.handle, library.materialFor(mesh).albedo);
+      viewer.setSculptSurface(e.handle, library.materialFor(mesh));
+    }
   };
   const reconcile = (): void => {
     const active = session.getMesh();
@@ -2080,13 +2102,23 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
   );
   // The Materials tab's Scene list: this scene's materials, assigned as the Scene panel's select assigns them.
   studio.materialsTab.setScene({
-    list: () => library.list().map((m) => ({ id: m.id, name: m.name, albedo: m.albedo, roughness: m.roughness, metalness: m.metalness })),
+    list: () => library.list().map((m) => ({ id: m.id, name: m.name, albedo: m.albedo, roughness: m.roughness, metalness: m.metalness, clearcoat: m.clearcoat, subsurface: m.subsurface })),
     addPreset: (p) => {
-      const same = library.list().find((m) => m.name === p.name && m.albedo.toLowerCase() === p.albedo && Math.abs(m.roughness - p.roughness) < 1e-6 && Math.abs(m.metalness - p.metalness) < 1e-6);
+      const same = library
+        .list()
+        .find(
+          (m) =>
+            m.name === p.name &&
+            m.albedo.toLowerCase() === p.albedo &&
+            Math.abs(m.roughness - p.roughness) < 1e-6 &&
+            Math.abs(m.metalness - p.metalness) < 1e-6 &&
+            Math.abs((m.clearcoat ?? 0) - (p.clearcoat ?? 0)) < 1e-6 &&
+            Math.abs((m.subsurface ?? 0) - (p.subsurface ?? 0)) < 1e-6,
+        );
       let id = same?.id;
       if (!id) {
         id = library.create(p.name).id;
-        library.update(id, { albedo: p.albedo, roughness: p.roughness, metalness: p.metalness });
+        library.update(id, { albedo: p.albedo, roughness: p.roughness, metalness: p.metalness, clearcoat: p.clearcoat, subsurface: p.subsurface });
       }
       const mesh = session.getMesh();
       if (!mesh) return false;
@@ -3024,6 +3056,7 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
     viewer.setAntialias('always');
     viewer.materials.onAlbedoChange = null;
     viewer.materials.onPbrChange = null;
+    viewer.materials.onSurfaceChange = null;
     viewer.materials.setSculptVertexColor(false);
     viewer.materials.setSculptVertexPBR(false);
     lighting.setRigFollow(null);

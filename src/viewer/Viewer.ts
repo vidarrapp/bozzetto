@@ -32,7 +32,8 @@ import { Lighting } from './Lighting';
 import type { AnyLightId, LightingState } from './Lighting';
 import { SpotLamps } from './SpotLamps';
 import { Materials } from './Materials';
-import type { MaterialState } from './Materials';
+import type { MaterialState, SurfaceValues } from './Materials';
+import { DEFAULT_COAT_ROUGHNESS, DEFAULT_SUBSURFACE_COLOR } from './surfaceDefaults';
 import { Environment } from './Environment';
 import type { EnvState } from './Environment';
 import { hexColor } from './color';
@@ -1182,6 +1183,7 @@ export class Viewer {
     mesh.receiveShadow = this.display.receiveShadow;
     mesh.userData.locked = 0; // the shared material reads it; never undefined
     mesh.userData.albedo = new Color(1, 1, 1); // and the albedo (setSculptAlbedo), likewise
+    initSurfaceUserData(mesh);
     mesh.matrixAutoUpdate = false;
     mesh.matrix.copy(matrix);
     mesh.matrixWorldNeedsUpdate = true;
@@ -1232,6 +1234,7 @@ export class Viewer {
     mesh.receiveShadow = this.display.receiveShadow;
     if (mesh.userData.locked === undefined) mesh.userData.locked = 0;
     if (mesh.userData.albedo === undefined) mesh.userData.albedo = new Color(1, 1, 1);
+    initSurfaceUserData(mesh);
     this.sculptExtras.push(mesh);
     this.scene.add(mesh);
     this.invalidate();
@@ -1332,6 +1335,27 @@ export class Viewer {
     const was = host.userData.albedo as Color | undefined;
     if (was && was.r === c.r && was.g === c.g && was.b === c.b) return;
     host.userData.albedo = c;
+    this.invalidate();
+  }
+
+  /**
+   * An object's own clear coat and subsurface values, which the shared sculpt material reads off each display
+   * mesh as it does the albedo. Absent values are off (0), so an object with none looks as it always did.
+   */
+  setSculptSurface(target: Mesh | 'primary', values: Partial<SurfaceValues>): void {
+    const host = target === 'primary' ? this.display : target;
+    const u = host.userData;
+    const unit = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0);
+    const cc = unit(values.clearcoat);
+    const ccr = typeof values.clearcoatRoughness === 'number' ? unit(values.clearcoatRoughness) : DEFAULT_COAT_ROUGHNESS;
+    const ss = unit(values.subsurface);
+    const tint = new Color(hexColor(values.subsurfaceColor, DEFAULT_SUBSURFACE_COLOR));
+    const was = u.subsurfaceColor as Color | undefined;
+    if (u.clearcoat === cc && u.clearcoatRoughness === ccr && u.subsurface === ss && was && was.equals(tint)) return;
+    u.clearcoat = cc;
+    u.clearcoatRoughness = ccr;
+    u.subsurface = ss;
+    u.subsurfaceColor = tint;
     this.invalidate();
   }
 
@@ -3178,6 +3202,7 @@ export class Viewer {
     // The shared sculpt material reads the lock off userData; never undefined.
     this.display.userData.locked = 0;
     this.display.userData.albedo = new Color(1, 1, 1);
+    initSurfaceUserData(this.display);
     this.wireframe.frustumCulled = false;
     this.setSculptMatrix(matrix);
     this.fitSubjectBounds(worldBox, true);
@@ -4545,6 +4570,15 @@ export function describeAdapter(ai: { vendor?: string; architecture?: string; de
 }
 
 /** 1.6M, 820k, 950: a count the meter can print in a few characters. */
+/** The clear coat and subsurface values the shared sculpt material reads off a display mesh: off until set (setSculptSurface). */
+function initSurfaceUserData(mesh: Mesh): void {
+  const u = mesh.userData;
+  if (u.clearcoat === undefined) u.clearcoat = 0;
+  if (u.clearcoatRoughness === undefined) u.clearcoatRoughness = DEFAULT_COAT_ROUGHNESS;
+  if (u.subsurface === undefined) u.subsurface = 0;
+  if (u.subsurfaceColor === undefined) u.subsurfaceColor = new Color(DEFAULT_SUBSURFACE_COLOR);
+}
+
 function formatCount(n: number): string {
   if (n >= 1e6) return `${(n / 1e6).toFixed(1)}M`;
   if (n >= 1e3) return `${Math.round(n / 1e3)}k`;

@@ -42,6 +42,9 @@ export interface MaterialPreset extends Asset {
   albedo: string;
   roughness: number;
   metalness: number;
+  /** A clear coat and a soft subsurface, where the material has them (absent: none). */
+  clearcoat?: number;
+  subsurface?: number;
   thumb: string;
   group: 'clays' | 'metals';
 }
@@ -51,12 +54,21 @@ export function materialThumbUrl(id: string): string {
   return `/assets/materials/${id}.png`;
 }
 
-const preset = (group: MaterialPreset['group'], id: string, label: string, albedo: string, roughness: number, metalness: number): MaterialPreset => ({
+const preset = (
+  group: MaterialPreset['group'],
+  id: string,
+  label: string,
+  albedo: string,
+  roughness: number,
+  metalness: number,
+  extra: { clearcoat?: number; subsurface?: number } = {},
+): MaterialPreset => ({
   id,
   label,
   albedo,
   roughness,
   metalness,
+  ...extra,
   group,
   thumb: materialThumbUrl(id),
 });
@@ -67,14 +79,14 @@ const preset = (group: MaterialPreset['group'], id: string, label: string, albed
  * at normal incidence). They may be tuned; a preset once in a scene is an ordinary scene material.
  */
 export const MATERIAL_PRESETS: readonly MaterialPreset[] = [
-  preset('clays', 'wax-clay', 'Wax clay', '#a8794f', 0.45, 0),
-  preset('clays', 'wet-clay', 'Wet clay', '#7d766b', 0.22, 0),
+  preset('clays', 'wax-clay', 'Wax clay', '#a8794f', 0.45, 0, { subsurface: 0.4 }),
+  preset('clays', 'wet-clay', 'Wet clay', '#7d766b', 0.22, 0, { clearcoat: 0.3 }),
   preset('clays', 'dry-clay', 'Dry clay', '#b3a797', 0.85, 0),
-  preset('clays', 'plasteline', 'Plasteline', '#8b917c', 0.55, 0),
+  preset('clays', 'plasteline', 'Plasteline', '#8b917c', 0.55, 0, { subsurface: 0.2 }),
   preset('clays', 'terracotta', 'Terracotta', '#b0634a', 0.75, 0),
   preset('clays', 'plaster', 'Plaster', '#e4e0d6', 0.9, 0),
-  preset('clays', 'porcelain', 'Porcelain', '#f0eee8', 0.15, 0),
-  preset('clays', 'plastic', 'Plastic', '#c9c9c9', 0.35, 0),
+  preset('clays', 'porcelain', 'Porcelain', '#f0eee8', 0.15, 0, { clearcoat: 0.4 }),
+  preset('clays', 'plastic', 'Plastic', '#c9c9c9', 0.35, 0, { clearcoat: 0.5 }),
   preset('clays', 'rubber', 'Rubber', '#2b2b2b', 0.8, 0),
   preset('metals', 'steel', 'Steel', '#c4c7c7', 0.35, 1),
   preset('metals', 'aluminium', 'Aluminium', '#f5f6f6', 0.3, 1),
