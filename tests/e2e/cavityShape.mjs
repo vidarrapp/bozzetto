@@ -19,28 +19,35 @@ import { openSculpt } from './lib.mjs';
 const frames = (page, n = 2) => page.evaluate((k) => window.__bozzetto.whenFramesDrawn(k), n);
 
 /** Hide what the sculpt shows, and put the page's own geometry helpers on window.__cav. */
-const prepare = (page) =>
+export const prepare = (page) =>
   page.evaluate(() => {
     const v = window.__bozzetto;
     v.setGround('none');
     v.setAO({ enabled: false });
+    // The sculpt's own surface mesh, for its class and material (the ground's shadow catcher is no use).
     let Mesh = null;
     v.scene.traverse((o) => {
-      if (o.isMesh && !Mesh) Mesh = o;
+      if (!o.isMesh) return;
+      if (!Mesh && o.material?.type !== 'ShadowMaterial') Mesh = o;
     });
     const sample = Mesh;
+    if (!sample) throw new Error(`no surface mesh to copy the material of`);
     v.scene.traverse((o) => {
       if (o.isMesh) o.visible = false;
     });
     const Geometry = sample.geometry.constructor;
     const Attr = sample.geometry.attributes.position.constructor;
-    const material = sample.material;
+    // Drawn from both sides, so the winding of a hand-made face does not matter.
+    const material = sample.material.clone();
+    material.side = 2;
     const own = [];
-    const add = (pos, index) => {
-      const g = new Geometry();
+    const add = (pos, index, flat = false) => {
+      let g = new Geometry();
       g.setAttribute('position', new Attr(new Float32Array(pos), 3));
-      g.setAttribute('color', new Attr(new Float32Array(pos.length).fill(0.85), 3));
       if (index) g.setIndex(index);
+      // Flat: every triangle apart, with its own face normal.
+      if (flat) g = g.toNonIndexed();
+      g.setAttribute('color', new Attr(new Float32Array(g.attributes.position.count * 3).fill(0.85), 3));
       g.computeVertexNormals();
       const m = new sample.constructor(g, material);
       m.frustumCulled = false;
@@ -49,9 +56,7 @@ const prepare = (page) =>
       return m;
     };
     /** A sphere of radius r at c, a groove (depth, width) round it along x at height 0 when asked. */
-    const sphere = (c, r, groove) => {
-      const nu = 220;
-      const nv = 150;
+    const sphere = (c, r, groove, nu = 220, nv = 150, flat = false) => {
       const pos = [];
       for (let j = 0; j <= nv; j++) {
         const phi = (j / nv) * Math.PI;
@@ -72,47 +77,19 @@ const prepare = (page) =>
           idx.push(a, a + 1, b, a + 1, b + 1, b);
         }
       }
-      return add(pos, idx);
+      return add(pos, idx, flat);
     };
-    /** An axis-aligned cube, a centre and a half size, as twelve separate triangles. */
+    /** An axis-aligned cube, a centre and a half size, its faces apart (flat). */
     const cube = (c, h) => {
       const pos = [];
-      const quad = (p) => pos.push(...p[0], ...p[1], ...p[2], ...p[0], ...p[2], ...p[3]);
-      const P = (sx, sy, sz) => [c[0] + sx * h, c[1] + sy * h, c[2] + sz * h];
-      quad([P(1, -1, -1), P(1, 1, -1), P(1, 1, 1), P(1, -1, 1)]);
-      quad([P(-1, -1, 1), P(-1, 1, 1), P(-1, 1, -1), P(-1, -1, -1)]);
-      quad([P(-1, 1, -1), P(-1, 1, 1), P(1, 1, 1), P(1, 1, -1)]);
-      quad([P(-1, -1, 1), P(-1, -1, -1), P(1, -1, -1), P(1, -1, 1)]);
-      quad([P(-1, -1, 1), P(1, -1, 1), P(1, 1, 1), P(-1, 1, 1)]);
-      quad([P(1, -1, -1), P(-1, -1, -1), P(-1, 1, -1), P(1, 1, -1)]);
-      return add(pos, null);
+      for (const [x, y, z] of [[-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1], [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]]) pos.push(c[0] + x * h, c[1] + y * h, c[2] + z * h);
+      const faces = [[1, 2, 6, 5], [0, 4, 7, 3], [3, 7, 6, 2], [0, 1, 5, 4], [4, 5, 6, 7], [0, 3, 2, 1]];
+      const idx = [];
+      for (const [a, b, d, e] of faces) idx.push(a, b, d, a, d, e);
+      return add(pos, idx, true);
     };
-    /** A flat-shaded icosphere, the faces apart (twenty, then each cut in four: eighty). */
-    const lowPoly = (c, r) => {
-      const t = (1 + Math.sqrt(5)) / 2;
-      let vs = [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]].map((p) => {
-        const l = Math.hypot(...p);
-        return p.map((q) => q / l);
-      });
-      let fs = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
-      const mid = (a, b) => {
-        const p = vs[a].map((q, k) => (q + vs[b][k]) / 2);
-        const l = Math.hypot(...p);
-        vs.push(p.map((q) => q / l));
-        return vs.length - 1;
-      };
-      const next = [];
-      for (const [a, b, d] of fs) {
-        const ab = mid(a, b);
-        const bd = mid(b, d);
-        const da = mid(d, a);
-        next.push([a, ab, da], [b, bd, ab], [d, da, bd], [ab, bd, da]);
-      }
-      fs = next;
-      const pos = [];
-      for (const f of fs) for (const i of f) pos.push(c[0] + vs[i][0] * r, c[1] + vs[i][1] * r, c[2] + vs[i][2] * r);
-      return add(pos, null);
-    };
+    /** A flat-shaded low-poly sphere (sixteen by ten), the faces apart: every facet edge a convex ridge. */
+    const lowPoly = (c, r) => sphere(c, r, null, 16, 10, true);
     window.__cav = {
       sphere,
       cube,
@@ -127,7 +104,7 @@ const prepare = (page) =>
   });
 
 /** The camera: `dist` from the origin along +z, looking at the origin. */
-const view = (page, dist, at = [0, 0, 0]) =>
+export const view = (page, dist, at = [0, 0, 0]) =>
   page.evaluate(
     ([d, a]) => {
       const v = window.__bozzetto;
@@ -168,7 +145,7 @@ const shot = (page, { strength, radius = 8, ratio = 1 }) =>
 /**
  * How far the cavity darkens, from the two pictures: the biggest drop in a pixel's level as a share of
  * what it was (pixels under 40 of 255 are left out, where one level is over 2%), how many pixels
- * dropped over 8%, the brightest picture's level, and the biggest drop of any pixel in levels of 255.
+ * dropped over 8%, the mean drop of those over 2%, the brightest picture's level, and the biggest drop of any pixel in levels of 255.
  */
 const darkening = (off, on) => {
   let frac = 0;
@@ -176,6 +153,8 @@ const darkening = (off, on) => {
   let where = [0, 0];
   let peak = 0;
   let abs = 0;
+  let sum = 0;
+  let n = 0;
   for (let i = 0; i < off.lum.length; i++) {
     if (off.lum[i] > peak) peak = off.lum[i];
     abs = Math.max(abs, off.lum[i] - on.lum[i]);
@@ -186,13 +165,17 @@ const darkening = (off, on) => {
       where = [i % off.width, Math.floor(i / off.width)];
     }
     if (d > 0.08) count++;
+    if (d > 0.02) {
+      sum += d;
+      n++;
+    }
   }
-  return { max: frac, frac, count, where, peak, abs };
+  return { max: frac, frac, count, where, peak, abs, mean: n ? sum / n : 0 };
 };
 
 const pair = async (page, opts = {}) => {
   const off = await shot(page, { ...opts, strength: 0 });
-  const on = await shot(page, { ...opts, strength: 2 });
+  const on = await shot(page, { ...opts, strength: 1 });
   return darkening(off, on);
 };
 
@@ -206,28 +189,28 @@ export const suites = {
   async cavityShape(page, base, t) {
     await setup(page, base);
 
-    // A groove carved across a sphere (3 cm wide, 1 cm deep, 25 cm sphere): the same at three zooms and at twice the size.
-    await page.evaluate(() => window.__cav.sphere([0, 0, 0], 0.125, { depth: 0.008, width: 0.012 }));
+    // A groove carved across a sphere (about 3 cm wide, 3 mm deep, 25 cm sphere): the same at three zooms and at twice the size.
+    await page.evaluate(() => window.__cav.sphere([0, 0, 0], 0.125, { depth: 0.003, width: 0.015 }));
     const seen = [];
     for (const d of [0.9, 0.55, 0.35]) {
       await view(page, d);
       await frames(page);
       const m = await pair(page);
       seen.push(m);
-      t.ok(m.frac > 0.1, `a carved groove darkens at ${d} m (by ${(m.frac * 100).toFixed(0)}%, ${m.count} pixels; the sphere at ${m.peak.toFixed(0)} of 255)`);
+      t.ok(m.frac > 0.1, `a carved groove darkens at ${d} m (by up to ${(m.frac * 100).toFixed(0)}%, ${m.mean > 0 ? (m.mean * 100).toFixed(0) : 0}% on average, ${m.count} pixels over 8%)`);
     }
-    const hi = Math.max(...seen.map((m) => m.max));
-    const lo = Math.min(...seen.map((m) => m.max));
-    t.ok(hi / lo < 2, `by a similar amount at the three zooms (${seen.map((m) => (m.max * 100).toFixed(0)).join(', ')}%: within a factor of two)`);
+    const hi = Math.max(...seen.map((m) => m.mean));
+    const lo = Math.min(...seen.map((m) => m.mean));
+    t.ok(lo > 0 && hi / lo < 2, `by a similar amount at the three zooms (on average over what it darkens ${seen.map((m) => (m.mean * 100).toFixed(0)).join(', ')}%: within a factor of two)`);
     await view(page, 0.55);
     await frames(page);
     const x1 = await pair(page, { ratio: 1 });
     const x2 = await pair(page, { ratio: 2 });
-    t.ok(x2.max / x1.max < 2 && x1.max / x2.max < 2, `and in a capture at twice the image size (${(x1.max * 100).toFixed(0)}% at 1x, ${(x2.max * 100).toFixed(0)}% at 2x)`);
+    t.ok(x1.mean > 0 && x2.mean / x1.mean < 2 && x1.mean / x2.mean < 2, `and in a capture at twice the image size (${(x1.mean * 100).toFixed(0)}% at 1x, ${(x2.mean * 100).toFixed(0)}% at 2x on average, peaks ${(x1.max * 100).toFixed(0)}% and ${(x2.max * 100).toFixed(0)}%)`);
     await page.evaluate(() => window.__cav.clear());
 
-    // A smooth sphere, and a flat-shaded low-poly one: no darkening.
-    await view(page, 0.55);
+    // A smooth sphere, and a flat-shaded low-poly one: no darkening (the model well inside the picture).
+    await view(page, 1);
     await page.evaluate(() => window.__cav.sphere([0, 0, 0], 0.125));
     await frames(page);
     const smooth = await pair(page);
@@ -242,6 +225,7 @@ export const suites = {
     await page.evaluate(() => window.__cav.clear());
 
     // A cube floating in front of a sphere: nothing along its silhouette, none round the model's edge.
+    await view(page, 1);
     await page.evaluate(() => {
       window.__cav.sphere([0, 0, 0], 0.125);
       window.__cav.cube([0.04, 0.02, 0.2], 0.04);
@@ -264,7 +248,7 @@ export const suites = {
 
     // Strength 0 is the cavity off, and the sliders build nothing.
     await view(page, 0.55);
-    await page.evaluate(() => window.__cav.sphere([0, 0, 0], 0.125, { depth: 0.008, width: 0.012 }));
+    await page.evaluate(() => window.__cav.sphere([0, 0, 0], 0.125, { depth: 0.003, width: 0.015 }));
     await frames(page);
     const none = await shot(page, { strength: 0 });
     const off = await page.evaluate(async () => {

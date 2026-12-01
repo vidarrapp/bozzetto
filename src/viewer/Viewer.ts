@@ -118,9 +118,12 @@ const PLAYBACK_MIN_BUFFER = 4;
  */
 export const DEFAULT_AO = { intensity: 1, radius: 0.3, radiusCm: 2 } as const;
 
-/** The cavity's ramp on a crease's flank slope and the depth jump (in tap lengths) past which a tap is another surface. */
-const CAVITY_RAMP = [0.06, 0.45] as const;
-const CAVITY_JUMP = [2, 3.5] as const;
+/** The cavity's ramp on a crease's depth (a flank's slope, 1 is 45 degrees), the flank rise (in tap lengths) past which a tap is another surface, the change in a flank's rise from one scale to the next past which it is a step, the share of the mean a one-sided corner keeps, and each scale's gain (the broadest the least). */
+const CAVITY_RAMP = [0.03, 0.25] as const;
+const CAVITY_JUMP = [1.25, 2.25] as const;
+const CAVITY_CONTINUOUS = [0.5, 1.2] as const;
+const CAVITY_ONE_SIDE = 0.6;
+const CAVITY_SCALE_GAIN = [1, 0.7, 0.35] as const;
 
 /** The sculpt cavity's defaults: its strength, and its tap radius in pixels. */
 export const DEFAULT_CAVITY = { strength: 0.9, radius: 8 } as const;
@@ -3418,25 +3421,30 @@ export class Viewer {
         camFarU,
       ).negate() as unknown as Node;
     const centerDist = viewDist(suv) as ReturnType<typeof float>;
-    // The cavity: how far the two taps of an opposed pair both sit nearer
-    // than the centre, in the taps' own length scale (a flank's slope), so a
-    // crease reads the same at any distance, zoom and image size. Four things
-    // make it a crease finder and not an outline finder:
-    //  - It works in view space. The tap radius is the Radius control in CSS
-    //    pixels of the working view (a fraction of the view's height, so a
-    //    capture at any size takes the same fraction), turned into a length
-    //    at the centre's depth from the projection; the sag is divided by it.
-    //  - It takes the lesser of the two rises: on a slope, or a plane however
-    //    grazing, one side falls away, and at an edge only one side rises, so
-    //    both read zero; only a hollow with both flanks rising reads.
-    //  - A tap whose depth differs from the centre's by more than a few
-    //    times the tap length is another surface (a nose in front of a cheek,
-    //    the background): its pair counts for nothing, so no silhouette,
-    //    from either side, makes a dark line.
-    //  - Three scales (the radius, and about 2.5 and 6 times it) each
-    //    with two opposed pairs, the second scale turned 45 degrees: a pore, a wrinkle and
-    //    a broad fold each register. 12 taps and the centre, 13 depth reads a pixel (9 before).
-    // Convex and flat surfaces sag the other way or not at all and read zero.
+    // The cavity: how far the taps of an opposed pair sit nearer than the
+    // centre, in the taps' own length (a flank's slope), so a crease reads the
+    // same at any distance, zoom and image size. It darkens hollows and
+    // nothing else:
+    //  - The tap radius is the Radius control in CSS pixels of the working
+    //    view (a fraction of the view's height, so a capture at any size takes
+    //    the same fraction), made a length at the centre's depth from the
+    //    projection. Each tap's depth difference is divided by it.
+    //  - The surface's own tilt is taken out (read from the antisymmetric part
+    //    of a pair at another scale), so a slope, however grazing, is flat;
+    //    what is left is the lesser of the two flanks' rises (a hollow with
+    //    both sides rising) or, for one side only (an inner corner), a share of
+    //    their mean. A convex ridge, a plane and the faces of a flat-shaded
+    //    low-poly sphere come out negative or zero: the mean cannot exceed the
+    //    sag and a ridge sags the other way.
+    //  - A flank whose depth is more than a couple of tap lengths off the
+    //    surface's own plane is another surface (a nose in front of a cheek,
+    //    the background): it counts for nothing. And a flank has to be there
+    //    at the next scale in as well, rising the same in tap lengths: a step
+    //    (an outline) is not there yet at the inner tap, a wall or a crease's
+    //    side is. A pair with a tap off the picture counts for nothing too.
+    //  - Three scales, the radius and 2.5 and 6 times it, each on two axes:
+    //    a pore, a wrinkle and a broad fold each register, the broad one the
+    //    least. 12 taps and the centre: 13 depth reads a pixel (9 before).
     const camProjYU = uniform(1).onRenderUpdate(() => this.camera.projectionMatrix.elements[5]);
     const viewHeightU = uniform(1).onRenderUpdate(() => Math.max(1, this.container.clientHeight));
     const fl = (n: unknown): ReturnType<typeof float> => n as ReturnType<typeof float>;
@@ -3444,29 +3452,57 @@ export class Viewer {
     const tapUv = vec2(fl(screenSize.y).div(fl(screenSize.x) as never), float(1)).mul(radiusUv as never);
     // View-space length of one radius at the centre's depth (a unit of view height is 2 d / P11).
     const tapLength = fl(centerDist).mul(2).div(camProjYU as never).mul(radiusUv as never);
-    const scales: Array<{ k: number; axes: Array<[number, number]> }> = [
-      { k: 1, axes: [[1, 0], [0, 1]] },
-      { k: 2.5, axes: [[0.7071, 0.7071], [0.7071, -0.7071]] },
-      { k: 6, axes: [[1, 0], [0, 1]] },
-    ];
+    const scaleK = [1, 2.5, 6];
+    const edge = vec2(0.5, 0.5).div(screenSize);
+    // How far inside the picture a point is (a fraction of the view's height), faded in over `by`.
+    const within = (p: unknown, by: unknown): ReturnType<typeof float> => {
+      const q = p as ReturnType<typeof vec2>;
+      const gap = fl(fl(q.x.min(float(1).sub(q.x) as never)).min(fl(q.y.min(float(1).sub(q.y) as never)) as never));
+      return fl(smoothstep(float(0), by as never, gap));
+    };
+    const same = (r: ReturnType<typeof float>): ReturnType<typeof float> =>
+      fl(float(1).sub(smoothstep(float(CAVITY_JUMP[0]), float(CAVITY_JUMP[1]), r.abs()) as never));
     let occlusion: Node = float(0);
-    for (const { k, axes } of scales) {
-      const len = tapLength.mul(k);
-      let worst: Node = float(0);
-      for (const [ox, oy] of axes) {
+    // Two axes, each measured at three scales: how far each tap sits nearer than the centre, in tap lengths.
+    for (const [ox, oy] of [[1, 0], [0, 1]] as Array<[number, number]>) {
+      const rises = scaleK.map((k) => {
         const off = vec2(ox * k, oy * k).mul(tapUv as never);
-        const a = viewDist(suv.add(off)) as ReturnType<typeof float>;
-        const b = viewDist(suv.sub(off)) as ReturnType<typeof float>;
-        // How far a tap sits nearer than the centre, in tap lengths (a flank's slope: 1 is 45 degrees).
-        const rise = (d: ReturnType<typeof float>): ReturnType<typeof float> => fl(fl(centerDist).sub(d as never).div(len as never));
-        const same = (d: ReturnType<typeof float>): ReturnType<typeof float> =>
-          fl(float(1).sub(smoothstep(float(CAVITY_JUMP[0]), float(CAVITY_JUMP[1]), rise(d).abs()) as never));
-        // A crease is a hollow with BOTH flanks rising: the lesser rise is its depth. On a slope one
-        // side rises and the other falls, at an edge only one side rises, so both read zero.
-        const crease = smoothstep(float(CAVITY_RAMP[0]), float(CAVITY_RAMP[1]), rise(a).min(rise(b) as never)).mul(same(a)).mul(same(b));
-        worst = fl(worst).max(crease as never) as unknown as Node;
-      }
-      occlusion = fl(occlusion).max(worst as never) as unknown as Node;
+        const pa = suv.add(off);
+        const pb = suv.sub(off);
+        const fade = radiusUv.mul(k * 0.5);
+        const keep = fl(within(pa, fade).mul(within(pb, fade) as never));
+        // A tap off the edge of the picture reads the edge pixel, not the far side (and counts for nothing).
+        const inside = (p: unknown): unknown => (p as ReturnType<typeof vec2>).clamp(edge as never, vec2(1, 1).sub(edge as never) as never);
+        const len = tapLength.mul(k);
+        const a = viewDist(inside(pa)) as ReturnType<typeof float>;
+        const b = viewDist(inside(pb)) as ReturnType<typeof float>;
+        return {
+          ra: fl(fl(centerDist).sub(a as never).div(len as never)),
+          rb: fl(fl(centerDist).sub(b as never).div(len as never)),
+          keep,
+        };
+      });
+      // The surface's own tilt along this axis, from the pair of another scale (a plane's flank
+      // rises are the same in tap lengths at any scale): the small and the middle scale take the
+      // next one up, the largest the middle one.
+      const tiltOf = (i: number): ReturnType<typeof float> =>
+        fl(fl(rises[i].rb.sub(rises[i].ra as never).mul(0.5)).clamp(float(-2.5), float(2.5) as never).mul(rises[i].keep as never));
+      const source = [1, 2, 1];
+      rises.forEach((r, i) => {
+        // A flank that is one surface rises the same in tap lengths at the next scale in.
+        const inner = i > 0 ? rises[i - 1] : r;
+        const rises1 = (x: ReturnType<typeof float>, y: ReturnType<typeof float>): ReturnType<typeof float> =>
+          fl(float(1).sub(smoothstep(float(CAVITY_CONTINUOUS[0]), float(CAVITY_CONTINUOUS[1]), fl(x.sub(y as never)).abs()) as never));
+        const continuous = fl(rises1(r.ra, inner.ra).mul(rises1(r.rb, inner.rb) as never));
+        const t = tiltOf(source[i]);
+        const ra = fl(r.ra.add(t as never));
+        const rb = fl(r.rb.sub(t as never));
+        const mean = fl(ra.add(rb as never).mul(0.5));
+        const depth = fl(ra.min(rb as never)).max(mean.mul(CAVITY_ONE_SIDE) as never);
+        const crease = smoothstep(float(CAVITY_RAMP[0]), float(CAVITY_RAMP[1]), depth)
+          .mul(same(ra)).mul(same(rb)).mul(r.keep as never).mul(continuous as never).mul(CAVITY_SCALE_GAIN[i]);
+        occlusion = fl(occlusion).max(crease as never) as unknown as Node;
+      });
     }
     const sculptAo = float(1)
       .sub((occlusion as ReturnType<typeof float>).mul(this.cavityStrengthU))
