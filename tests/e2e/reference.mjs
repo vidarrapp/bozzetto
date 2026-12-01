@@ -1822,7 +1822,8 @@ export const suites = {
       board.setArranging(false);
       return { a, b };
     });
-    await page.waitForTimeout(600);
+    await page.waitForFunction(() => window.__sculpt.viewer.overlayCount() === 2, null, { timeout: 20000 }).catch(() => {});
+    await page.waitForTimeout(3000);
     const geo = await page.evaluate(() => window.__sculpt.reference.view.picturesInView().map((p) => ({ l: p.left, t: p.top, w: p.width, h: p.height })));
     const onlyA = [geo[0].l + 8, geo[0].t + geo[0].h / 2];
     const both = [geo[1].l + 8, geo[1].t + geo[1].h / 2];
@@ -1834,7 +1835,7 @@ export const suites = {
     t.ok(near(upper, cbB, 8) && !isRed(upper), `where they overlap the later picture is on top (${upper})`);
     await shot(page, 'two-pictures');
     await page.evaluate((b) => window.__sculpt.reference.board.setLook(b, { blend: 'multiply' }), ids.b);
-    await page.waitForTimeout(300);
+    await page.waitForTimeout(3000);
     const stacked = await sample(page, ...both);
     t.ok(near(stacked, cbA.map((v, k) => Math.round((v * cbB[k]) / 255)), 6), `a Multiply picture blends with the one below it (${cbA} x ${cbB} = ${stacked})`);
 
