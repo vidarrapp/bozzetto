@@ -17,7 +17,7 @@ import {
   ShadowMaterial,
   Sphere,
   Vector2,
-  Vector3, Vector4, Color, CanvasTexture, SRGBColorSpace, LinearFilter, BackSide, FrontSide, HalfFloatType, RedFormat, Quaternion, Group, MaterialBlending, UnsignedByteType } from 'three';
+  Vector3, Vector4, Color, CanvasTexture, DataTexture, SRGBColorSpace, LinearFilter, BackSide, FrontSide, HalfFloatType, RedFormat, Quaternion, Group, MaterialBlending, UnsignedByteType } from 'three';
 import { MeshStandardNodeMaterial, RenderPipeline, WebGPURenderer, type Node, MeshBasicNodeMaterial, LineBasicNodeMaterial, BlendMode } from 'three/webgpu';
 import { pass, mrt, output, normalView, float, vec2, vec3, vec4, pow, uniform, uv, smoothstep, screenSize, perspectiveDepthToViewZ, positionLocal, normalLocal, rtt, materialColor, materialOpacity, texture as tslTexture, screenUV, select, min, mix, renderOutput } from 'three/tsl';
 import { RefOverlay, type OverlayPicture } from './refBlend';
@@ -44,9 +44,17 @@ import { formatMs, perfLog, STALL_MS } from './perfLog';
 import { FrameStats, ms, type FrameSummary } from './frameStats';
 import { FrameClock } from './frameClock';
 import { AccumulateNode, stillOffsets } from './accumulate';
+import { BackgroundPlateNode } from './BackgroundPlate';
 import { AdaptiveQuality, type QualityKnobs } from './adaptive';
 import { settings } from '../ui/settings';
 import { FLOOR_OFFSET_LIMIT, formatDimensions, formatSceneLength, type Units } from './units';
+
+/** What the plate samples while there is none: a black texel, so its bindings exist before the first map does. */
+function placeholderTexture(): DataTexture {
+  const tex = new DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
+  tex.needsUpdate = true;
+  return tex;
+}
 
 /** Output grade choices (Render panel > Camera > Tone mapping). */
 export type ToneMappingId = 'none' | 'neutral' | 'agx' | 'cinematic';
@@ -597,6 +605,10 @@ export class Viewer {
   private lastChange = 0;
   /** The scene pass, whose MSAA follows the anti-aliasing mode. */
   private scenePass: ReturnType<typeof pass> | null = null;
+  /** The environment background as a picture of its own, blurred as one (BackgroundPlate). */
+  private plateNode: BackgroundPlateNode | null = null;
+  private sceneMrt: ReturnType<typeof mrt> | null = null;
+  private plateShown = false;
   /** Adaptive quality (adaptive.ts), and the tier it steps down from. */
   private readonly adaptive: AdaptiveQuality;
   /** Unsubscribes adaptive quality from Preferences (dispose). */
@@ -797,6 +809,8 @@ export class Viewer {
     this.materials.onChange = changed;
     this.materials.onColorNodeChange = () => this.refreshShadowPasses();
     this.environment.onChange = changed;
+    this.environment.onPlate = () => this.syncPlate();
+    this.environment.onNote = (text) => this.quietNote(text);
     const quality = SHADOW_TIERS[detectQuality()];
     this.tierAoSamples = quality.aoSamples;
     this.tierAoScale = quality.aoResolutionScale;
@@ -813,6 +827,7 @@ export class Viewer {
     this.envLoadingEl.hidden = true;
     container.appendChild(this.envLoadingEl);
     this.environment.onLoading = (loading) => {
+      if (loading) this.envLoadingEl.textContent = 'Loading environment…';
       this.envLoadingEl.hidden = !loading;
     };
     this.snapEl = document.createElement('div');
@@ -1793,6 +1808,22 @@ export class Viewer {
     return { ...this.counters };
   }
 
+  /**
+   * The background picture (BackgroundPlate): the frames it was drawn for since boot, and what the
+   * last one did - the sigma of its Gaussian in pixels, the size it ran at (0 full, 1 half...), the
+   * passes drawn, and which map it came from.
+   */
+  plateInfo(): { frames: number; sigmaPx: number; level: number; passes: number; map: '2k' | '1k' | null } {
+    const n = this.plateNode;
+    return {
+      frames: n?.frames ?? 0,
+      sigmaPx: n?.last.sigmaPx ?? 0,
+      level: n?.last.level ?? 0,
+      passes: n?.last.passes ?? 0,
+      map: this.environment.backgroundMap(),
+    };
+  }
+
   /** Passes drawn since boot: GTAO, its denoise, and each light's shadow map. */
   passCounts(): { gtao: number; denoise: number; shadows: Record<AnyLightId, number> } {
     return { gtao: this.aoNode?.renders ?? 0, denoise: this.aoRttRenders, shadows: { ...this.shadowRenders } };
@@ -2131,6 +2162,7 @@ export class Viewer {
   setDoF(state: Partial<DoFState>): void {
     if (typeof state.enabled === 'boolean' && state.enabled !== this.dofEnabled) {
       this.dofEnabled = state.enabled;
+      if (this.plateNode) this.plateNode.lensBlur = state.enabled;
       this.rebuildOutput(); // include/exclude the DoF gather in the graph
       this.onDofChange?.(); // keep the panel checkbox in sync
     }
@@ -3312,6 +3344,34 @@ export class Viewer {
    * each with GTAO and without - and rebuildOutput() puts one on screen, with
    * a depth-of-field gather over it when DoF is on.
    */
+  /** The environment background came, went or changed map: the scene pass clears to nothing while a plate is under it. */
+  private syncPlate(): void {
+    const on = this.environment.plate() !== null;
+    const target = this.sceneMrt as unknown as {
+      setClearColor(name: string, color: number, alpha: number): void;
+      clearColors: Record<string, unknown>;
+    } | null;
+    if (target && on !== this.plateShown) {
+      if (on) target.setClearColor('output', 0x000000, 0);
+      else delete target.clearColors.output;
+    }
+    this.plateShown = on;
+    this.invalidate();
+  }
+
+  private noteTimer = 0;
+
+  /** A word that is not an error, in the environment loading hint's place, for a few seconds. */
+  private quietNote(text: string): void {
+    this.envLoadingEl.textContent = text;
+    this.envLoadingEl.hidden = false;
+    window.clearTimeout(this.noteTimer);
+    this.noteTimer = window.setTimeout(() => {
+      this.envLoadingEl.hidden = true;
+      this.envLoadingEl.textContent = 'Loading environment…';
+    }, 5000);
+  }
+
   private buildPipeline(): void {
     const tier = SHADOW_TIERS[detectQuality()];
     // The scene keeps its 4x MSAA here, the canvas has none (SCENE_SAMPLES);
@@ -3342,6 +3402,7 @@ export class Viewer {
       m.needsUpdate = true;
     }
     const sceneMrt = mrt({ output, normal: normalView, wire: vec4(0, 0, 0, 0) });
+    this.sceneMrt = sceneMrt;
     // Normals and the wire go through the material's blending, as the colour does (the
     // default overwrites): that is what lets the wire draw to its own target alone.
     sceneMrt.setBlendMode('normal', new BlendMode(MaterialBlending));
@@ -3349,7 +3410,16 @@ export class Viewer {
     sceneMrt.setClearColor('wire', 0x000000, 0);
     scenePass.setMRT(sceneMrt);
     scenePass.getTexture('wire').type = UnsignedByteType;
-    const colour = scenePass.getTextureNode('output');
+    // The environment background is no part of the scene pass: the pass leaves nothing (alpha 0) where
+    // it is, and the plate - drawn sharp, blurred as a picture - is laid under the pixels by what is
+    // missing of them. The pass's colour is premultiplied (cleared to nothing, blended over it), so
+    // the model's edge is its own colour and its own coverage, with no background in it to blur.
+    const sceneColour = scenePass.getTextureNode('output');
+    const plate = new BackgroundPlateNode(this.camera, () => this.environment.plate(), placeholderTexture());
+    this.plateNode = plate;
+    const colour = (sceneColour as unknown as ReturnType<typeof vec4>).add(
+      (plate as unknown as ReturnType<typeof vec4>).mul(float(1).sub((sceneColour as unknown as { a: ReturnType<typeof float> }).a)),
+    );
     const wireTex = scenePass.getTextureNode('wire');
     // The wire over a composite: what it covers shows through at (1 - coverage).
     const withWire = (base: unknown): Node =>
@@ -3504,6 +3574,8 @@ export class Viewer {
     this.applyAoStrength();
     this.applyAoRadius();
     this.applyDof();
+    this.plateShown = false;
+    this.syncPlate();
     this.rebuildOutput();
   }
 

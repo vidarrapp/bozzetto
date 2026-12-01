@@ -103,17 +103,26 @@ export function rigAssets(): RigAsset[] {
 
 // --- environments --------------------------------------------------------------------------------
 
-/** One file of an environment: a resolution of it. Only the first is listed today; a larger library on a server adds more. */
+/**
+ * One file of an environment: a resolution of it. The 1k lights the scene and is always listed; a 2k
+ * is listed only for a file that is in the repository (public/assets/env/<id>-2k.hdr), and is fetched
+ * only when the environment is shown as the background.
+ */
 export interface EnvironmentFile {
-  /** What the file is called to the person ('1k'), for a later choice of resolution. */
+  /** What the file is called to the person ('1k', '2k'). */
   res: string;
   url: string;
 }
 
 export interface EnvironmentAsset extends Asset {
   thumb: string;
-  /** The files of the environment, the one used now first. */
+  /** The files of the environment: the 1k (lighting, and the background until a 2k arrives) first, then a 2k when there is one. */
   files: readonly EnvironmentFile[];
+}
+
+/** The file of an environment at a resolution, or null when it has none. */
+export function environmentFile(asset: Pick<EnvironmentAsset, 'files'>, res: string): string | null {
+  return asset.files.find((f) => f.res === res)?.url ?? null;
 }
 
 /** An environment's picture (tools/render-library-thumbs.mjs makes them): a chrome ball lit by it. */
@@ -121,11 +130,15 @@ export function environmentThumbUrl(id: string): string {
   return `/assets/env/thumbs/${id}.png`;
 }
 
-const env = (id: string, label: string, file: string): EnvironmentAsset => ({
+/** A 2k beside the 1k is named <id>-2k.hdr: pass `with2k` once that file is in public/assets/env. */
+const env = (id: string, label: string, file: string, with2k = false): EnvironmentAsset => ({
   id,
   label,
   thumb: environmentThumbUrl(id),
-  files: [{ res: '1k', url: `/assets/env/${file}` }],
+  files: [
+    { res: '1k', url: `/assets/env/${file}` },
+    ...(with2k ? [{ res: '2k', url: `/assets/env/${id}-2k.hdr` }] : []),
+  ],
 });
 
 /** Available HDRIs (public/assets/env). The file is fetched only when one is used. */

@@ -288,7 +288,7 @@ export const PANELS: Topic[] = [
       h('Render'),
       options(
         ['Tone mapping', 'The film curve that turns the light into the picture. **None (linear)**, **Neutral**, **AgX** or **Cinematic (ACES)**. Matcap mode always shows ungraded.'],
-        ['Background', '**Theme**, **Solid colour** or **HDRI**. With a solid colour the **Bg colour** row shows; with HDRI, **Bg blur** (0 to 1) and **Bg brightness**, the background alone apart from the light it gives (1 is the map as it is).'],
+        ['Background', '**Theme**, **Solid colour** or **HDRI**. With a solid colour the **Bg colour** row shows; with HDRI, **Bg blur** (0 to 1; 0 is the sharp picture, and the blur never touches the model) and **Bg brightness**, the background alone apart from the light it gives (1 is the map as it is). With depth of field on, the background also gets the lens blur of something far away, wider at a wider aperture.'],
         ['Ground', '**None**, **Shadow** (a contact shadow), **Floor** (a fading floor) or **Pedestal**. Default hotkey **G** cycles it in the viewer.'],
         ['Surface albedo, Surface roughness, Surface metalness', 'The material of the floor or the pedestal.'],
         ['Pedestal width', 'How wide the pedestal is.'],

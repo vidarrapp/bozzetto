@@ -179,6 +179,12 @@ The size and strength keys, symmetry, the mask, undo and redo, subdivision and t
 
 ## Changelog
 
+### v0.7.34
+
+- **A proper blur for the environment background.** Bg blur is now a Gaussian over the background picture, from 0 (the sharp picture) up, with no blocks or steps and none of the model's colour in it at the silhouette. It never touches the model. A look keeps its Bg blur value and shows about the same softness.
+- **Bokeh behind the model.** With depth of field on, the background takes the lens blur of something far away for the aperture, the same blur the model's far parts get, on top of Bg blur. With it off, only Bg blur applies.
+- **A 2k picture for the background.** An environment can have a 2k file beside its 1k. The 1k always lights the scene; the 2k is fetched only once the HDRI is the background, replaces the 1k as the picture when it arrives, and is let go when the background goes off or the environment changes. An environment with no 2k shows the 1k as before.
+
 ### v0.7.33
 
 - **Cameras in the Scene panel.** Create, Camera keeps the view you are looking through as a named camera, and a new group under the objects lists them with a Working view row first: a tap looks through one, a double tap renames it, Delete removes it, and undo brings it back. A camera you move keeps where you left it.
