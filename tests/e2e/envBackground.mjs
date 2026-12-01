@@ -249,15 +249,15 @@ export const suites = {
           }
           prof.push(sum / cnt);
         }
-        // What is left of the profile once a 15 px average is taken out: the fixed dither noise is
+        // What is left of the profile once a 5 px average is taken out: the fixed dither noise is
         // about 0.1 level; a step, a block or a texel grid is more, and so is the picture's own detail.
         let sum = 0;
         let max = 0;
         let cnt = 0;
-        for (let k = 7; k < prof.length - 7; k++) {
+        for (let k = 2; k < prof.length - 2; k++) {
           let avg = 0;
-          for (let j = -7; j <= 7; j++) avg += prof[k + j];
-          const r = Math.abs(prof[k] - avg / 15);
+          for (let j = -2; j <= 2; j++) avg += prof[k + j];
+          const r = Math.abs(prof[k] - avg / 5);
           sum += r;
           max = Math.max(max, r);
           cnt++;
@@ -268,7 +268,7 @@ export const suites = {
     const r01 = await rough('b01');
     const r05 = await rough('b05');
     t.ok(r05.max <= 0.6 && r05.mean < 0.2, `a gradient blurred at 0.5 is smooth: no step, block or grid in it (detail left ${r05.mean.toFixed(3)} mean, ${r05.max.toFixed(2)} largest, in levels)`);
-    t.ok(r01.mean < r0.mean * 0.7 && r01.max <= r0.max * 0.7, `and at 0.1, with less detail than the sharp picture and no grid (mean ${r01.mean.toFixed(3)} against ${r0.mean.toFixed(3)}, largest ${r01.max.toFixed(2)} against ${r0.max.toFixed(2)})`);
+    t.ok(r01.mean < r0.mean * 0.5 && r01.max <= r0.max * 0.5, `and at 0.1, with less detail than the sharp picture and no grid (mean ${r01.mean.toFixed(3)} against ${r0.mean.toFixed(3)}, largest ${r01.max.toFixed(2)} against ${r0.max.toFixed(2)})`);
 
     // Depth of field: the background is more blurred than with it off, and more at a wider aperture.
     const grad = (name) =>
