@@ -859,7 +859,7 @@ const sliderRow = (page, panel, label, nth = 0) =>
   page.evaluate(
     ([name0, caption, k]) => {
       // The look's rows are in Lighting or Camera; the panel is opened if another is up.
-      const name = name0 === 'Render' ? (['Focus', 'Aperture', 'Lens'].includes(caption) ? 'Camera' : ['Strength', 'Radius', 'Bg blur', 'Bg brightness'].includes(caption) ? 'Render' : 'Lighting') : name0;
+      const name = name0 === 'Render' ? (['Focus', 'Aperture', 'Lens'].includes(caption) ? 'Camera' : ['Bg blur', 'Bg brightness'].includes(caption) ? 'Scene' : ['Strength', 'Radius'].includes(caption) ? 'Render' : 'Lighting') : name0;
       const p = [...document.querySelectorAll('.panel')].find((el) => el.dataset.panel === name);
       if (name0 === 'Render' && p?.classList.contains('panel--collapsed')) p.querySelector('.panel__handle').click();
       const row = p && [...p.querySelectorAll('label.compact')].filter((r) => r.firstElementChild?.textContent === caption)[k];
@@ -7222,7 +7222,7 @@ export const suites = {
     const intensity = await sliderRow(page, 'Render', 'Intensity', 1);
     const plate = await sliderRow(page, 'Render', 'Bg brightness');
     const order = await page.evaluate(() => {
-      const p = [...document.querySelectorAll('.panel')].find((el) => el.dataset.panel === 'Render');
+      const p = [...document.querySelectorAll('.panel')].find((el) => el.dataset.panel === 'Scene');
       const row = [...p.querySelectorAll('label.compact')].find((r) => r.firstElementChild?.textContent === 'Bg brightness');
       return row?.previousElementSibling?.firstElementChild?.textContent ?? null;
     });
@@ -7232,7 +7232,7 @@ export const suites = {
       page.evaluate(
         ([c, k, v]) => {
           // Intensity is the HDRI's, in Lighting; Bg brightness is in Render.
-          const p = [...document.querySelectorAll('.panel')].find((el) => el.dataset.panel === (c === 'Intensity' ? 'Lighting' : 'Render'));
+          const p = [...document.querySelectorAll('.panel')].find((el) => el.dataset.panel === (c === 'Intensity' ? 'Lighting' : 'Scene'));
           const input = [...p.querySelectorAll('label.compact')].filter((r) => r.firstElementChild?.textContent === c)[k].querySelector('input');
           input.value = String(v);
           input.dispatchEvent(new Event('input', { bubbles: true }));

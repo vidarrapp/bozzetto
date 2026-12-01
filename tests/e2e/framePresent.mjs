@@ -269,7 +269,7 @@ export const suites = {
       await until(p, () => /Forms/.test(document.querySelector('.bz-readout')?.textContent ?? ''), null, 15_000);
       r = await readout(p);
       t.ok(/Stage\s+Forms/.test(r.text), `and follows the playhead to the next stage (${r.text})`);
-      // Tabs: Project stands open at the right; Output, Material and Frames are tabs away, Lighting, Camera and Render at the left.
+      // Tabs: Project stands open at the right; Output, Render, Material and Frames are tabs away, Scene, Camera and Lighting at the left.
       const tabs = await p.evaluate(() => {
         const open = (s) => !document.querySelector(s)?.classList.contains('panel--collapsed');
         return {
@@ -280,7 +280,7 @@ export const suites = {
         };
       });
       t.ok(tabs.project && !tabs.output && !tabs.render, `Project is open at the right, Output and Render are closed (${JSON.stringify(tabs)})`);
-      t.ok(tabs.names.join() === 'Lighting,Camera,Render,Frames,Project,Material,Output', `the tabs are Lighting, Camera, Render at the left and Frames, Project, Material, Output at the right (${tabs.names})`);
+      t.ok(tabs.names.join() === 'Scene,Camera,Lighting,Frames,Project,Material,Render,Output', `the tabs are Scene, Camera, Lighting at the left and Frames, Project, Material, Render, Output at the right (${tabs.names})`);
 
       // Hide the interface and back, by the strip's button.
       await p.click('.bz-strip__hide');
@@ -368,7 +368,7 @@ export const suites = {
       await p.click('.panel--camera > .panel__handle');
       t.ok((await sectionsOf(p, 'panel--camera')).join() === 'Camera', 'the Camera tab has Camera');
       await p.click('.panel--render > .panel__handle');
-      t.ok((await sectionsOf(p, 'panel--render')).join() === 'Tone,Ambient occlusion,Background and ground', `the Render tab has Tone, Ambient occlusion, Background and ground (${await sectionsOf(p, 'panel--render')})`);
+      t.ok((await sectionsOf(p, 'panel--render')).join() === 'Tone,Ambient occlusion', `the Render tab has Tone, Ambient occlusion (${await sectionsOf(p, 'panel--render')})`);
       await p.click('.panel--render > .panel__handle');
 
       // --- Output ------------------------------------------------------------------------------------

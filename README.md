@@ -179,6 +179,13 @@ The size and strength keys, symmetry, the mask, undo and redo, subdivision and t
 
 ## Changelog
 
+### Unreleased
+
+- **Present's panels.** At the left, Scene, Camera and Lighting; at the right, Material, Render and Output (the Present workspace for a project: Frames, Project, Material, Render, Output).
+- **A Scene tab in Present.** It lists the lights (Key, Fill, Rim and any spot lights, each with an eye) and the cameras; a tap on a light picks it, the same pick as the keys 1 to 5. Objects show greyed. Create there makes a spot light or a camera, and Delete takes a picked spot light or camera out; undo brings it back.
+- **Lighting shows one light.** The Lighting tab keeps the rig, shadows and environment at the top and shows the rows of the picked light under its name. Add spot light is gone from it (Create does it).
+- **Background and ground move to the Scene tab** in Present. Render keeps Tone and Ambient occlusion.
+
 ### v0.7.36
 
 - **Clear coat and subsurface on a material.** The Material panel's Surface section has **Clear coat** and **Coat roughness** for a thin glossy layer, and **Subsurface** and **Subsurface colour** for a soft, warm look on skin and wax: the light wraps a little past the edge of the lit side. Each object keeps its own, saved with its material. At 0 nothing changes, and a scene from before looks as it did. The wax and plasteline presets have some subsurface, and wet clay, porcelain and plastic some clear coat.

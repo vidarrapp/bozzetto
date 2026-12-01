@@ -41,7 +41,7 @@ professional apps solve the same problems.
 - The split of the four panels: Scene and Model on the left (what is in
   the scene, and the selected object), Tool and Material on the right (how
   the tool behaves, how the surface looks); the look of the scene is Present's
-  Lighting, Camera and Render.
+  Scene, Camera, Lighting and Render.
 - Panels only as tall as their content, translucent, with the opacity as a
   preference.
 - The tool bar at the bottom centre, icon only, the active tool in orange.
@@ -136,27 +136,43 @@ no separate touch density. An earlier draft of this spec had one, with
   slider (click to jump). The brush sliders on the left edge have their own
   drag. Depth of field (Enabled, then Aperture and Focus) is part of the
   Camera panel's one section, not a section of its own.
-- **Three look panels** (owner call, 2026-11-17: Sculpt had too many tabs;
-  they replace the one Render panel). **Lighting**, **Camera** and **Render**
-  are Present's tabs at the left, in Sculpt's Present and in the Present
-  workspace; Sculpt and Armature have none. **Lighting**: Rig (the select,
-  grouped Built in and My rigs, reading Custom when the lights match none;
-  Save rig…, Import rig…, Manage in one row), Lights (Shadows, each light
-  with Enabled, Intensity, Azimuth, Elevation, Colour, Casts shadow and
-  Softness; under them one section for each spot light, Spot 1 and Spot 2, with
-  Enabled, Remove, Intensity, Colour, Position X, Y and Z, Aim X, Y and Z, Cone
-  angle, Penumbra, Casts shadow and Softness, and Add spot light while there
-  is room for one; Rotate rig) and Environment light (HDRI, Intensity, Rotation).
-  **Camera**: Projection (Perspective or Orthographic; `view.projection`, P),
-  Lens (greyed in Orthographic), Depth of field with Aperture and Focus. **Render**: Tone
-  (Tone mapping), Ambient occlusion (Model, Strength, Radius), Background and
-  ground (Background, Bg colour or Bg blur and Bg brightness, Ground, the
-  surface rows, Pedestal width, Floor offset), Developer with ?dev, and Reset
-  look at the foot, which puts all three back to the look the scene or project
-  opened with (in the viewer, the published look; the view stays, and a
-  visitor's changes are never saved). The public viewer and review mode have
-  the Lighting tab alone, at the right after Material, with the rig select and
-  no Save, Import or Manage. Material is never in these panels.
+- **Present's panels** (owner call, 2026-11-17: Sculpt had too many tabs; changed
+  2026-12-01). **Scene**, **Camera** and **Lighting** are Present's tabs at the
+  left, and **Material**, **Render** and **Output** at the right, in Sculpt's
+  Present and in the Present workspace (Frames and Project come before Material
+  there); Sculpt and Armature have none of Camera, Lighting and Render.
+  **Scene** in Present is Sculpt's Scene panel for lights and cameras only. A
+  Lights group lists Key, Fill and Rim and the spot lights, each with an eye (on or
+  off, as the Lighting tab's On switch). A tap on a light row picks it: it is the
+  light L moves, the one the keys 1 to 5 pick (the same function,
+  `present.pickLight(id)`; the event `bozzetto:present-light` tells followers), the
+  one drawn as picked in the view, and the one the Lighting tab shows. The Cameras
+  group is Sculpt's (Working view, a row for each camera, the padlock; a tap looks
+  through it). Objects, calipers and the armature stay in view greyed and do not
+  answer a tap. **Create** there offers Spot light and Camera only; Spot light is
+  greyed, with its reason, once there are two. Delete or Backspace on a picked spot
+  light or camera takes it out, and undo brings it back (Key, Fill and Rim only turn
+  off). Under the list is **Background and ground** (Background, Bg colour or Bg
+  blur and Bg brightness, Ground, the surface rows, Pedestal width; Floor offset is
+  the Scene panel's own row in Sculpt's Present, and in the section in the Present
+  workspace). The Present workspace's Scene tab has the Lights group, Create (Spot
+  light) and that section; a frame project has no cameras or objects to list.
+  **Lighting**: at the top what applies to the whole rig, Rig (the select, grouped
+  Built in and My rigs, reading Custom when the lights match none; Save rig…, Import
+  rig…, Manage in one row), Lights (Shadows, Rotate rig) and Environment light (HDRI,
+  Intensity, Rotation); under them the picked light alone, with its name as the
+  heading (On, Intensity, Azimuth, Elevation, Colour, Casts shadow and Softness; a
+  spot has Remove, Intensity, Colour, Position X, Y and Z, Aim X, Y and Z, Cone angle,
+  Penumbra, Casts shadow and Softness). There is no Add spot light: Create in the
+  Scene tab makes the spots. **Camera**: Projection (Perspective or Orthographic;
+  `view.projection`, P), Lens (greyed in Orthographic), Depth of field with Aperture
+  and Focus. **Render**: Tone (Tone mapping), Ambient occlusion (Model, Strength,
+  Radius), Developer with ?dev, and Reset look at the foot, which puts everything
+  back to the look the scene or project opened with, the background and ground
+  included (in the viewer, the published look; the view stays, and a visitor's
+  changes are never saved). The public viewer and review mode have the Lighting tab
+  alone, at the right after Material, with every light's rows, Add spot light, the
+  rig select and no Save, Import or Manage. Material is never in these panels.
 - **The environment background.** With Background on HDRI the picture is drawn
   apart from the scene, sharp, and blurred as a picture: **Bg blur** (0 to 1,
   `environment.blur`) is the sigma of a Gaussian, 0 the sharp picture, smooth
@@ -387,7 +403,7 @@ place, each only where the place has it.
 - Material panel
 - Tool panel
 - Reference panel
-- Lighting, Camera and Render panels (in Present)
+- Scene, Camera, Lighting and Render panels (in Present)
 - Move light
 - Hide interface
 
@@ -517,9 +533,10 @@ document itself scrolls, and there is no CSS switch to turn that off.
   Sculpt: left Scene, Model, Layers; right Tool, Material, Reference.
   Armature: left Armature; right Material, Reference (the page's own, the
   same as in Sculpt and Paint). Present from Sculpt:
-  left Lighting, Camera, Render; right Material, Output. The Present
-  workspace (owner): left Lighting, Camera, Render; right Frames, Project,
-  Material, Output. The viewer and review mode: right Material, Lighting,
+  left Scene, Camera, Lighting; right Material, Render, Output (owner call,
+  2026-12-01). The Present
+  workspace (owner): left Scene, Camera, Lighting; right Frames, Project,
+  Material, Render, Output. The viewer and review mode: right Material, Lighting,
   nothing at the left. The View menu lists the panels in this order (in
   Sculpt, the set that is showing). One panel is open per side.
 - **Save image** has one button, in Present's Output panel. Publish, in the

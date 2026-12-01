@@ -101,12 +101,13 @@ export const suites = {
     const ids = await page.evaluate(() => window.__bozzetto.lighting.presets().map((p) => p.id));
     t.ok(BUILT_IN.every((id) => ids.includes(id)), `the rig list has all the built-in rigs (${ids.join(',')})`);
 
-    // Present from Sculpt: Lighting, Camera, Render at the left; Material, Output at the right.
+    // Present from Sculpt: Scene, Camera, Lighting at the left; Material, Render, Output at the right (owner, 2026-12-01).
     await present(page);
-    t.eq(await tabRow(page), 'left:Lighting,left:Camera,left:Render,right:Material,right:Output', 'Present from Sculpt: Lighting, Camera, Render at the left; Material, Output at the right');
+    t.eq(await tabRow(page), 'left:Scene,left:Camera,left:Lighting,right:Material,right:Render,right:Output', 'Present from Sculpt: Scene, Camera, Lighting at the left; Material, Render, Output at the right');
     const pv = await viewLabels(page);
-    const want = ['Lighting panel', 'Camera panel', 'Render panel', 'Material panel', 'Output panel'];
-    t.ok(want.every((w) => pv.includes(w)), `its View menu lists the five panels (${pv.join('|')})`);
+    const want = ['Scene panel', 'Camera panel', 'Lighting panel', 'Material panel', 'Render panel', 'Output panel'];
+    t.ok(want.every((w) => pv.includes(w)), `its View menu lists the six panels (${pv.join('|')})`);
+    t.eq(pv.filter((w) => want.includes(w)).join(), want.join(), 'in that order');
 
     await tapTab(page, 'panel--lighting');
     t.eq((await sectionsOf(page, 'panel--lighting')).join(), 'Rig,Lights,Environment light', 'Lighting: Rig, Lights, Environment light');
@@ -124,9 +125,9 @@ export const suites = {
     await page.screenshot({ path: `${SHOTS}/sculpt-present-camera.png` });
 
     await tapTab(page, 'panel--render');
-    t.eq((await sectionsOf(page, 'panel--render')).join(), 'Tone,Ambient occlusion,Background and ground', 'Render: Tone, Ambient occlusion, Background and ground');
+    t.eq((await sectionsOf(page, 'panel--render')).join(), 'Tone,Ambient occlusion', 'Render: Tone, Ambient occlusion (Background and ground moved to the Scene tab, owner 2026-12-01)');
     const render = await rowsOf(page, 'panel--render');
-    t.ok(['Tone mapping', 'Model', 'Background', 'Ground'].every((r) => render.includes(r)), `Render has its rows (${render.join(', ')})`);
+    t.ok(['Tone mapping', 'Model'].every((r) => render.includes(r)) && !['Background', 'Ground'].some((r) => render.includes(r)), `Render has its rows, and not Background or Ground (${render.join(', ')})`);
     t.ok(await page.evaluate(() => {
       const foot = document.querySelector('.panel--render .panel__body').lastElementChild;
       return !!foot && !!foot.querySelector('button') && foot.querySelector('button').textContent === 'Reset look';

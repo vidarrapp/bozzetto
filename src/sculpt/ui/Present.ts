@@ -3,6 +3,8 @@ import { numberedRange, section } from '../../ui/Panel';
 import { SidePanel } from './SidePanel';
 import { SHELL_LAYOUT_EVENT } from './shellLayout';
 import { deviceStore } from '../../ui/deviceStorage';
+import { pickedLight } from '../../ui/presentLights';
+import type { AnyLightId } from '../../viewer/Lighting';
 
 /**
  * Present, the third workspace (Armature, Sculpt, Present): the model on its
@@ -53,6 +55,11 @@ export interface PresentHost {
   turnBlocked(): boolean;
   /** Turn the camera by `deg` about the subject's vertical axis. */
   turn(deg: number): void;
+  /**
+   * Pick a light for Present (the keys 1 to 5 and the Scene tab's rows come here): the one L moves, the one the
+   * Lighting tab shows, the one drawn as picked. False for a spot that is not there.
+   */
+  pickLight(id: AnyLightId): boolean;
   /** Render the still and hand it over (Save image). */
   saveImage(): Promise<void>;
   /** Render one turn as a clip and hand it over (Save turntable); resolves when it is done or cancelled. */
@@ -227,6 +234,20 @@ export class PresentMode {
 
   isActive(): boolean {
     return this.active;
+  }
+
+  /**
+   * Pick the light Present is on: what L moves, what the Lighting tab shows the rows of, what is drawn as picked and
+   * what the Scene tab marks. The one function the keys 1 to 5, a tap on a Scene row and a tap on a lamp go through;
+   * listen for 'bozzetto:present-light' ({ id }) to follow it (ui/presentLights). False when no such light is there.
+   */
+  pickLight(id: AnyLightId): boolean {
+    return this.active && this.host.pickLight(id);
+  }
+
+  /** The light Present is on now. */
+  pickedLight(): AnyLightId {
+    return pickedLight();
   }
 
   isTurning(): boolean {

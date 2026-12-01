@@ -400,8 +400,9 @@ export const suites = {
 
     // The background, a solid colour, picked off the sphere.
     t.ok(await openPanel(page, 'Render tab'), "Present's Render tab opens");
+    t.ok(await openPanel(page, 'Scene'), "and its Scene tab, which has the background");
     await page.evaluate(() => {
-      const p = [...document.querySelectorAll('.panel')].find((el) => el.dataset.panel === 'Render');
+      const p = [...document.querySelectorAll('.panel')].find((el) => el.dataset.panel === 'Scene');
       const sel = [...p.querySelectorAll('label.label-row')].find((l) => l.firstElementChild?.textContent === 'Background').querySelector('select');
       sel.value = 'color';
       sel.dispatchEvent(new Event('change', { bubbles: true }));
@@ -409,7 +410,7 @@ export const suites = {
     });
     await page.waitForTimeout(300);
     const lit = await viewMiddle(page);
-    const bgAt = await swatchOf(page, 'Render', 'Bg colour');
+    const bgAt = await swatchOf(page, 'Scene', 'Bg colour');
     drag = await pickDrag(page, bgAt, lit.at, bgColourNot, '#203040');
     t.ok(near(drag.seen, lit.hex), `the background's swatch picks too: the backdrop takes the sphere's colour as it is dragged (${drag.seen}, frame ${lit.hex})`);
     const bg = await page.evaluate(() => window.__bozzetto.environment.getState().bgColor);
@@ -442,10 +443,11 @@ export const suites = {
     // Create's preview, whose Render panel is the owner's editor's.
     await page.goto(`${base}/create/`, { waitUntil: 'domcontentloaded' });
     await page.setInputFiles('.panel--frames input[type="file"]', resolve('dist/timelapses/demo/frames/sd/0000.glb'));
-    await page.waitForFunction(() => !!document.querySelector('.panel--render') && !!window.__bozzetto?.pipeline, null, { timeout: 90_000 });
-    await page.evaluate(() => document.querySelector('.panel--render.panel--collapsed')?.querySelector('.panel__handle').click());
+    await page.waitForFunction(() => !!document.querySelector('.panel--scene') && !!window.__bozzetto?.pipeline, null, { timeout: 90_000 });
+    await page.evaluate(() => document.querySelector('.panel--scene.panel--collapsed')?.querySelector('.panel__handle').click());
+    await page.waitForFunction(() => !!document.querySelector('.panel--scene [data-role=background-ground] select'), null, { timeout: 10_000 });
     await page.evaluate(() => {
-      const p = document.querySelector('.panel--render');
+      const p = document.querySelector('.panel--scene');
       const sel = [...p.querySelectorAll('label.label-row')].find((l) => l.firstElementChild?.textContent === 'Background').querySelector('select');
       sel.value = 'color';
       sel.dispatchEvent(new Event('change', { bubbles: true }));
@@ -454,7 +456,7 @@ export const suites = {
     await page.waitForTimeout(300);
     const model = await viewMiddle(page);
     const edBgAt = await page.evaluate(() => {
-      const p = document.querySelector('.panel--render');
+      const p = document.querySelector('.panel--scene');
       const row = [...p.querySelectorAll('label.label-row')].find((l) => l.firstElementChild?.textContent === 'Bg colour');
       const s = row.querySelector('.cpick__swatch');
       s.scrollIntoView({ block: 'center' });
