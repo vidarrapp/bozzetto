@@ -392,7 +392,8 @@ export const suites = {
     const shownPx = here;
     const hiddenPx = await patch(page, at3);
     t.ok(apart(shownPx, hiddenPx) > 40, 'the eye hides it');
-    await page.waitForTimeout(1200);
+    // The record is written a moment after the press, more slowly in a slow browser: reload once it holds the eye.
+    for (let i = 0; i < 40 && !/hidden/.test((await record(page, false)).mannequin ?? ''); i++) await page.waitForTimeout(500);
     await openSculpt(page, base);
     await setPanel(page, 'scene', true);
     await page.waitForFunction(() => !!document.querySelector('.panel--scene [data-role="armature-row"]') && !!window.__armature, null, { timeout: 60_000 });

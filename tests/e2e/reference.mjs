@@ -333,7 +333,8 @@ export const suites = {
     await shot(page, 'board-two');
 
     // Paste: while the panel is open, a picture on the clipboard is added; with it closed, not.
-    const paste = async (name) => {
+    const paste = async (name, expectAdded = false) => {
+      const before = await count(page);
       const bytes = [...(await png(page, 200, 200, { left: '#20c040' }))];
       await page.evaluate(
         ([bytes, name]) => {
@@ -343,9 +344,12 @@ export const suites = {
         },
         [bytes, name],
       );
-      await page.waitForTimeout(700);
+      // Adding scales and re-encodes the picture, which takes a while in a slow browser: wait for the
+      // board to grow when it should, and a fixed moment when it should not.
+      if (expectAdded) await page.waitForFunction((n) => window.__sculpt.reference.board.list().length > n, before, { timeout: 15000 }).catch(() => {});
+      else await page.waitForTimeout(2500);
     };
-    await paste('pasted.png');
+    await paste('pasted.png', true);
     t.eq(await count(page), 3, 'a paste with the panel open adds the picture');
     t.eq((await names(page))[0], 'pasted', 'and it is first');
     await openPanel(page, false);
@@ -1752,11 +1756,20 @@ export const suites = {
     await frames();
 
     // Flip and greyscale, in the view's own pixels.
+    // The view draws a frame only every second or two here: read again until the look shows, or a while.
+    const settled = async (ok) => {
+      let got = await readAll();
+      for (let i = 0; i < 20 && !ok(got); i++) {
+        await page.waitForTimeout(750);
+        got = await readAll();
+      }
+      return got;
+    };
     await look({ mirror: true });
-    const fl = await readAll();
+    const fl = await settled((c) => isBlue(c[0]) && isRed(c[1]));
     t.ok(isBlue(fl[0]) && isRed(fl[1]), `Flip swaps the halves (${JSON.stringify(fl)})`);
     await look({ mirror: false, grey: true });
-    const gr = await readAll();
+    const gr = await settled((c) => c.every(isGrey));
     t.ok(gr.every(isGrey), `Greyscale takes the colour out (${JSON.stringify(gr)})`);
     await look({ grey: false });
 
@@ -1809,7 +1822,8 @@ export const suites = {
       board.setArranging(false);
       return { a, b };
     });
-    await page.waitForTimeout(600);
+    await page.waitForFunction(() => window.__sculpt.viewer.overlayCount() === 2, null, { timeout: 20000 }).catch(() => {});
+    await page.waitForTimeout(3000);
     const geo = await page.evaluate(() => window.__sculpt.reference.view.picturesInView().map((p) => ({ l: p.left, t: p.top, w: p.width, h: p.height })));
     const onlyA = [geo[0].l + 8, geo[0].t + geo[0].h / 2];
     const both = [geo[1].l + 8, geo[1].t + geo[1].h / 2];
@@ -1821,7 +1835,7 @@ export const suites = {
     t.ok(near(upper, cbB, 8) && !isRed(upper), `where they overlap the later picture is on top (${upper})`);
     await shot(page, 'two-pictures');
     await page.evaluate((b) => window.__sculpt.reference.board.setLook(b, { blend: 'multiply' }), ids.b);
-    await page.waitForTimeout(300);
+    await page.waitForTimeout(3000);
     const stacked = await sample(page, ...both);
     t.ok(near(stacked, cbA.map((v, k) => Math.round((v * cbB[k]) / 255)), 6), `a Multiply picture blends with the one below it (${cbA} x ${cbB} = ${stacked})`);
 
@@ -1836,7 +1850,8 @@ export const suites = {
       for (let i = 0; i < 5; i++) board.putInView(board.list().find((x) => x.name === `f${i}.png` || x.name === `f${i}`).id, { x: -0.4 + i * 0.2, y: -0.33, w: 0.17 });
       board.setArranging(false);
     });
-    await page.waitForTimeout(700);
+    await page.waitForFunction(() => window.__sculpt.viewer.overlayCount() === 4, null, { timeout: 20000 }).catch(() => {});
+    await page.waitForTimeout(3000);
     const five = await page.evaluate(() => ({ drawn: window.__sculpt.reference.view.describe().pictures.map((p) => p.drawn).join(','), n: window.__sculpt.viewer.overlayCount() }));
     t.eq(five.drawn, 'none,over,over,over,over', 'with five pictures in the view the topmost four are blended');
     t.eq(five.n, 4, 'and the viewer blends four');
