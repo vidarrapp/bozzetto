@@ -179,6 +179,10 @@ The size and strength keys, symmetry, the mask, undo and redo, subdivision and t
 
 ## Changelog
 
+### Unreleased
+
+- **No line along the edge of the shadow ground.** With the ground set to Shadow only, a spot light's shadow no longer shows a thin dark line where the shadow region meets the edge of the ground. The shadow ground is also about three quarters wider than before, and every light's shadow on it thins out smoothly over its outer part, so a long shadow dies away instead of stopping at a hard line. Shadows near the model are as they were.
+
 ### v0.7.36
 
 - **Clear coat and subsurface on a material.** The Material panel's Surface section has **Clear coat** and **Coat roughness** for a thin glossy layer, and **Subsurface** and **Subsurface colour** for a soft, warm look on skin and wax: the light wraps a little past the edge of the lit side. Each object keeps its own, saved with its material. At 0 nothing changes, and a scene from before looks as it did. The wax and plasteline presets have some subsurface, and wet clay, porcelain and plastic some clear coat.

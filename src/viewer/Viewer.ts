@@ -14,11 +14,10 @@ import {
   PlaneGeometry,
   Raycaster,
   Scene,
-  ShadowMaterial,
   Sphere,
   Vector2,
   Vector3, Vector4, Color, CanvasTexture, DataTexture, SRGBColorSpace, LinearFilter, BackSide, FrontSide, HalfFloatType, RedFormat, Quaternion, Group, MaterialBlending, UnsignedByteType } from 'three';
-import { MeshStandardNodeMaterial, RenderPipeline, WebGPURenderer, type Node, MeshBasicNodeMaterial, LineBasicNodeMaterial, BlendMode } from 'three/webgpu';
+import { MeshStandardNodeMaterial, RenderPipeline, WebGPURenderer, type Node, MeshBasicNodeMaterial, LineBasicNodeMaterial, ShadowNodeMaterial, BlendMode } from 'three/webgpu';
 import { pass, mrt, output, normalView, float, vec2, vec3, vec4, pow, uniform, uv, smoothstep, screenSize, perspectiveDepthToViewZ, positionLocal, normalLocal, rtt, materialColor, materialOpacity, texture as tslTexture, screenUV, select, min, mix, renderOutput } from 'three/tsl';
 import { RefOverlay, type OverlayPicture } from './refBlend';
 import { denoise } from 'three/examples/jsm/tsl/display/DenoiseNode.js';
@@ -273,6 +272,17 @@ const FIXED_FLOOR_OF_DISTANCE = 2;
 /** How far under its height the fixed floor is drawn, so a sole on it does not flicker: a hundredth of a millimetre. */
 const FIXED_FLOOR_SINK = 1e-3;
 
+/**
+ * The shadow-only ground (the catcher) is drawn this many times wider than the visible floor's
+ * plane, and its shadow thins out over the outer part of its disc, from SHADOW_FADE_INNER to
+ * SHADOW_FADE_OUTER (plane-UV radius; 0.5 is the plane's edge) to nothing, so a long shadow
+ * dies away and the plane's edge is never seen. Within the old plane's reach (0.5 / GROW =
+ * 0.286 of the new span) the shadow is as it was.
+ */
+const SHADOW_GROUND_GROW = 1.75;
+const SHADOW_FADE_INNER = 0.3;
+const SHADOW_FADE_OUTER = 0.5;
+
 /** Default stage-surface PBR (the floor / pedestal share one material). */
 const DEFAULT_STAGE_COLOR = '#c9c4bb';
 const DEFAULT_STAGE_ROUGHNESS = 0.9;
@@ -443,7 +453,7 @@ export class Viewer {
   // Stage: one ground plane whose material swaps between a shadow-catcher and a
   // radial-fade studio floor, plus a pedestal box — all sized to the subject.
   private readonly ground = new Mesh();
-  private readonly shadowMaterial = new ShadowMaterial({ opacity: 0.32 });
+  private readonly shadowMaterial = makeShadowCatcherMaterial();
   // Floor (radial-fade) and pedestal (opaque) share one PBR look; they're never
   // shown together, so the panel exposes a single material — applied to both.
   private readonly floorMaterial = makeFloorMaterial(DEFAULT_STAGE_COLOR, DEFAULT_STAGE_ROUGHNESS);
@@ -880,7 +890,7 @@ export class Viewer {
     // the node materials already are) sidesteps the lookup.
     // (@types/three doesn't declare `map` on ShadowMaterial, but the renderer
     // reads it; cast to set it.)
-    (this.shadowMaterial as ShadowMaterial & { map: Texture | null }).map = null;
+    (this.shadowMaterial as ShadowNodeMaterial & { map: Texture | null }).map = null;
     // One unit square, scaled to the span (layoutStage), so neither a
     // subject's fit nor a fixed floor's dolly rebuilds a buffer.
     this.ground.geometry = new PlaneGeometry(1, 1);
@@ -1675,6 +1685,11 @@ export class Viewer {
     this.pedestal.visible = mode === 'pedestal';
   }
 
+  /** How much wider than the floor's plane the ground is drawn: the shadow catcher is wider, so its shadow can fade out. */
+  private groundGrow(): number {
+    return this.groundMode === 'shadow' ? SHADOW_GROUND_GROW : 1;
+  }
+
   /** Size + position the ground plane and pedestal to the current subject. */
   private layoutStage(): void {
     const size = this.subjectBox.getSize(new Vector3());
@@ -1701,7 +1716,7 @@ export class Viewer {
     // Ground sits at the foot of whatever stands on it (the pedestal, or the
     // subject directly). A large span so the shadow-catcher reaches the shadows.
     const standY = this.groundMode === 'pedestal' ? baseY - pedH : baseY;
-    const span = Math.max(size.x, size.z) * 12 + 1;
+    const span = (Math.max(size.x, size.z) * 12 + 1) * this.groundGrow();
     this.ground.scale.set(span, span, 1);
     this.ground.position.set(center.x, standY - size.y * 0.001, center.z);
   }
@@ -1720,12 +1735,14 @@ export class Viewer {
     const radius = Math.max(FIXED_FLOOR_RADIUS, this.controls.targetDistance() * FIXED_FLOOR_OF_DISTANCE);
     // The clip planes follow the subject; the floor must not be cut short
     // by them, so the far plane reaches past the disc's farthest edge.
-    this.controls.setFarFloor(Math.hypot(this.camera.position.x, this.camera.position.z) + radius + Math.abs(this.camera.position.y - y));
+    // (The shadow catcher is wider than the floor's disc, and its fade is part of what is seen.)
+    const reach = this.groundMode === 'shadow' ? (radius / GROUND_FADE_OUTER) * this.groundGrow() * SHADOW_FADE_OUTER : radius;
+    this.controls.setFarFloor(Math.hypot(this.camera.position.x, this.camera.position.z) + reach + Math.abs(this.camera.position.y - y));
     if (Math.abs(radius - this.heldFloorRadius) <= this.heldFloorRadius * 0.01) {
       if (this.ground.position.y === y - FIXED_FLOOR_SINK) return;
     } else {
       this.heldFloorRadius = radius;
-      const span = radius / GROUND_FADE_OUTER;
+      const span = (radius / GROUND_FADE_OUTER) * this.groundGrow();
       this.ground.scale.set(span, span, 1);
     }
     this.ground.position.set(0, y - FIXED_FLOOR_SINK, 0);
@@ -4594,6 +4611,17 @@ function rgbHex(r: number, g: number, b: number): string {
 function clampOrdinal(value: number, count: number): number {
   if (!Number.isFinite(value)) return 0;
   return Math.min(count - 1, Math.max(0, Math.floor(value)));
+}
+
+/**
+ * The shadow-only ground: black where a light's shadow falls, nothing elsewhere, and its darkness
+ * thinning to nothing towards the plane's edge (SHADOW_FADE_INNER to SHADOW_FADE_OUTER), whichever
+ * light the shadow is from.
+ */
+function makeShadowCatcherMaterial(): ShadowNodeMaterial {
+  const m = new ShadowNodeMaterial({ opacity: 0.32 });
+  m.opacityNode = materialOpacity.mul(float(1).sub(smoothstep(SHADOW_FADE_INNER, SHADOW_FADE_OUTER, uv().sub(0.5).length())));
+  return m;
 }
 
 /**
