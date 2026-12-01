@@ -67,8 +67,7 @@ export class MaterialPanel extends SidePanel {
   private subColourRow: HTMLElement | null = null;
   private subPicker: ColorPickerHandle | null = null;
   private coatRows: HTMLElement[] = [];
-  /** Present puts the editing away, and Armature has no object to speak for: either hides the Surface section. */
-  private presenting = false;
+  /** Armature has no object to speak for, and hides the Surface section unless it speaks for the mannequin. */
   private surfaceWanted = true;
   /** The mannequin's material, while the section is its (set by the page; null: the active object's). */
   private subject: (() => SurfaceSubject | null) | null = null;
@@ -76,12 +75,6 @@ export class MaterialPanel extends SidePanel {
     this.subject = subject;
     this.refreshSurface();
   }
-  private readonly onPresent = (e: Event): void => {
-    // Sculpt's Present puts the editing away; the object's own values with it.
-    this.presenting = !!(e as CustomEvent<{ active?: boolean }>).detail?.active;
-    this.paintSurface();
-  };
-
   /**
    * Whether the workspace in front has an object's material to show (Sculpt and Paint do; Armature's
    * mannequin has none, and shows the Display section alone).
@@ -93,7 +86,7 @@ export class MaterialPanel extends SidePanel {
   }
 
   private paintSurface(): void {
-    if (this.surfaceSection) this.surfaceSection.hidden = this.presenting || !(this.surfaceWanted || this.subject?.());
+    if (this.surfaceSection) this.surfaceSection.hidden = !(this.surfaceWanted || this.subject?.());
   }
 
   constructor(
@@ -112,7 +105,6 @@ export class MaterialPanel extends SidePanel {
     this.display = new MaterialControls(viewer, { sculpting: opts.sculpting, heading: 'Display', cavity: opts.cavity, colour: opts.colour });
     this.body.appendChild(this.display.root);
     this.display.rebuild();
-    window.addEventListener('bozzetto:present', this.onPresent);
     window.addEventListener('bozzetto:look-restored', this.onLookRestored);
     window.addEventListener(CONTROLS_REFRESH_EVENT, this.onControlsRefresh);
   }
@@ -263,7 +255,6 @@ export class MaterialPanel extends SidePanel {
   }
 
   override dispose(): void {
-    window.removeEventListener('bozzetto:present', this.onPresent);
     window.removeEventListener('bozzetto:look-restored', this.onLookRestored);
     window.removeEventListener(CONTROLS_REFRESH_EVENT, this.onControlsRefresh);
     this.albedoPicker?.dispose();
