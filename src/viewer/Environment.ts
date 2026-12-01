@@ -1,10 +1,11 @@
-import { Color, EquirectangularReflectionMapping, type Scene, type Texture } from 'three';
+import { Color, EquirectangularReflectionMapping, RepeatWrapping, type Scene, type Texture } from 'three';
 import { PMREMGenerator, type WebGPURenderer } from 'three/webgpu';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { getTheme, onThemeChange, THEME_BG } from '../ui/theme';
 import { loadViaBlob, type AssetSource } from './AssetSource';
 import { hexColor } from './color';
-import { ENVIRONMENT_ASSETS } from '../library/assets';
+import { ENVIRONMENT_ASSETS, environmentFile } from '../library/assets';
+import type { PlateSource } from './BackgroundPlate';
 
 export type BackgroundMode = 'theme' | 'color' | 'hdri';
 /**
@@ -32,7 +33,7 @@ export interface EnvState {
   bgColor: string;
   /** HDRI rotation offset in degrees (on top of the shared rig rotation). */
   rotation: number;
-  /** Background blur (scene.backgroundBlurriness, 0..1); softens an HDRI plate. */
+  /** Background blur, 0..1: a Gaussian over the HDRI plate as a picture (BackgroundPlate), 0 the sharp picture. */
   blur: number;
   /** The HDRI plate's brightness (scene.backgroundIntensity), apart from its light. */
   bgBrightness: number;
@@ -41,7 +42,10 @@ export interface EnvState {
 interface EnvConfig {
   id: string;
   label: string;
+  /** The 1k: the light, and the background until the 2k has come (or when there is none). */
   file: string;
+  /** The 2k, fetched only while the HDRI is the background; null when the environment has none. */
+  file2k: string | null;
 }
 
 /**
@@ -71,13 +75,21 @@ export const DEFAULT_BG_BRIGHTNESS = 1;
 export const ENV_STATE_VERSION = 2;
 
 /** Available HDRIs: the Asset library's list (library/assets.ts). Missing files just fail to load. */
-export const ENVIRONMENTS: EnvConfig[] = ENVIRONMENT_ASSETS.map((e) => ({ id: e.id, label: e.label, file: e.files[0].url }));
+export const ENVIRONMENTS: EnvConfig[] = ENVIRONMENT_ASSETS.map((e) => ({
+  id: e.id,
+  label: e.label,
+  file: environmentFile(e, '1k') ?? e.files[0].url,
+  file2k: environmentFile(e, '2k'),
+}));
 
 /**
  * Image-based lighting + scene background. Loads an equirectangular .hdr,
  * prefilters it with PMREM for `scene.environment` (PBR irradiance +
- * reflections), and owns `scene.background`: the theme colour, a solid colour,
- * or the blurred HDRI. Intensity, scaled by ENV_INTENSITY_SCALE, drives
+ * reflections), and owns `scene.background`: the theme colour or a solid
+ * colour. The HDRI as a background is not the scene's: the viewer draws it
+ * as a picture of its own (plate(), BackgroundPlate), so it can be blurred
+ * as one. The light always comes from the 1k; the picture from the 2k when
+ * the environment has one and the background is on, the 1k until it arrives. Intensity, scaled by ENV_INTENSITY_SCALE, drives
  * `scene.environmentIntensity`: for a standard material lit by
  * `scene.environment` (no own envMap), the renderer overrides
  * `material.envMapIntensity` with it, so that is the only knob that takes
@@ -89,6 +101,15 @@ export class Environment {
   private readonly loader = new HDRLoader();
   private envMap: Texture | null = null;
   private equirect: Texture | null = null;
+  /** The 2k of the current environment, held only while the HDRI is the background. */
+  private hiMap: Texture | null = null;
+  private hiLoading = false;
+  /** The environment whose 2k failed to come: not asked again until the background or the environment changes. */
+  private hiFailed: string | null = null;
+  /** Guards against a 2k arriving after the background went off or the environment changed. */
+  private hiToken = 0;
+  /** Larger files by environment id, where a list has none of its own (a library of them, the tests). */
+  private readonly extra2k = new Map<string, string | null>();
   private currentId: string | null = null;
   private intensity = DEFAULT_ENV_INTENSITY;
   private bgBrightness = DEFAULT_BG_BRIGHTNESS;
@@ -108,6 +129,10 @@ export class Environment {
    * its download included: a still frame starts smoothing over.
    */
   onChange: (() => void) | null = null;
+  /** Fired when the background picture appears, goes, or changes map (the 1k's, then the 2k's): the viewer follows it. */
+  onPlate: (() => void) | null = null;
+  /** A quiet word for the person (a 2k that did not come); never an error. */
+  onNote: ((text: string) => void) | null = null;
 
   constructor(
     private readonly scene: Scene,
@@ -169,6 +194,7 @@ export class Environment {
         return; // superseded by a newer selection
       }
       equirect.mapping = EquirectangularReflectionMapping;
+      equirect.wrapS = RepeatWrapping; // the plate reads it across the seam
       this.equirect = equirect;
       this.envMap = this.pmrem.fromEquirectangular(equirect).texture;
       this.scene.environment = this.envMap;
@@ -204,6 +230,7 @@ export class Environment {
       this.disposeMaps();
       this.currentId = cfg.id;
       equirect.mapping = EquirectangularReflectionMapping;
+      equirect.wrapS = RepeatWrapping; // the plate reads it across the seam
       this.equirect = equirect;
       this.envMap = this.pmrem.fromEquirectangular(equirect).texture;
       this.scene.environment = this.envMap;
@@ -259,11 +286,10 @@ export class Environment {
     this.applyRotation();
   }
 
-  /** Background blur (0..1). Softens a texture (HDRI) background; no effect on a
-   *  solid/theme colour, which has nothing to blur. */
+  /** Background blur (0..1): a Gaussian over the HDRI background as a picture, 0 the sharp one; no effect on a
+   *  solid/theme colour, which has nothing to blur. A uniform to the viewer: dragging it builds nothing. */
   setBackgroundBlur(value: number): void {
     this.blur = value;
-    this.scene.backgroundBlurriness = value;
     this.onChange?.();
   }
 
@@ -324,20 +350,95 @@ export class Environment {
   private updateBackground(): void {
     // The theme switching counts as a change too: the theme background follows it.
     this.onChange?.();
-    // Background softening: the editor's Bg blur slider plus the camera's
-    // depth-of-field bokeh both contribute (this is the always-on plate blur).
-    this.scene.backgroundBlurriness = this.blur;
+    // The scene's own blurred background is not used: the HDRI is drawn and blurred as a picture (plate()).
+    this.scene.backgroundBlurriness = 0;
     if (this.bgMode === 'hdri' && this.equirect) {
-      this.scene.background = this.equirect;
-    } else if (this.bgMode === 'color') {
-      this.scene.background = new Color(this.bgColor);
+      this.scene.background = null; // the viewer draws the picture, under the model's pixels
+      this.syncHi();
     } else {
-      // theme — also the fallback for "hdri" before the map has loaded.
-      this.scene.background = new Color(THEME_BG[getTheme()]);
+      this.dropHi(); // the 2k is held only while the HDRI shows
+      this.scene.background = this.bgMode === 'color' ? new Color(this.bgColor) : new Color(THEME_BG[getTheme()]);
+    }
+    this.onPlate?.();
+  }
+
+  /**
+   * What the viewer draws as the background picture, or null when the background is not the HDRI (or its
+   * light has not come): the map (the 2k once it has arrived, the 1k until then and when there is none),
+   * its brightness, its rotation about up, and the blur.
+   */
+  plate(): PlateSource | null {
+    if (this.bgMode !== 'hdri' || !this.equirect) return null;
+    return {
+      texture: this.hiMap ?? this.equirect,
+      brightness: this.bgBrightness,
+      rotationY: this.scene.backgroundRotation.y,
+      blur: this.blur,
+    };
+  }
+
+  /** Which map the background picture is drawn from now: '2k', '1k', or null for no picture. */
+  backgroundMap(): '2k' | '1k' | null {
+    if (this.bgMode !== 'hdri' || !this.equirect) return null;
+    return this.hiMap ? '2k' : '1k';
+  }
+
+  /** A file for an environment's 2k where its list has none (a library of larger ones; the tests); null removes it. */
+  setLargeFile(id: string, url: string | null): void {
+    this.extra2k.set(id, url);
+    if (id === this.currentId) {
+      this.dropHi();
+      this.updateBackground();
     }
   }
 
+  private largeFile(): string | null {
+    const id = this.currentId;
+    if (!id) return null;
+    if (this.extra2k.has(id)) return this.extra2k.get(id) ?? null;
+    return ENVIRONMENTS.find((e) => e.id === id)?.file2k ?? null;
+  }
+
+  /** The 2k, fetched the first time the HDRI is the background of an environment that has one. The 1k stands in until then. */
+  private syncHi(): void {
+    const url = this.largeFile();
+    if (!url || this.hiMap || this.hiLoading || this.hiFailed === this.currentId) return;
+    const mine = ++this.hiToken;
+    const id = this.currentId;
+    this.hiLoading = true;
+    void loadViaBlob(this.source, url, 'image/vnd.radiance', (blob) => this.loader.loadAsync(blob))
+      .then((tex) => {
+        if (mine !== this.hiToken) {
+          tex.dispose(); // the background went off, or the environment changed, while it came
+          return;
+        }
+        tex.mapping = EquirectangularReflectionMapping;
+        tex.wrapS = RepeatWrapping;
+        this.hiMap = tex;
+        this.hiLoading = false;
+        this.updateBackground();
+      })
+      .catch((err) => {
+        if (mine !== this.hiToken) return;
+        this.hiLoading = false;
+        this.hiFailed = id;
+        console.warn(`Environment "${id}": the 2k did not load; the 1k stays.`, err);
+        this.onNote?.('The larger background picture could not be loaded. The standard one stays.');
+      });
+  }
+
+  /** Let go of the 2k, and of one still coming. */
+  private dropHi(): void {
+    this.hiToken++;
+    this.hiLoading = false;
+    this.hiFailed = null;
+    if (!this.hiMap) return;
+    this.hiMap.dispose();
+    this.hiMap = null;
+  }
+
   private disposeMaps(): void {
+    this.dropHi();
     this.envMap?.dispose();
     this.envMap = null;
     this.equirect?.dispose();
