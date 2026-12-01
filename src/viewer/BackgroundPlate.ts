@@ -185,7 +185,7 @@ export class BackgroundPlateNode extends TempNode {
     }
     this.outSize.value.set(lw, lh);
     this.cubic.value = wide && level > 0 ? 1 : 0;
-    this.dither.value = wide ? 1 : 0;
+    this.dither.value = wide ? Math.min(1, sigmaPx) : 0;
     this.last.sigmaPx = wide ? sigmaPx : 0;
     this.last.level = level;
     RendererUtils.restoreRendererState(renderer, _state);
@@ -267,7 +267,8 @@ export class BackgroundPlateNode extends TempNode {
     const blurred: N = mix(direct, smooth, this.cubic);
     // A blurred gradient in a dark corner would step one 8-bit level at a time over a long run: a
     // triangular noise of about one level (in light that is a step of about 0.0094 * value^0.583, 0.0003
-    // in the darks), fixed in the picture, breaks the steps up. Off at Blur 0, which is the picture as it is.
+    // in the darks), fixed in the picture, breaks the steps up. Fading in over the first pixel of sigma, so it is
+    // off at Blur 0 (the picture as it is) and nothing steps in between.
     const hash = (p: N): N => fract(sin(dot(p, vec2(12.9898, 78.233))).mul(43758.5453));
     const noise = hash(screenCoordinate).add(hash((screenCoordinate as N).add(vec2(37.2, 17.7)))).sub(1);
     const level = max(vec3(0.0003), pow(max(blurred.rgb, vec3(0)), vec3(0.583)).mul(0.0094));

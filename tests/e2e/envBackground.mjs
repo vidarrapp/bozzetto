@@ -232,31 +232,37 @@ export const suites = {
     t.ok(stats.sharpSame.m <= 1, `Blur 0.003 is the sharp picture to within one level (largest difference ${stats.sharpSame.m})`);
     t.ok(stats.bgMoved.m > 8, `Blur 0.5 does change the background (largest difference ${stats.bgMoved.m})`);
 
-    // Smooth: second differences along rows of the background band at the top, away from the model.
+    // Smooth: second differences along the profile of the background band at the top, away from the
+    // model, each column averaged over the band's rows (the fixed dither noise averages out; a step or a
+    // texel grid does not).
     const rough = (name) =>
       page.evaluate((n) => {
         const { w, data } = window.__shots[n];
-        const luma = (x, y) => {
-          const i = (y * w + x) * 4;
-          return (data[i] + data[i + 1] + data[i + 2]) / 3;
-        };
+        const prof = [];
+        for (let x = 10; x < w - 10; x++) {
+          let sum = 0;
+          let cnt = 0;
+          for (let y = 12; y < 70; y++) {
+            const i = (y * w + x) * 4;
+            sum += data[i] + data[i + 1] + data[i + 2];
+            cnt += 3;
+          }
+          prof.push(sum / cnt);
+        }
         let sum = 0;
         let max = 0;
-        let cnt = 0;
-        for (let y = 12; y < 70; y += 2)
-          for (let x = 10; x < w - 10; x++) {
-            const d2 = Math.abs(luma(x - 1, y) - 2 * luma(x, y) + luma(x + 1, y));
-            sum += d2;
-            max = Math.max(max, d2);
-            cnt++;
-          }
-        return { mean: sum / cnt, max };
+        for (let k = 1; k < prof.length - 1; k++) {
+          const d2 = Math.abs(prof[k - 1] - 2 * prof[k] + prof[k + 1]);
+          sum += d2;
+          max = Math.max(max, d2);
+        }
+        return { mean: sum / (prof.length - 2), max };
       }, name);
     const r0 = await rough('b0');
     const r01 = await rough('b01');
     const r05 = await rough('b05');
-    t.ok(r05.max <= 2.5 && r05.mean < 0.4, `a gradient blurred at 0.5 is smooth: no step in it (mean second difference ${r05.mean.toFixed(3)}, largest ${r05.max.toFixed(1)} levels)`);
-    t.ok(r01.mean < r0.mean * 0.5 && r01.max <= 6, `and at 0.1, much smoother than the sharp picture (mean ${r01.mean.toFixed(3)} against ${r0.mean.toFixed(3)}, largest ${r01.max.toFixed(1)})`);
+    t.ok(r05.max <= 0.5 && r05.mean < 0.1, `a gradient blurred at 0.5 is smooth: no step in it (mean second difference ${r05.mean.toFixed(3)}, largest ${r05.max.toFixed(2)} levels)`);
+    t.ok(r01.mean < r0.mean * 0.5 && r01.max <= r0.max * 0.5, `and at 0.1, much smoother than the sharp picture (mean ${r01.mean.toFixed(3)} against ${r0.mean.toFixed(3)}, largest ${r01.max.toFixed(2)} against ${r0.max.toFixed(2)})`);
 
     // Depth of field: the background is more blurred than with it off, and more at a wider aperture.
     const grad = (name) =>
