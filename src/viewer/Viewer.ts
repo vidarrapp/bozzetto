@@ -2162,6 +2162,7 @@ export class Viewer {
   setDoF(state: Partial<DoFState>): void {
     if (typeof state.enabled === 'boolean' && state.enabled !== this.dofEnabled) {
       this.dofEnabled = state.enabled;
+      if (this.plateNode) this.plateNode.lensBlur = state.enabled;
       this.rebuildOutput(); // include/exclude the DoF gather in the graph
       this.onDofChange?.(); // keep the panel checkbox in sync
     }

@@ -57,6 +57,11 @@ export class BackgroundPlateNode extends TempNode {
   last = { sigmaPx: 0, level: 0, passes: 0 };
   /** Frames this node has drawn a plate for since it was made. */
   frames = 0;
+  /**
+   * Depth of field is on. Its gather (an average, then a maximum over its taps) turns a fixed noise into
+   * bright specks, and the lens blur breaks up a gradient's steps itself, so the dither stays out.
+   */
+  lensBlur = false;
 
   private readonly levels: RenderTarget[] = [];
   private readonly tmp = targetOf('Plate.tmp');
@@ -185,7 +190,7 @@ export class BackgroundPlateNode extends TempNode {
     }
     this.outSize.value.set(lw, lh);
     this.cubic.value = wide && level > 0 ? 1 : 0;
-    this.dither.value = wide ? Math.min(1, sigmaPx) : 0;
+    this.dither.value = wide && !this.lensBlur ? Math.min(1, sigmaPx) : 0;
     this.last.sigmaPx = wide ? sigmaPx : 0;
     this.last.level = level;
     RendererUtils.restoreRendererState(renderer, _state);
