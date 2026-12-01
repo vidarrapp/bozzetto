@@ -157,6 +157,20 @@ no separate touch density. An earlier draft of this spec had one, with
   visitor's changes are never saved). The public viewer and review mode have
   the Lighting tab alone, at the right after Material, with the rig select and
   no Save, Import or Manage. Material is never in these panels.
+- **The environment background.** With Background on HDRI the picture is drawn
+  apart from the scene, sharp, and blurred as a picture: **Bg blur** (0 to 1,
+  `environment.blur`) is the sigma of a Gaussian, 0 the sharp picture, smooth
+  from 0 up, over the background only. It is never in the model's pixels, and
+  none of the model's colour reaches the background at the silhouette. A look
+  keeps its Bg blur value. With depth of field on, the background also takes
+  the lens blur of something far away for the aperture, as the model's far parts
+  do; off, only Bg blur applies. An environment may have a 2k file beside its 1k
+  (`public/assets/env/<id>-2k.hdr`, listed in `ENVIRONMENT_ASSETS`): the 1k always
+  lights the scene; the 2k is fetched only while the HDRI is the background,
+  replaces the 1k as the picture when it arrives, and is dropped when the
+  background goes off or the environment changes. A 2k that cannot be fetched
+  leaves the 1k and says so quietly. No background picture, no cost: nothing
+  of it is drawn or held.
 - **Rigs.** A rig is the lights and the ambient and nothing else (no camera,
   no background). Built in: Three-point, Key only, Rembrandt, Butterfly,
   Split, Rim, Top light, Under light, Soft front, and Raking key. My rigs are

@@ -7313,7 +7313,7 @@ export const suites = {
           state: v.environment.getState(),
           light: v.scene.environmentIntensity,
           plate: v.scene.backgroundIntensity,
-          shown: !!v.scene.background?.isTexture,
+          shown: v.environment.backgroundMap() !== null,
         };
       });
     };

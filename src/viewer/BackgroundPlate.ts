@@ -73,6 +73,7 @@ export class BackgroundPlateNode extends TempNode {
   private readonly outTex: N;
   private readonly mats: NodeMaterial[] = [];
   private hSrc: N = null;
+  private warmed = false;
   private readonly _m = new Matrix4();
   private readonly _bg = new Matrix4();
 
@@ -133,6 +134,21 @@ export class BackgroundPlateNode extends TempNode {
     const base = this.level(0);
     if (base.width !== w || base.height !== h) base.setSize(w, h);
     this.draw(renderer, base, sharp, 'Plate [ Sharp ]');
+    if (!this.warmed) {
+      // Every pass is drawn once the first time, so each shader is built now and dragging the blur later builds none.
+      this.warmed = true;
+      const [qw, qh] = dims(1);
+      const small = this.level(1);
+      small.setSize(qw, qh);
+      this.reduceSrc.value = base.texture;
+      this.draw(renderer, small, reduce, 'Plate [ Warm ]');
+      for (const rt of [this.tmp, this.fin]) rt.setSize(qw, qh);
+      this.sigma.value = 1;
+      this.invSize.value.set(1 / qw, 1 / qh);
+      this.hSrc.value = small.texture;
+      this.draw(renderer, this.tmp, blurH, 'Plate [ Warm ]');
+      this.draw(renderer, this.fin, blurV, 'Plate [ Warm ]');
+    }
     for (let i = 1; i <= level; i++) {
       const [lw, lh] = dims(i);
       const rt = this.level(i);

@@ -383,6 +383,11 @@ export class Environment {
     return this.hiMap ? '2k' : '1k';
   }
 
+  /** True while the 2k is held in memory (it is only while the HDRI is the background). */
+  holdsLarge(): boolean {
+    return this.hiMap !== null;
+  }
+
   /** A file for an environment's 2k where its list has none (a library of larger ones; the tests); null removes it. */
   setLargeFile(id: string, url: string | null): void {
     this.extra2k.set(id, url);

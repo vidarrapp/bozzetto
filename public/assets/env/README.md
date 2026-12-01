@@ -33,3 +33,27 @@ of `.hdr` is fine — keep the same base name.
 
 Upload your 3 here (commit them, or use GitHub's upload), tell me which, and the
 environment picker shows them. Entries without a file are hidden automatically.
+
+## A 2k picture for the background
+
+Each environment has its 1k file above, which lights the scene and is always
+loaded. A **2k** file beside it gives a sharper background, and is fetched only
+when the environment is shown as the background (the 1k stands in until it
+arrives, and it is let go again when the background goes off or the environment
+changes). Name it after the environment's id with `-2k` before the extension,
+in this folder:
+
+| File                    | Beside                |
+| ----------------------- | --------------------- |
+| `studio-neutral-2k.hdr` | `studio-neutral.hdr`  |
+| `studio-photo-2k.hdr`   | `studio-photo.hdr`    |
+| `overcast-2k.hdr`       | `overcast.hdr`        |
+| `interior-warm-2k.hdr`  | `interior-warm.hdr`   |
+| `garage-2k.hdr`         | `garage.hdr`          |
+| `plaza-2k.hdr`          | `plaza.hdr`           |
+
+2048 x 1024, Radiance `.hdr`, the same picture as the 1k. After adding one,
+list it by passing `true` as the last argument of its line in
+`ENVIRONMENT_ASSETS` (`src/library/assets.ts`): an environment is listed with a
+2k only for a file that is there. An environment with no 2k shows the 1k as the
+background, as before.
