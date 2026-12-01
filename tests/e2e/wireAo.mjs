@@ -15,7 +15,8 @@
 // AO moves a crease of the surface (the floor's contact) by a clear amount.
 // GTAO is the model that failed; the cavity (SSAO), which reads depth
 // only, is the guard. (The cavity no longer darkens the floor behind the
-// sphere's edge, only the contact itself, so the crease is a thinner line.)
+// sphere's edge, which is an outline, only the contact itself, so here it
+// is a few pixels: the check is that it can be seen at all.)
 import { openForInput } from './smoke.mjs';
 
 const frames = (page, n = 1) => page.evaluate((k) => window.__bozzetto.whenFramesDrawn(k), n);
@@ -88,7 +89,7 @@ async function fourFrames(page, setAO) {
 
 const CHECK = (t, m, where) => {
   t.ok(m.wirePx > 300, `${where}: the wire has pixels to look at (${m.wirePx})`);
-  t.ok(m.creasePx > 60 && m.creaseMax > 8, `${where}: and AO moves the surface at its crease, with no wire in the frame (${m.creasePx} pixels, up to ${m.creaseMax} levels)`);
+  t.ok(m.creasePx > 5 && m.creaseMax > 8, `${where}: and AO moves the surface at its crease, with no wire in the frame (${m.creasePx} pixels, up to ${m.creaseMax} levels)`);
   t.ok(m.wireExcess <= 6 && m.wireBad <= Math.max(2, m.wirePx * 0.002), `${where}: turning AO on moves a wire pixel by no more than it moves the surface there (worst excess ${m.wireExcess} levels, ${m.wireBad} of ${m.wirePx} pixels over 6)`);
 };
 

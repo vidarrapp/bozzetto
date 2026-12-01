@@ -122,8 +122,8 @@ export const DEFAULT_AO = { intensity: 1, radius: 0.3, radiusCm: 2 } as const;
 const CAVITY_RAMP = [0.03, 0.25] as const;
 const CAVITY_JUMP = [1.25, 2.25] as const;
 const CAVITY_CONTINUOUS = [0.5, 1.2] as const;
-const CAVITY_ONE_SIDE = 0.6;
-const CAVITY_SCALE_GAIN = [1, 0.5, 0.25] as const;
+const CAVITY_ONE_SIDE = 0.3;
+const CAVITY_SCALE_GAIN = [1, 0.25] as const;
 
 /** The sculpt cavity's defaults: its strength, and its tap radius in pixels. */
 export const DEFAULT_CAVITY = { strength: 0.9, radius: 8 } as const;
@@ -3442,9 +3442,10 @@ export class Viewer {
     //    at the next scale in as well, rising the same in tap lengths: a step
     //    (an outline) is not there yet at the inner tap, a wall or a crease's
     //    side is. A pair with a tap off the picture counts for nothing too.
-    //  - Three scales, the radius and 2.5 and 6 times it, each on two axes:
-    //    a pore, a wrinkle and a broad fold each register, the broad one the
-    //    least. 12 taps and the centre: 13 depth reads a pixel (9 before).
+    //  - Two scales, the radius and 2.5 times it, each on two axes: a pore
+    //    and a crease each register, the wider one lightly (a broad hollow
+    //    beside a form's edge is not what this is for). 8 taps and the
+    //    centre: 9 depth reads a pixel, as before.
     const camProjYU = uniform(1).onRenderUpdate(() => this.camera.projectionMatrix.elements[5]);
     const viewHeightU = uniform(1).onRenderUpdate(() => Math.max(1, this.container.clientHeight));
     const fl = (n: unknown): ReturnType<typeof float> => n as ReturnType<typeof float>;
@@ -3452,7 +3453,7 @@ export class Viewer {
     const tapUv = vec2(fl(screenSize.y).div(fl(screenSize.x) as never), float(1)).mul(radiusUv as never);
     // View-space length of one radius at the centre's depth (a unit of view height is 2 d / P11).
     const tapLength = fl(centerDist).mul(2).div(camProjYU as never).mul(radiusUv as never);
-    const scaleK = [1, 2.5, 6];
+    const scaleK = [1, 2.5];
     const edge = vec2(0.5, 0.5).div(screenSize);
     // How far inside the picture a point is (a fraction of the view's height), faded in over `by`.
     const within = (p: unknown, by: unknown): ReturnType<typeof float> => {
@@ -3482,12 +3483,11 @@ export class Viewer {
           keep,
         };
       });
-      // The surface's own tilt along this axis, from the pair of another scale (a plane's flank
-      // rises are the same in tap lengths at any scale): the small and the middle scale take the
-      // next one up, the largest the middle one.
+      // The surface's own tilt along this axis, from the pair of the other scale (a plane's flank
+      // rises are the same in tap lengths at any scale).
       const tiltOf = (i: number): ReturnType<typeof float> =>
         fl(fl(rises[i].rb.sub(rises[i].ra as never).mul(0.5)).clamp(float(-2.5), float(2.5) as never).mul(rises[i].keep as never));
-      const source = [1, 2, 1];
+      const source = [1, 0];
       rises.forEach((r, i) => {
         // A flank that is one surface rises the same in tap lengths at the next scale in.
         const inner = i > 0 ? rises[i - 1] : r;
