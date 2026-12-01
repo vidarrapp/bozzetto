@@ -1872,6 +1872,12 @@ export class InputShell {
     // A press on a handle of the picked light is that handle's drag, whatever the pointer, ahead of the lamp and the view.
     if (!this.lKeyHeld && this.handlePointer === -1 && this.lampPointer === -1 && this.hooks.handlePress(e.clientX, e.clientY)) {
       this.handlePointer = e.pointerId;
+      // The pointer stays with the view until it is up, even if it passes over a panel on the way.
+      try {
+        this.container.setPointerCapture(e.pointerId);
+      } catch {
+        /* a pointer that is already gone */
+      }
       this.verdict?.(`light handle drag ${e.pointerType}`);
       e.preventDefault();
       e.stopPropagation();

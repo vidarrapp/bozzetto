@@ -2255,14 +2255,10 @@ export class Viewer {
   focusAtPointer(clientX: number, clientY: number): boolean {
     if (!this.dofAvailable()) return false;
     const rect = this.renderer.domElement.getBoundingClientRect();
-    this.pickNdc.set(
-      ((clientX - rect.left) / rect.width) * 2 - 1,
-      -((clientY - rect.top) / rect.height) * 2 + 1,
-    );
-    this.picker.setFromCamera(this.pickNdc, this.camera);
-    const hit = this.picker.intersectObject(this.display, false)[0];
+    // The surface under the pointer as an editor reads it (Sculpt's own meshes), else the viewer's own.
+    const hit = this.surfaceUnder({ x: clientX, y: clientY });
     if (!hit) return false;
-    this.dofFocusPoint = hit.point.clone();
+    this.dofFocusPoint = hit.clone();
     this.invalidate();
     if (!this.dofEnabled) this.setDoF({ enabled: true });
     this.updateDofFocus(); // apply this frame, not next

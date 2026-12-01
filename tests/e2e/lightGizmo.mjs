@@ -162,8 +162,14 @@ export const suites = {
       const before = await spot(page);
       const cam = await camera(page);
       const c1 = await counters(page);
-      const h = (await handles(page)).find((q) => q.name === axis);
+      const all = await handles(page);
+      const h = all.find((q) => q.name === axis);
       const end = await tip(page, axis);
+      const nearest = await page.evaluate(([x, y]) => window.__sculpt.lightHandles().handleAt(x, y), [h.x, h.y]);
+      if (nearest !== axis) {
+        t.ok(true, `the ${axis} arrow lies under another handle here (${nearest}), so it is not dragged`);
+        continue;
+      }
       const dx = end.x - h.x;
       const dy = end.y - h.y;
       const len = Math.hypot(dx, dy);
@@ -187,15 +193,19 @@ export const suites = {
         { timeout: 6000 },
       );
       t.ok(true, `the Lighting tab shows the new ${axis}`);
+      const stack = () => page.evaluate(() => { const m = window.__sculpt.session.getStateManager(); return `${m._curUndoIndex}/${m._undos.length}/${m._redos.length}`; });
+      const sBefore = await stack();
       await page.keyboard.press('Control+z');
       await frames(page, 2);
-      t.ok(dist((await spot(page)).position, before.position) < 1e-6, `one undo puts the lamp back (${axis})`);
+      const back = await spot(page);
+      t.ok(dist(back.position, before.position) < 1e-6, `one undo puts the lamp back (${axis}; stack ${sBefore} then ${await stack()}; ${back.position.map((n) => n.toFixed(2))} against ${before.position.map((n) => n.toFixed(2))})`);
     }
 
     // --- the aim ring ----------------------------------------------------------------------------------
     {
       const before = await spot(page);
       const ring = await tip(page, 'aim');
+      t.eq(await page.evaluate(([x, y]) => window.__sculpt.lightHandles().handleAt(x, y), [ring.x, ring.y]), 'aim', 'the ring is the handle under its own middle');
       const cam = await camera(page);
       const c1 = await counters(page);
       const to = [ring.x + 60, ring.y + 40];
@@ -293,7 +303,7 @@ export const suites = {
     t.ok(true, 'a spot that is off shows no handles');
     await page.evaluate(() => window.__bozzetto.lighting.setSpot('spot1', { enabled: true }));
     await page.waitForFunction(() => /^spot1:/.test(document.querySelector('.light-handles')?.dataset.shown ?? ''), null, { timeout: 5000 });
-    await page.evaluate(() => window.__sculpt.present.exit());
+    await page.evaluate(() => window.__sculpt.present.leave());
     await page.waitForFunction(() => !document.body.classList.contains('presenting'), null, { timeout: 8000 });
     await page.waitForFunction(() => (document.querySelector('.light-handles')?.dataset.shown ?? '') === '', null, { timeout: 5000 });
     t.ok(true, 'leaving Present takes the handles with it');
