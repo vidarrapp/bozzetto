@@ -212,7 +212,12 @@ no separate touch density. An earlier draft of this spec had one, with
   put as the view turns); under
   Fast frames a change waits for every other frame during a stroke or a move.
   **Cavity**, Sculpt's form shading, is a switch on the Material tab's Display
-  section with Strength and Radius under it.
+  section with Strength and Radius under it. It darkens hollows only (a crease,
+  a pore, an inner corner), found on the depth alone at three sizes (Radius,
+  about 2.5 times and 6 times it), and never a silhouette: a pixel beside an
+  edge that stands out in front of it or falls away behind it reads nothing,
+  nor does a smooth, flat or faceted surface. Radius is in pixels of the
+  working view, so a Present image of any size shows the same.
 - **Hotkey guide per workspace.** The guide (H) is drawn from the keymap for the
   workspace the page is in: Armature, Sculpt, Paint and Present each have a
   title ("Present hotkeys") and a table, and it redraws when the workspace

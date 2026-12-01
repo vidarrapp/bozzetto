@@ -179,6 +179,10 @@ The size and strength keys, symmetry, the mask, undo and redo, subdivision and t
 
 ## Changelog
 
+### Unreleased
+
+- **The cavity finds creases, not outlines.** It darkens hollows - wrinkles, pores, a carved groove, where two forms meet - at three sizes, and no longer draws a dark line behind the edge of a nose, a limb or a model in front of something farther away. Radius is in pixels of the working view and means the same at any zoom and in a Present image of any size. Saved looks keep their Strength and Radius.
+
 ### v0.7.33
 
 - **Cameras in the Scene panel.** Create, Camera keeps the view you are looking through as a named camera, and a new group under the objects lists them with a Working view row first: a tap looks through one, a double tap renames it, Delete removes it, and undo brings it back. A camera you move keeps where you left it.

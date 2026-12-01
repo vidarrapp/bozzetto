@@ -32,6 +32,7 @@ import { suites as calipers } from './calipers.mjs';
 import { suites as proportionGuide } from './proportionGuide.mjs';
 import { suites as channelBox } from './channelBox.mjs';
 import { suites as clarity } from './clarity.mjs';
+import { suites as cavityShape } from './cavityShape.mjs';
 import { suites as clayTabPen } from './clayTabPen.mjs';
 import { suites as community } from './community.mjs';
 import { suites as contrast } from './contrast.mjs';
@@ -151,6 +152,7 @@ const suites = {
   ...askWindow,
   ...reference,
   ...clarity,
+  ...cavityShape,
   ...calipers,
   ...proportionGuide,
   ...studyName,

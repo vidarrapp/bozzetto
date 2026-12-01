@@ -118,9 +118,9 @@ const PLAYBACK_MIN_BUFFER = 4;
  */
 export const DEFAULT_AO = { intensity: 1, radius: 0.3, radiusCm: 2 } as const;
 
-/** The cavity's ramp on the sag (as a share of the tap length) and the depth jump (in tap lengths) past which a tap is another surface. */
-const CAVITY_RAMP = [0.04, 0.3] as const;
-const CAVITY_JUMP = [2.5, 4] as const;
+/** The cavity's ramp on a crease's flank slope and the depth jump (in tap lengths) past which a tap is another surface. */
+const CAVITY_RAMP = [0.06, 0.45] as const;
+const CAVITY_JUMP = [2, 3.5] as const;
 
 /** The sculpt cavity's defaults: its strength, and its tap radius in pixels. */
 export const DEFAULT_CAVITY = { strength: 0.9, radius: 8 } as const;
@@ -3418,17 +3418,17 @@ export class Viewer {
         camFarU,
       ).negate() as unknown as Node;
     const centerDist = viewDist(suv) as ReturnType<typeof float>;
-    // The cavity: how far the surface sags below the chord between two
-    // opposite taps, in the taps' own length scale, so a crease reads the same
-    // at any distance, zoom and image size. Four things make it a crease
-    // finder and not an outline finder:
+    // The cavity: how far the two taps of an opposed pair both sit nearer
+    // than the centre, in the taps' own length scale (a flank's slope), so a
+    // crease reads the same at any distance, zoom and image size. Four things
+    // make it a crease finder and not an outline finder:
     //  - It works in view space. The tap radius is the Radius control in CSS
     //    pixels of the working view (a fraction of the view's height, so a
     //    capture at any size takes the same fraction), turned into a length
     //    at the centre's depth from the projection; the sag is divided by it.
-    //  - It averages the taps' 1/depth, not their depth: 1/depth is exactly
-    //    linear across a flat surface seen at any angle, so a plane, however
-    //    grazing, has no sag, and only a real hollow has.
+    //  - It takes the lesser of the two rises: on a slope, or a plane however
+    //    grazing, one side falls away, and at an edge only one side rises, so
+    //    both read zero; only a hollow with both flanks rising reads.
     //  - A tap whose depth differs from the centre's by more than a few
     //    times the tap length is another surface (a nose in front of a cheek,
     //    the background): its pair counts for nothing, so no silhouette,
@@ -3457,10 +3457,13 @@ export class Viewer {
         const off = vec2(ox * k, oy * k).mul(tapUv as never);
         const a = viewDist(suv.add(off)) as ReturnType<typeof float>;
         const b = viewDist(suv.sub(off)) as ReturnType<typeof float>;
+        // How far a tap sits nearer than the centre, in tap lengths (a flank's slope: 1 is 45 degrees).
+        const rise = (d: ReturnType<typeof float>): ReturnType<typeof float> => fl(fl(centerDist).sub(d as never).div(len as never));
         const same = (d: ReturnType<typeof float>): ReturnType<typeof float> =>
-          fl(float(1).sub(smoothstep(float(CAVITY_JUMP[0]), float(CAVITY_JUMP[1]), fl(d.sub(centerDist as never)).abs().div(len as never)) as never));
-        const sag = fl(centerDist).sub(float(2).div(float(1).div(a as never).add(float(1).div(b as never) as never) as never) as never).div(len as never);
-        const crease = smoothstep(float(CAVITY_RAMP[0]), float(CAVITY_RAMP[1]), sag).mul(same(a)).mul(same(b));
+          fl(float(1).sub(smoothstep(float(CAVITY_JUMP[0]), float(CAVITY_JUMP[1]), rise(d).abs()) as never));
+        // A crease is a hollow with BOTH flanks rising: the lesser rise is its depth. On a slope one
+        // side rises and the other falls, at an edge only one side rises, so both read zero.
+        const crease = smoothstep(float(CAVITY_RAMP[0]), float(CAVITY_RAMP[1]), rise(a).min(rise(b) as never)).mul(same(a)).mul(same(b));
         worst = fl(worst).max(crease as never) as unknown as Node;
       }
       occlusion = fl(occlusion).max(worst as never) as unknown as Node;
