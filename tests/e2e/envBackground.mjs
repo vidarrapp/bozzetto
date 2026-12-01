@@ -231,6 +231,73 @@ export const suites = {
     t.ok(stats.core.b0b01.m === 0, `and at 0.1 (largest difference ${stats.core.b0b01.m})`);
     t.ok(stats.sharpSame.m <= 1, `Blur 0.003 is the sharp picture to within one level (largest difference ${stats.sharpSame.m})`);
     t.ok(stats.bgMoved.m > 8, `Blur 0.5 does change the background (largest difference ${stats.bgMoved.m})`);
-    await env(page, () => { window.__stats = null; });
+
+    // Smooth: second differences along rows of the background band at the top, away from the model.
+    const rough = (name) =>
+      page.evaluate((n) => {
+        const { w, data } = window.__shots[n];
+        const luma = (x, y) => {
+          const i = (y * w + x) * 4;
+          return (data[i] + data[i + 1] + data[i + 2]) / 3;
+        };
+        let sum = 0;
+        let max = 0;
+        let cnt = 0;
+        for (let y = 12; y < 70; y += 2)
+          for (let x = 10; x < w - 10; x++) {
+            const d2 = Math.abs(luma(x - 1, y) - 2 * luma(x, y) + luma(x + 1, y));
+            sum += d2;
+            max = Math.max(max, d2);
+            cnt++;
+          }
+        return { mean: sum / cnt, max };
+      }, name);
+    const r0 = await rough('b0');
+    const r01 = await rough('b01');
+    const r05 = await rough('b05');
+    t.ok(r05.max <= 2.5 && r05.mean < 0.4, `a gradient blurred at 0.5 is smooth: no step in it (mean second difference ${r05.mean.toFixed(3)}, largest ${r05.max.toFixed(1)} levels)`);
+    t.ok(r01.mean < r0.mean * 0.5 && r01.max <= 6, `and at 0.1, much smoother than the sharp picture (mean ${r01.mean.toFixed(3)} against ${r0.mean.toFixed(3)}, largest ${r01.max.toFixed(1)})`);
+
+    // Depth of field: the background is more blurred than with it off, and more at a wider aperture.
+    const grad = (name) =>
+      page.evaluate((n) => {
+        const { w, data } = window.__shots[n];
+        let sum = 0;
+        let cnt = 0;
+        for (let y = 12; y < 70; y += 2)
+          for (let x = 10; x < w - 10; x++) {
+            const i = (y * w + x) * 4;
+            sum += Math.abs(data[i + 4] - data[i]) + Math.abs(data[i + 5] - data[i + 1]) + Math.abs(data[i + 6] - data[i + 2]);
+            cnt++;
+          }
+        return sum / cnt;
+      }, name);
+    await blur(0);
+    await env(page, () => window.__bozzetto.setDoF({ enabled: true, fStop: 8 }));
+    await grab('dof8');
+    await env(page, () => window.__bozzetto.setDoF({ enabled: true, fStop: 1.4 }));
+    await grab('dof14');
+    await env(page, () => window.__bozzetto.setDoF({ enabled: false }));
+    const g = { off: await grab('b0').then(() => grad('b0')), f8: await grad('dof8'), f14: await grad('dof14') };
+    t.ok(g.f8 < g.off * 0.95 && g.f14 < g.f8 * 0.95, `with depth of field on the background is more blurred than off, and more at a wider aperture (sharpness ${g.off.toFixed(2)} off, ${g.f8.toFixed(2)} at f/8, ${g.f14.toFixed(2)} at f/1.4)`);
+
+    // Dragging Blur builds nothing; a plate that is off draws nothing.
+    await blur(0.3);
+    await page.waitForFunction(() => window.__bozzetto.plateInfo().sigmaPx > 0, null, { timeout: 30_000 });
+    const c0 = await page.evaluate(() => window.__bozzetto.renderCounters());
+    const f0 = (await info()).frames;
+    for (const b of [0.15, 0.6, 0.9, 0.05, 0.4]) {
+      await blur(b);
+      const f = (await info()).frames;
+      await page.waitForFunction((n) => window.__bozzetto.plateInfo().frames >= n + 2, f, { timeout: 30_000 });
+    }
+    const c1 = await page.evaluate(() => window.__bozzetto.renderCounters());
+    t.ok(c1.nodeBuilds === c0.nodeBuilds && c1.programs === c0.programs && c1.pipelines === c0.pipelines, `dragging Blur builds nothing (${JSON.stringify(c0)} then ${JSON.stringify(c1)}, ${(await info()).frames - f0} frames)`);
+    await env(page, () => window.__bozzetto.environment.setBackgroundMode('theme'));
+    await page.waitForTimeout(2500);
+    const o0 = await info();
+    await page.waitForTimeout(2500);
+    const o1 = await info();
+    t.ok(o1.frames === o0.frames && o1.passes === 0, `with the background off no plate pass is drawn (${o0.frames} frames, then ${o1.frames}; ${o1.passes} passes)`);
   },
 };
