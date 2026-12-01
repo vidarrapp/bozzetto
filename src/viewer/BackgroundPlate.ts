@@ -1,6 +1,6 @@
 import { HalfFloatType, Matrix4, Vector2, type PerspectiveCamera, type Texture } from 'three';
 import { NodeMaterial, QuadMesh, RenderTarget, RendererUtils, TempNode, type NodeBuilder, type NodeFrame } from 'three/webgpu';
-import { NodeUpdateType, context, equirectUV, exp, float, floor, mix, normalize, screenUV, texture as tslTexture, uniform, uv, vec2, vec4 } from 'three/tsl';
+import { NodeUpdateType, context, dot, equirectUV, exp, float, floor, fract, max, mix, normalize, pow, screenCoordinate, screenUV, sin, texture as tslTexture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
 
 // The published TSL typings are narrower than what the runtime accepts.
 type N = any;
@@ -68,6 +68,7 @@ export class BackgroundPlateNode extends TempNode {
   private readonly invSize = uniform(new Vector2(1, 1));
   private readonly outSize = uniform(new Vector2(1, 1));
   private readonly cubic = uniform(0);
+  private readonly dither = uniform(0);
   private readonly mapNode: N;
   private readonly reduceSrc: N;
   private readonly outTex: N;
@@ -171,6 +172,7 @@ export class BackgroundPlateNode extends TempNode {
     }
     this.outSize.value.set(lw, lh);
     this.cubic.value = wide && level > 0 ? 1 : 0;
+    this.dither.value = wide ? 1 : 0;
     this.last.sigmaPx = wide ? sigmaPx : 0;
     this.last.level = level;
     RendererUtils.restoreRendererState(renderer, _state);
@@ -249,7 +251,14 @@ export class BackgroundPlateNode extends TempNode {
     const smooth = tap(p0.x, p0.y).mul(g0.x).add(tap(p1.x, p0.y).mul(g1.x)).mul(g0.y).add(
       tap(p0.x, p1.y).mul(g0.x).add(tap(p1.x, p1.y).mul(g1.x)).mul(g1.y),
     );
-    const plate = mix(direct, smooth, this.cubic);
+    const blurred: N = mix(direct, smooth, this.cubic);
+    // A blurred gradient in a dark corner would step one 8-bit level at a time over a long run: a
+    // triangular noise of about one level (in light that is a step of about 0.0094 * value^0.583, 0.0003
+    // in the darks), fixed in the picture, breaks the steps up. Off at Blur 0, which is the picture as it is.
+    const hash = (p: N): N => fract(sin(dot(p, vec2(12.9898, 78.233))).mul(43758.5453));
+    const noise = hash(screenCoordinate).add(hash((screenCoordinate as N).add(vec2(37.2, 17.7)))).sub(1);
+    const level = max(vec3(0.0003), pow(max(blurred.rgb, vec3(0)), vec3(0.583)).mul(0.0094));
+    const plate = vec4(blurred.rgb.add(level.mul(noise).mul(this.dither).mul(1.5)), blurred.a);
     // Gated by a uniform, so a plate that is off is not read at all (select, not a product: no stale
     // texel can reach the picture as a NaN times zero).
     return (this.activeU as N).greaterThan(0.5).select(plate, vec4(0));
