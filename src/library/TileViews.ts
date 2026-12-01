@@ -31,13 +31,13 @@ interface TileItem {
 
 /** The scene's materials, as the Scene panel's select lists them (the library's own list, read where the panel reads it). */
 export interface SceneMaterialsHost {
-  list(): { id: string; name: string; albedo: string; roughness: number; metalness: number }[];
+  list(): { id: string; name: string; albedo: string; roughness: number; metalness: number; clearcoat?: number; subsurface?: number }[];
   /** The id the active object uses, or null with no object active. */
   active(): string | null;
   /** Assigns a material to the active object, as choosing it in the Scene panel does. */
   assign(id: string): void;
   /** Adds a preset as a scene material (the one with the same name and values if the scene has it) and assigns it to the active object; false when no object is active. */
-  addPreset(p: { name: string; albedo: string; roughness: number; metalness: number }): boolean;
+  addPreset(p: { name: string; albedo: string; roughness: number; metalness: number; clearcoat?: number; subsurface?: number }): boolean;
 }
 
 interface TileGroup {
@@ -416,8 +416,13 @@ const refreshControls = (): void => void window.dispatchEvent(new Event(CONTROLS
 /** The prefix of the id of a matcap's tile on the Scene side (the Library side's tiles have the matcap's own id). */
 const SCENE_MATCAP = 'matcap:';
 
-const samePreset = (m: { name: string; albedo: string; roughness: number; metalness: number }, p: MaterialPreset): boolean =>
-  m.name === p.label && m.albedo.toLowerCase() === p.albedo && Math.abs(m.roughness - p.roughness) < 1e-6 && Math.abs(m.metalness - p.metalness) < 1e-6;
+const samePreset = (m: { name: string; albedo: string; roughness: number; metalness: number; clearcoat?: number; subsurface?: number }, p: MaterialPreset): boolean =>
+  m.name === p.label &&
+  m.albedo.toLowerCase() === p.albedo &&
+  Math.abs(m.roughness - p.roughness) < 1e-6 &&
+  Math.abs(m.metalness - p.metalness) < 1e-6 &&
+  Math.abs((m.clearcoat ?? 0) - (p.clearcoat ?? 0)) < 1e-6 &&
+  Math.abs((m.subsurface ?? 0) - (p.subsurface ?? 0)) < 1e-6;
 
 /** The Materials tab: the preset materials, then the matcaps. */
 export class MaterialsView extends TileView {
@@ -526,7 +531,7 @@ export class MaterialsView extends TileView {
     const preset = MATERIAL_PRESETS.find((p) => p.id === item.id);
     if (preset) {
       if (!this.scene) return;
-      const assigned = this.scene.addPreset({ name: preset.label, albedo: preset.albedo, roughness: preset.roughness, metalness: preset.metalness });
+      const assigned = this.scene.addPreset({ name: preset.label, albedo: preset.albedo, roughness: preset.roughness, metalness: preset.metalness, clearcoat: preset.clearcoat, subsurface: preset.subsurface });
       if (!assigned) this.ctx.say("Added to the scene's materials.");
       refreshControls();
       this.repaint();

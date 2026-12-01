@@ -59,6 +59,14 @@ export class MaterialPanel extends SidePanel {
   private albedoPicker: ColorPickerHandle | null = null;
   private roughInput: HTMLInputElement | null = null;
   private metalInput: HTMLInputElement | null = null;
+  /** Clear coat and subsurface rows: the active object's own, never the mannequin's. */
+  private coatInput: HTMLInputElement | null = null;
+  private coatRoughRow: HTMLElement | null = null;
+  private coatRoughInput: HTMLInputElement | null = null;
+  private subInput: HTMLInputElement | null = null;
+  private subColourRow: HTMLElement | null = null;
+  private subPicker: ColorPickerHandle | null = null;
+  private coatRows: HTMLElement[] = [];
   /** Present puts the editing away, and Armature has no object to speak for: either hides the Surface section. */
   private presenting = false;
   private surfaceWanted = true;
@@ -115,7 +123,7 @@ export class MaterialPanel extends SidePanel {
     const sec = section(body, 'Surface');
     this.surfaceSection = sec;
     const mats = this.viewer.materials;
-    const state = mats.getMaterialState();
+    const state = { ...mats.getMaterialState(), ...mats.getSurfaceValues() };
     // With no object there is nothing for the values to belong to.
     this.surfaceNone = div('sculpt-panel__hint muted');
     this.surfaceNone.textContent = 'No object is selected.';
@@ -163,7 +171,40 @@ export class MaterialPanel extends SidePanel {
     });
     this.metalInput = metal.querySelector('input') as HTMLInputElement;
     rows.appendChild(metal);
+    // Clear coat and subsurface (the active object's material alone: the mannequin has neither).
+    const coat = compactRange('Clear coat', 0, 1, 0.01, state.clearcoat, (v) => {
+      mats.setSurfaceValues({ clearcoat: v });
+      this.paintCoatRows();
+    }, { limits: FRACTION });
+    this.coatInput = coat.querySelector('input') as HTMLInputElement;
+    const coatRough = compactRange('Coat roughness', 0, 1, 0.01, state.clearcoatRoughness, (v) => mats.setSurfaceValues({ clearcoatRoughness: v }), { limits: FRACTION });
+    this.coatRoughRow = coatRough;
+    this.coatRoughInput = coatRough.querySelector('input') as HTMLInputElement;
+    const sub = compactRange('Subsurface', 0, 1, 0.01, state.subsurface, (v) => {
+      mats.setSurfaceValues({ subsurface: v });
+      this.paintCoatRows();
+    }, { limits: FRACTION });
+    this.subInput = sub.querySelector('input') as HTMLInputElement;
+    this.subPicker = colorPicker(state.subsurfaceColor, (hex) => mats.setSurfaceValues({ subsurfaceColor: hex }));
+    const subColour = document.createElement('label');
+    subColour.className = 'label-row';
+    const subColourName = document.createElement('span');
+    subColourName.textContent = 'Subsurface colour';
+    subColour.append(subColourName, this.subPicker.root);
+    this.subColourRow = subColour;
+    this.coatRows = [coat, coatRough, sub, subColour];
+    rows.append(coat, coatRough, sub, subColour);
     this.refreshSurface();
+  }
+
+  /** The coat's roughness shows while there is a coat, the subsurface colour while there is subsurface, and neither over the mannequin. */
+  private paintCoatRows(): void {
+    const own = !this.subject?.();
+    for (const row of this.coatRows) row.hidden = !own;
+    const v = this.viewer.materials.getSurfaceValues();
+    if (this.coatRoughRow) this.coatRoughRow.hidden = !own || !(v.clearcoat > 0);
+    if (this.subColourRow) this.subColourRow.hidden = !own || !(v.subsurface > 0);
+    if (!own) this.subPicker?.close();
   }
 
   /** Follow the selection (Sculpt calls this when the active material moves). */
@@ -183,6 +224,14 @@ export class MaterialPanel extends SidePanel {
     if (this.albedoPicker && !this.albedoPicker.isOpen()) this.albedoPicker.set(state.albedo);
     setSliderValue(this.roughInput, state.roughness);
     setSliderValue(this.metalInput, state.metalness);
+    if (this.coatInput && this.coatRoughInput && this.subInput) {
+      const v = this.viewer.materials.getSurfaceValues();
+      setSliderValue(this.coatInput, v.clearcoat);
+      setSliderValue(this.coatRoughInput, v.clearcoatRoughness);
+      setSliderValue(this.subInput, v.subsurface);
+      if (this.subPicker && !this.subPicker.isOpen()) this.subPicker.set(v.subsurfaceColor);
+      this.paintCoatRows();
+    }
   }
 
   // --- Display ----------------------------------------------------------------
@@ -203,6 +252,7 @@ export class MaterialPanel extends SidePanel {
 
   private closePopovers(): void {
     this.albedoPicker?.close();
+    this.subPicker?.close();
     this.display.closePopovers();
   }
 
@@ -218,6 +268,8 @@ export class MaterialPanel extends SidePanel {
     window.removeEventListener(CONTROLS_REFRESH_EVENT, this.onControlsRefresh);
     this.albedoPicker?.dispose();
     this.albedoPicker = null;
+    this.subPicker?.dispose();
+    this.subPicker = null;
     this.display.dispose();
     super.dispose();
   }

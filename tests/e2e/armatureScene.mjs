@@ -230,7 +230,7 @@ export const suites = {
     const sec = await page.evaluate(() => {
       const s = [...document.querySelectorAll('.panel--material .section')].filter((x) => !x.hidden).map((x) => x.querySelector('h3').textContent);
       const surface = [...document.querySelectorAll('.panel--material .section')].find((x) => x.querySelector('h3').textContent === 'Surface');
-      return { s, rows: [...surface.querySelectorAll('.label-row > span:first-child, label.compact > :first-child')].map((e) => e.textContent), who: surface.querySelector('[data-role="material-name"] .readout')?.textContent };
+      return { s, rows: [...surface.querySelectorAll('.label-row > span:first-child, label.compact > :first-child')].filter((e) => !e.closest('[hidden]')).map((e) => e.textContent), who: surface.querySelector('[data-role="material-name"] .readout')?.textContent };
     });
     t.ok(sec.s[0] === 'Surface' && sec.rows.join() === 'Material,Albedo,Roughness,Metalness' && sec.who === 'Armature', `Armature: the Material tab has the Surface section, saying whose it is (${show(sec)})`);
     const armAt = await page.evaluate(() => window.__armature.onScreen(0, 130, 0));

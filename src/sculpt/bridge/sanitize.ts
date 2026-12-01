@@ -228,6 +228,13 @@ function sanitizeMaterials(v: unknown): SculptMaterial[] | undefined {
       albedo: hexColor(m.albedo, DEFAULT_MATERIAL.albedo),
       roughness: num(m.roughness, 0, 1) ?? DEFAULT_MATERIAL.roughness,
       metalness: num(m.metalness, 0, 1) ?? DEFAULT_MATERIAL.metalness,
+      // Clear coat and subsurface: held to their range, and left out when absent or unreadable (absent is off).
+      ...defined({
+        clearcoat: num(m.clearcoat, 0, 1),
+        clearcoatRoughness: num(m.clearcoatRoughness, 0, 1),
+        subsurface: num(m.subsurface, 0, 1),
+        subsurfaceColor: color(m.subsurfaceColor),
+      }),
     });
   }
   return out.length ? out : undefined;

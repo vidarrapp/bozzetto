@@ -23,6 +23,19 @@ export interface SculptMaterial {
   albedo: string;
   roughness: number;
   metalness: number;
+  /**
+   * Clear coat and soft subsurface, all optional: absent is 0 (off), so a material from before them looks as
+   * it did. They are values the shader reads off each object's display mesh (Viewer.setSculptSurface), not
+   * written across the vertices. A later transmission value sits beside these.
+   */
+  /** The coat's strength, 0 to 1. */
+  clearcoat?: number;
+  /** How rough the coat is, 0 to 1. */
+  clearcoatRoughness?: number;
+  /** How far the diffuse light wraps past the terminator, 0 to 1. */
+  subsurface?: number;
+  /** The tint the wrapped light takes, sRGB hex. */
+  subsurfaceColor?: string;
 }
 
 /** What a material id looks like: `m` and its sequence number. */

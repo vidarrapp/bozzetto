@@ -1,5 +1,7 @@
 import { Color, Material, SRGBColorSpace, Texture } from 'three';
 import { MeshMatcapNodeMaterial, MeshStandardNodeMaterial } from 'three/webgpu';
+import { SculptLitMaterial } from './SculptLitMaterial';
+import { DEFAULT_COAT_ROUGHNESS, DEFAULT_SUBSURFACE_COLOR } from './surfaceDefaults';
 import { attribute, float, materialColor, mix, uniform, userData, varying, vec3 } from 'three/tsl';
 import type { AssetSource } from './AssetSource';
 import { ASSET_VERSION } from './assetVersion';
@@ -55,6 +57,15 @@ export const isColourSource = (v: unknown): v is ColourSource => v === 'both' ||
 
 const DEFAULT_ALBEDO = '#b9b1a8';
 
+/** An object's clear coat and subsurface values (see SculptMaterial: the same four). */
+export interface SurfaceValues {
+  clearcoat: number;
+  clearcoatRoughness: number;
+  subsurface: number;
+  /** sRGB hex. */
+  subsurfaceColor: string;
+}
+
 /** Fully masked vertices drop to this brightness (sculpt mask tint, WS3;
     live-adjustable from the WS4 palette through a uniform, no recompile). */
 const MASK_DARKEN_DEFAULT = 0.45;
@@ -99,7 +110,7 @@ export class Materials {
     // mode can splice the TSL mask tint into the color path.
     this.registry.set(
       'lit',
-      new MeshStandardNodeMaterial({
+      new SculptLitMaterial({
         color: new Color(DEFAULT_ALBEDO),
         roughness: 0.78,
         metalness: 0.0,
@@ -300,6 +311,25 @@ export class Materials {
   /** The state key each colour material was last composed for. */
   private readonly appliedKey = new Map<string, string>();
 
+  /**
+   * The clear coat and the wrap lighting of a sculpt's Lit material: nodes that read each object's own
+   * values off its display mesh (see Viewer.setSculptSurface), so they are one shader whatever the values
+   * are. Only while sculpting; a published model has none of them.
+   */
+  private applySurfaceNodes(m: SculptLitMaterial): void {
+    if (this.sculptVertexPBR) {
+      m.clearcoatNode = userData('clearcoat', 'float') as unknown as SculptLitMaterial['clearcoatNode'];
+      m.clearcoatRoughnessNode = userData('clearcoatRoughness', 'float') as unknown as SculptLitMaterial['clearcoatRoughnessNode'];
+      m.wrapNode = userData('subsurface', 'float') as unknown as SculptLitMaterial['wrapNode'];
+      m.wrapTintNode = userData('subsurfaceColor', 'color') as unknown as SculptLitMaterial['wrapTintNode'];
+    } else {
+      m.clearcoatNode = null;
+      m.clearcoatRoughnessNode = null;
+      m.wrapNode = null;
+      m.wrapTintNode = null;
+    }
+  }
+
   private rebuildSculptColor(): void {
     this.albedoU.value = this.source === 'paint' ? 0 : 1;
     this.paintU.value = this.source === 'albedo' ? 0 : 1;
@@ -328,6 +358,7 @@ export class Materials {
           m.metalnessNode = kept.metal as MeshStandardNodeMaterial['metalnessNode'];
         }
         m.colorNode = kept.color as MeshStandardNodeMaterial['colorNode'];
+        if (id === 'lit') this.applySurfaceNodes(m as unknown as SculptLitMaterial);
         m.needsUpdate = true;
         continue;
       }
@@ -404,6 +435,7 @@ export class Materials {
       // Same cast rationale as above: the published node typings are
       // narrower than what the TSL runtime actually accepts here.
       m.colorNode = node as unknown as MeshStandardNodeMaterial['colorNode'];
+      if (id === 'lit') this.applySurfaceNodes(m as unknown as SculptLitMaterial);
       this.colorGraphs.set(stateKey, { color: node, rough, metal });
       m.needsUpdate = true;
     }
@@ -486,6 +518,29 @@ export class Materials {
     const mat = this.registry.get('matcap') as MeshMatcapNodeMaterial;
     mat.matcap = this.matcapTextures[index];
     mat.needsUpdate = true;
+    this.onChange?.();
+  }
+
+  /**
+   * The clear coat and the subsurface look of the material in front (the Material panel's rows). Per object
+   * the values ride on its display mesh (Viewer.setSculptSurface); this holds what the panel shows, as the
+   * Lit material holds roughness, and onSurfaceChange tells Sculpt to write it to the active material.
+   */
+  private surface: SurfaceValues = { clearcoat: 0, clearcoatRoughness: DEFAULT_COAT_ROUGHNESS, subsurface: 0, subsurfaceColor: DEFAULT_SUBSURFACE_COLOR };
+  onSurfaceChange: (() => void) | null = null;
+
+  getSurfaceValues(): SurfaceValues {
+    return { ...this.surface };
+  }
+
+  setSurfaceValues(patch: Partial<SurfaceValues>): void {
+    const unit = (v: unknown, was: number): number => (typeof v === 'number' && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : was);
+    const s = this.surface;
+    s.clearcoat = unit(patch.clearcoat, s.clearcoat);
+    s.clearcoatRoughness = unit(patch.clearcoatRoughness, s.clearcoatRoughness);
+    s.subsurface = unit(patch.subsurface, s.subsurface);
+    if (typeof patch.subsurfaceColor === 'string') s.subsurfaceColor = hexColor(patch.subsurfaceColor, s.subsurfaceColor);
+    this.onSurfaceChange?.();
     this.onChange?.();
   }
 

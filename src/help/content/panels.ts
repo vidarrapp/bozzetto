@@ -176,6 +176,8 @@ export const PANELS: Topic[] = [
         ['Whose material', 'The Surface section is the active object\'s. It is the armature\'s mannequin\'s (the Material row says Armature) in the Armature workspace, in Sculpt and Paint when no object is selected, and after a tap on the armature\'s row in the Scene tab.'],
         ['Roughness', 'From 0 to 1. Low is glossy and high is matte.'],
         ['Metalness', 'From 0 to 1.'],
+        ['Clear coat', 'From 0 to 1. A thin glossy layer over the surface, as on wet clay or plastic. **Coat roughness** shows while it is above 0.'],
+        ['Subsurface', 'From 0 to 1. A soft look for skin and wax: the light wraps a little past the edge of the lit side, which goes soft, lighter and warm. About 0.3 to 0.5 reads well. **Subsurface colour** shows while it is above 0 and sets the colour of that light.'],
       ),
       h('Display'),
       p('How the model is drawn. It is saved with the scene, and with a published project.'),
