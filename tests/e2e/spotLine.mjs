@@ -101,40 +101,68 @@ export const suites = {
       v.invalidate();
     }, 2 * E);
     const spot = (patch) => page.evaluate((p) => window.__bozzetto.lighting.setSpot('spot1', p), patch);
-    // Along x towards the edge (x = E) at rows well off the shadow: the ground there is lit, so a darker strip is the edge catching a shadow.
-    const dip = async (key) => {
-      const out = [];
-      for (const z of [3 * R, 5 * R]) {
-        const pr = await profile(page, key, [E - 5 * R, 0, z], [E + 0.4 * R, 0, z], 80);
-        const ref = mean(pr.filter(([q]) => q > 0.05 && q < 0.35).map(([, l]) => l));
-        const near = pr.filter(([q]) => q > 0.8 && q < 0.97).map(([, l]) => l);
-        out.push({ z, ref, dip: ref - Math.min(...near) });
-      }
-      return out;
-    };
-
-    // Control: the spot switched off, no line.
-    await spot({ enabled: false });
-    await frames(page, 3);
-    await snapshot(page, 'off');
-    const off = await dip('off');
-    t.ok(off.every((o) => o.dip < 2), `with the spot off there is no line along the ground's edge (${off.map((o) => o.dip.toFixed(1))})`);
+    const bgOf = (key) =>
+      page.evaluate((k) => {
+        const s = window.__shots[k];
+        const all = [];
+        for (let i = 0; i < s.d.length; i += 4 * 97) all.push(0.2126 * s.d[i] + 0.7152 * s.d[i + 1] + 0.0722 * s.d[i + 2]);
+        return all.sort((a, b) => a - b)[all.length >> 1];
+      }, key);
+    /** Pixels of a kept frame darker than the plain background by more than `by` levels, as a count and the deepest. */
+    const darker = (key, bg, by = 2.5) =>
+      page.evaluate(
+        ([k, b, d]) => {
+          const s = window.__shots[k];
+          let n = 0;
+          let deep = 0;
+          for (let i = 0; i < s.d.length; i += 4) {
+            const l = 0.2126 * s.d[i] + 0.7152 * s.d[i + 1] + 0.0722 * s.d[i + 2];
+            if (l < b - d) {
+              n++;
+              deep = Math.max(deep, b - l);
+            }
+          }
+          return { n, deep };
+        },
+        [key, bg, by],
+      );
+    /** The darkest luminance along a world segment. */
+    const lowest = async (key, a, b) => Math.min(...(await profile(page, key, a, b, 120)).map(([, l]) => l));
+    const subjectShown = (on) =>
+      page.evaluate((show) => {
+        window.__bozzetto.scene.traverse((o) => {
+          if (o.isMesh && o.castShadow && !o.name.startsWith('spot-')) o.visible = show;
+        });
+        window.__bozzetto.invalidate();
+      }, on);
 
     // A low spot to the side, a wide cone, its shadow towards the edge.
     await spot({ enabled: true, castShadow: true, intensity: 6, position: [-9 * R, 1.3 * R, 3 * R], aim: [0, R, 0], angle: 60, penumbra: 0.2 });
     await frames(page, 3);
     await snapshot(page, 'on');
     await page.screenshot({ path: `${SHOTS}/spotline-test-on.png` });
-    const on = await dip('on');
-    t.ok(on.every((o) => o.dip < 2), `a spot's light along the ground's edge leaves no line off the shadow (${on.map((o) => `${o.dip.toFixed(1)} on ${o.ref.toFixed(0)}`)})`);
+    const bg = await bgOf('on');
 
-    // The shadow is dark near the model and has thinned to nothing at the edge.
-    const sh = await profile(page, 'on', [2.5 * R, 0, -0.8 * R], [E, 0, -0.8 * R - (E - 2.5 * R) / 3], 60);
-    const ground = (await profile(page, 'on', [E - 2 * R, 0, 5 * R], [E - 2.1 * R, 0, 5 * R], 2))[0][1];
-    const darkNear = ground - Math.min(...sh.filter(([q]) => q < 0.25).map(([, l]) => l));
-    const darkEdge = ground - mean(sh.filter(([q]) => q > 0.93).map(([, l]) => l));
-    t.ok(darkNear > 6, `the shadow near the model is dark (${darkNear.toFixed(1)} levels under the lit ground)`);
-    t.ok(darkEdge < darkNear * 0.35, `and it has thinned out at the edge (${darkEdge.toFixed(1)} against ${darkNear.toFixed(1)})`);
+    // The shadow is dark near the model and has thinned out at the edge (the rows are scanned, as where the shadow lands depends on the light).
+    const near = bg - (await lowest('on', [2.5 * R, 0, -4 * R], [2.5 * R, 0, 4 * R]));
+    const edge = bg - (await lowest('on', [E - 0.15 * R, 0, -6 * R], [E - 0.15 * R, 0, 6 * R]));
+    t.ok(near > 6, `the shadow near the model is dark (${near.toFixed(1)} levels under the ground)`);
+    t.ok(edge < near * 0.35, `and it has thinned out at the edge (${edge.toFixed(1)} against ${near.toFixed(1)})`);
+
+    // With the model gone there is no shadow, so what is left dark is the edge alone: no line, with the spot on or off.
+    await subjectShown(false);
+    await spot({ position: [-9 * R, 1.3 * R, 3.1 * R] });
+    await frames(page, 4);
+    await snapshot(page, 'bare');
+    const bare = await darker('bare', bg);
+    await page.screenshot({ path: `${SHOTS}/spotline-test-bare.png` });
+    t.eq(bare.n, 0, `a spot's light on the bare ground leaves no line along its edge (${bare.n} pixels darker, up to ${bare.deep.toFixed(1)} levels)`);
+    await spot({ enabled: false });
+    await frames(page, 3);
+    await snapshot(page, 'bareOff');
+    const bareOff = await darker('bareOff', bg);
+    t.eq(bareOff.n, 0, `and none with the spot off (${bareOff.n})`);
+    await subjectShown(true);
 
     // The plane itself: the shadow-only ground is the wider one.
     await page.evaluate(() => window.__bozzetto.setGround('floor'));
