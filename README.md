@@ -182,7 +182,7 @@ The size and strength keys, symmetry, the mask, undo and redo, subdivision and t
 
 ### Unreleased
 
-- **Turn a reference picture in the view.** While arranging, a round knob stands just outside the picture's top right corner: drag it to turn the picture about its centre. It lands on 0, 90, 180 and 270 degrees when you come within 4 degrees, and Shift gives steps of 15 degrees. A double tap on the knob sets the picture upright again. Two fingers now turn the picture as they scale it, and the row of tools has **Rotate 90°** after Flip, a quarter turn clockwise each tap. The row stays level under the turned picture. Resizing, Fit and the part of the view the picture covers all follow the turn, so the model around a turned picture is worked as always. Pictures kept before this stand upright.
+- **Turn a reference picture in the view.** While arranging, a round knob stands just outside the picture's top right corner: drag it to turn the picture about its centre. It lands on 0, 90, 180 and 270 degrees when you come within 4 degrees, and Shift gives steps of 15 degrees. A double tap on the knob sets the picture upright again. Two fingers now turn the picture as they scale it, and the row of tools has **Rotate 90°** after Flip, a quarter turn clockwise each tap. The row of tools stays level beside the turned picture. Resizing, Fit and the part of the view the picture covers all follow the turn, so the model around a turned picture is worked as always. Pictures kept before this stand upright.
 
 ### v0.7.38
 
