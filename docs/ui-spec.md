@@ -226,12 +226,18 @@ no separate touch density. An earlier draft of this spec had one, with
   put as the view turns); under
   Fast frames a change waits for every other frame during a stroke or a move.
   **Cavity**, Sculpt's form shading, is a switch on the Material tab's Display
-  section with Strength and Radius under it. It darkens hollows only (a crease,
+  section with Strength, Radius and Softness under it (defaults 1, 8 px and 0.3). It darkens hollows only (a crease,
   a pore, an inner corner), found on the depth alone at two sizes (Radius
   and about 2.5 times it, the larger one lightly), and never a silhouette: a pixel beside an
   edge that stands out in front of it or falls away behind it reads nothing,
   nor does a smooth, flat or faceted surface. Radius is in pixels of the
-  working view, so a Present image of any size shows the same.
+  working view, so a Present image of any size shows the same. Softness
+  (0 to 1) softens the shading itself: the term is drawn to a target of its
+  own and blurred along each axis over a width that follows Softness and
+  Radius, each sample counted only where its depth is on the pixel's own
+  surface, so nothing spreads over an edge. At 0 the blur is skipped and the
+  shading is the unblurred term. A look saves Strength, Radius and Softness; one saved without Softness loads
+  with 0.
 - **Hotkey guide per workspace.** The guide (H) is drawn from the keymap for the
   workspace the page is in: Armature, Sculpt, Paint and Present each have a
   title ("Present hotkeys") and a table, and it redraws when the workspace

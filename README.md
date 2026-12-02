@@ -181,7 +181,7 @@ The size and strength keys, symmetry, the mask, undo and redo, subdivision and t
 
 ### Unreleased
 
-- **Softness for the cavity.** A new row under Radius, from 0 to 1, makes the cavity shading itself softer: smoother gradients across a crease and fewer speckles, while a crease still reads where it is. At 0 it looks as it did, so a saved look without it is unchanged. Strength now starts at STRENGTH_DEFAULT and Softness at SOFT_DEFAULT; a saved look keeps its own values.
+- **Softness for the cavity.** A new row under Radius, from 0 to 1, makes the cavity shading itself softer: smoother gradients across a crease and fewer speckles, while a crease still reads where it is. At 0 it looks as it did, so a saved look without it is unchanged. The shading is drawn to a small target of its own and blurred a little along each axis, never across the edge of a form, so no halo comes of it. Strength now starts at 1 (it was 0.9) and Softness at 0.3; a saved look keeps its own Strength and Radius.
 
 ### v0.7.36
 
