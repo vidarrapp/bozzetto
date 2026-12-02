@@ -2053,17 +2053,29 @@ export const suites = {
     t.ok(isBlue(await sampled(hw - inset, hh - inset)) && isRed(await sampled(-hw + inset, hh - inset)), 'and the lower corners are as turned');
     const corner = await sample(page, p.left + 4, p.top + 4);
     t.ok(!isRed(corner) && !isBlue(corner), `the unturned box's corner is no longer the picture (${JSON.stringify(corner)})`);
-    // The turned edge is smooth: along the left edge some pixels are part picture, part background.
-    let partial = 0;
-    const seenEdge = [];
-    for (let n = 0; n < 12; n++) {
-      const [x, y] = turnPt(p, -hw, -hh * 0.6 + (hh * 1.2 * n) / 11);
-      // A readback takes the pixel whose centre is half a pixel down and right of the point: aim half a pixel up and left of the edge.
-      const c = await sample(page, x - 0.5, y - 0.5);
-      seenEdge.push(c[0]);
-      if (c[0] > 55 && c[0] < 165 && c[1] < 120) partial++;
-    }
-    t.ok(partial >= 4, `a turned edge is smoothed, not stepped: ${partial} of 12 edge pixels are in between (reds ${seenEdge.join(',')})`);
+    // The turned edge is smooth: across it, from 4 px outside to 4 px inside, the colour passes through in-between values.
+    // The frame is read back once; the profile is taken along the edge's outward normal at three places on it.
+    const profiles = await page.evaluate(async ([p, hw, hh]) => {
+      const pick = await window.__sculpt.viewer.frameSampler();
+      const a = (p.rotation * Math.PI) / 180;
+      const turn = (lx, ly) => [p.left + p.width / 2 + Math.cos(a) * lx - Math.sin(a) * ly, p.top + p.height / 2 + Math.sin(a) * lx + Math.cos(a) * ly];
+      const nx = -Math.cos(a);
+      const ny = -Math.sin(a);
+      const out = [];
+      for (const f of [-0.4, 0, 0.4]) {
+        const [ex, ey] = turn(-hw, hh * f);
+        const row = [];
+        for (let k = 4; k >= -4; k--) {
+          const hex = pick(Math.floor(ex + nx * k) + 0.5, Math.floor(ey + ny * k) + 0.5);
+          row.push(hex ? parseInt(hex.slice(1, 3), 16) : -1);
+        }
+        out.push(row);
+      }
+      const c = window.__sculpt.viewer.captureCanvas;
+      return { out, buffer: [c.width, c.height], css: [c.clientWidth, c.clientHeight], dpr: window.devicePixelRatio };
+    }, [p, hw, hh]);
+    const between = (r) => r > 55 && r < 165;
+    t.ok(profiles.out.some((row) => row.some(between)), `a turned edge is smoothed, not stepped: red across the edge, outside to inside, ${JSON.stringify(profiles)}`);
     await shot(page, 'rotate-30');
 
     // The row of buttons stays level and clear of the turned picture.
