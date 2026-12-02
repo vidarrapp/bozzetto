@@ -2067,15 +2067,20 @@ export const suites = {
         const row = [];
         for (let k = 4; k >= -4; k--) {
           const hex = pick(Math.floor(ex + nx * k) + 0.5, Math.floor(ey + ny * k) + 0.5);
-          row.push(hex ? parseInt(hex.slice(1, 3), 16) : -1);
+          row.push(hex ? parseInt(hex.slice(3, 5), 16) : -1); // green: the picture's red half has little, the model behind it (here its edge) and the background have much more or about the same as dark
         }
         out.push(row);
       }
       const c = window.__sculpt.viewer.captureCanvas;
       return { out, buffer: [c.width, c.height], css: [c.clientWidth, c.clientHeight], dpr: window.devicePixelRatio };
     }, [p, hw, hh]);
-    const between = (r) => r > 55 && r < 165;
-    t.ok(profiles.out.some((row) => row.some(between)), `a turned edge is smoothed, not stepped: red across the edge, outside to inside, ${JSON.stringify(profiles)}`);
+    // A profile steps from the model or background to the picture's own green (about 32); a smooth edge has a value between them.
+    const smooth = (row) => {
+      const lo = Math.min(...row);
+      const hi = Math.max(...row);
+      return hi - lo > 60 && row.some((g) => g > lo + 20 && g < hi - 20);
+    };
+    t.ok(profiles.out.some(smooth), `a turned edge is smoothed, not stepped: green across the edge, outside to inside, ${JSON.stringify(profiles)}`);
     await shot(page, 'rotate-30');
 
     // The row of buttons stays level and clear of the turned picture.
