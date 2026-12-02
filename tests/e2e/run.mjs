@@ -61,6 +61,7 @@ import { suites as presentEdges } from './presentEdges.mjs';
 import { suites as presentLights } from './presentLights.mjs';
 import { suites as spotLights } from './spotLights.mjs';
 import { suites as lightGizmo } from './lightGizmo.mjs';
+import { suites as spotLine } from './spotLine.mjs';
 import { suites as guidePerWorkspace } from './guidePerWorkspace.mjs';
 import { suites as profileCurves } from './profileCurves.mjs';
 import { suites as quadRemesh } from './quadRemesh.mjs';
@@ -122,6 +123,7 @@ const suites = {
   ...presentLights,
   ...spotLights,
   ...lightGizmo,
+  ...spotLine,
   ...guidePerWorkspace,
   ...objNumbering,
   ...importModel,
