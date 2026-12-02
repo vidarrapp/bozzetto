@@ -1936,10 +1936,10 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
     cleanPoint: () => session.getStateManager().getCurrentState(),
     onSceneClean: markSceneClean,
     // The old scene's view would leave the new sphere off screen or tiny.
-    onNewScene: () => {
+    onNewScene: async () => {
       frameAll();
       // The empty scene is not written (ScenePersist), so the old record must go or a reload would bring it back.
-      if (session.getMeshes().length === 0) void clearSavedScene();
+      if (session.getMeshes().length === 0) await clearSavedScene();
     },
     // The library card wants the same picture the gallery's in-progress
     // card gets, taken at the moment you press Save rather than on the way out.

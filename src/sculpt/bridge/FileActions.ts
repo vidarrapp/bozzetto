@@ -64,7 +64,7 @@ export interface FileActionHooks {
    */
   onSceneClean(at?: unknown): void;
   /** A new sculpt replaced the scene: the view goes to its sphere. */
-  onNewScene?(): void;
+  onNewScene?(): void | Promise<void>;
   /**
    * The reference pictures, for Save file's Include references; null with
    * none. Asked by packFile alone: no upload path calls it.
@@ -268,7 +268,7 @@ export class FileActions {
     this.name = await newSceneName();
     this.hooks.onNameChange?.();
     this.hooks.onSceneClean();
-    this.hooks.onNewScene?.();
+    await this.hooks.onNewScene?.();
     this.hooks.adoptReferences?.(undefined);
     // After the scene's own record is cleared: the armature's clear queues behind it, not before.
     this.hooks.onSceneReplaced?.(false);
