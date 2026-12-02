@@ -1,6 +1,6 @@
 import { CanvasTexture, LinearFilter, NoColorSpace, Vector4 } from 'three';
 import type { Node } from 'three/webgpu';
-import { Fn, If, abs, dot, float, max, min, screenUV, select, sqrt, texture as tslTexture, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, If, abs, dot, float, max, min, screenSize, screenUV, select, sqrt, texture as tslTexture, uniform, vec2, vec3, vec4 } from 'three/tsl';
 import { BLEND_MODES } from '../ui/blendModes';
 
 // The published TSL typings are narrower than what the runtime accepts.
@@ -27,7 +27,38 @@ export interface OverlayPicture {
   mode: string;
   /** Left, top, width and height as fractions of the view, from the top down. */
   rect: { x: number; y: number; w: number; h: number };
+  /** Degrees clockwise about the rect's centre; missing is 0. */
+  rotation?: number;
+  /** The view's width over its height (the rect is in fractions of each), for turning in pixels, not in fractions. */
+  aspect?: number;
 }
+
+/** The uniform a turned picture is drawn by: cosine, sine and the view's aspect. */
+export const turnValue = (rotation = 0, aspect = 1): Vector4 => {
+  const a = (rotation * Math.PI) / 180;
+  return new Vector4(Math.cos(a), Math.sin(a), aspect, 0);
+};
+
+/**
+ * Where a screen point falls on a picture turned about its centre: u from its left, down from its
+ * top (both 0 to 1 inside it), and how much of the pixel the picture covers. The turn is done in
+ * pixels (the rect is in fractions of the view, which are not square). Coverage is the distance
+ * to the nearest edge in render pixels plus a half, held to 0..1: a turned edge is smooth, and an
+ * unturned edge is where it always was (a pixel's centre one and a half pixels in is all picture,
+ * one and a half out is none).
+ */
+export const turnedSample = (rect: N, turn: N): { u: N; down: N; cover: N } => {
+  const dx = screenUV.x.sub(rect.x.add(rect.z.mul(0.5))).mul(turn.z);
+  const dy = screenUV.y.sub(rect.y.add(rect.w.mul(0.5)));
+  const lx = turn.x.mul(dx).add(turn.y.mul(dy));
+  const ly = turn.x.mul(dy).sub(turn.y.mul(dx));
+  const wv = rect.z.mul(turn.z);
+  const hv = rect.w;
+  const u = lx.div(wv).add(0.5);
+  const down = ly.div(hv).add(0.5);
+  const edge = min(wv.mul(0.5).sub(abs(lx)), hv.mul(0.5).sub(abs(ly))).mul((screenSize as N).y);
+  return { u, down, cover: edge.add(0.5).clamp(0, 1) };
+};
 
 const MODE_INDEX = new Map(BLEND_MODES.map((m, i) => [m.id, i]));
 const modeIndex = (id: string): number => MODE_INDEX.get(id) ?? 0;
@@ -97,7 +128,7 @@ const blendFn = Fn(([cb, cs, mode]: N[]) => {
 /** The slots' uniforms and textures, and the node that composes them over a colour. */
 export class RefOverlay {
   /** Something is to be drawn: a pipeline built with the composite in it stays in it. */
-  private slots: { rect: Node; opacity: Node; mode: Node; on: Node; tex: Node }[] = [];
+  private slots: { rect: Node; turn: Node; opacity: Node; mode: Node; on: Node; tex: Node }[] = [];
   private readonly blank = new CanvasTexture(document.createElement('canvas'));
   private readonly textures = new Map<HTMLCanvasElement, CanvasTexture>();
   private readonly used: (HTMLCanvasElement | null)[] = new Array(OVERLAY_SLOTS).fill(null);
@@ -112,6 +143,7 @@ export class RefOverlay {
     for (let i = 0; i < OVERLAY_SLOTS; i++) {
       this.slots.push({
         rect: uniform(new Vector4(0, 0, 1, 1)),
+        turn: uniform(turnValue()),
         opacity: uniform(0),
         mode: uniform(0),
         on: uniform(0),
@@ -156,6 +188,7 @@ export class RefOverlay {
         this.used[i] = p.canvas;
       }
       s.rect.value.set(p.rect.x, p.rect.y, p.rect.w, p.rect.h);
+      s.turn.value.copy(turnValue(p.rotation ?? 0, p.aspect ?? 1));
       s.opacity.value = Math.min(1, Math.max(0, p.opacity));
       s.mode.value = modeIndex(p.mode);
       s.on.value = 1;
@@ -187,19 +220,16 @@ export class RefOverlay {
     const col = vec3(b.rgb).toVar();
     for (const s of this.slots as N[]) {
       If(s.on.mul(this.gate as N).greaterThan(0.5), () => {
-        const r = s.rect;
-        const u = screenUV.x.sub(r.x).div(r.z);
-        const down = screenUV.y.sub(r.y).div(r.w);
-        const inside = min(min(u, float(1).sub(u)), min(down, float(1).sub(down))).greaterThanEqual(0);
+        const t = turnedSample(s.rect, s.turn);
         // screenUV runs from the top of the view down on both backends; a texture's v runs up.
-        s.tex.uvNode = vec2(u, float(1).sub(down)).clamp(0, 1);
+        s.tex.uvNode = vec2(t.u, float(1).sub(t.down)).clamp(0, 1);
         // The sample is taken once, here, into a variable: used lazily inside the mode's branches it would be
         // declared in the first branch that reads it and be out of scope in the others.
         const px: N = vec4(s.tex as N).toVar();
         const cs: N = px.rgb.toVar();
         const alpha = px.a.mul(s.opacity);
         const blended = blendFn(col, cs, s.mode);
-        col.assign(col.add(blended.sub(col).mul(select(inside, alpha, float(0)))));
+        col.assign(col.add(blended.sub(col).mul(alpha.mul(t.cover))));
       });
     }
     return vec4(col, b.a);

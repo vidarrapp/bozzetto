@@ -2441,6 +2441,58 @@ body.presenting .ref-chrome {
 .ref-frame__corner--sw::after { left: 17px; bottom: 17px; }
 .ref-frame__corner--se::after { right: 17px; bottom: 17px; }
 
+/* The knob that turns the picture: round, outside the top right corner so the corner keeps its resize (the
+   two hit circles touch and do not overlap). It turns with the frame; its name is turned back level. Orange
+   while it is being dragged, by colour alone. */
+.ref-frame__rotate {
+  position: absolute;
+  right: -58px;
+  top: -58px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: var(--bz-text);
+  cursor: grab;
+  touch-action: none;
+}
+
+.ref-frame__rotate .fi {
+  font-size: 18px;
+  line-height: 1;
+  pointer-events: none;
+  filter: drop-shadow(var(--bz-view-shade));
+}
+
+.ref-frame__rotate--on {
+  color: var(--bz-orange);
+  cursor: grabbing;
+}
+
+@media (hover: hover) {
+  .ref-frame__rotate:hover {
+    background: rgba(255, 255, 255, 0.14);
+  }
+}
+
+.ref-frame__rotate:hover::after,
+.ref-frame__rotate.ref-frame__btn--tip::after {
+  content: attr(data-tip);
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  transform: translateX(-50%) rotate(calc(-1 * var(--ref-turn, 0deg)));
+  margin-top: 4px;
+  padding: 4px 8px;
+  background: var(--bz-panel-fill);
+  color: var(--bz-text);
+  font: 400 12px/16px var(--bz-font);
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 2;
+}
+
 .ref-frame__bar {
   position: absolute;
   display: flex;

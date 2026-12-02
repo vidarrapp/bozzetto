@@ -18,8 +18,8 @@ import {
   Vector2,
   Vector3, Vector4, Color, CanvasTexture, DataTexture, SRGBColorSpace, LinearFilter, BackSide, FrontSide, HalfFloatType, RedFormat, Quaternion, Group, MaterialBlending, UnsignedByteType } from 'three';
 import { MeshStandardNodeMaterial, RenderPipeline, WebGPURenderer, type Node, MeshBasicNodeMaterial, LineBasicNodeMaterial, ShadowNodeMaterial, BlendMode } from 'three/webgpu';
-import { pass, mrt, output, normalView, float, vec2, vec3, vec4, pow, uniform, uv, smoothstep, screenSize, perspectiveDepthToViewZ, positionLocal, normalLocal, rtt, materialColor, materialOpacity, texture as tslTexture, screenUV, select, min, mix, renderOutput } from 'three/tsl';
-import { RefOverlay, type OverlayPicture } from './refBlend';
+import { pass, mrt, output, normalView, float, vec2, vec3, vec4, pow, uniform, uv, smoothstep, screenSize, perspectiveDepthToViewZ, positionLocal, normalLocal, rtt, materialColor, materialOpacity, texture as tslTexture, select, mix, renderOutput } from 'three/tsl';
+import { RefOverlay, turnValue, turnedSample, type OverlayPicture } from './refBlend';
 import { denoise } from 'three/examples/jsm/tsl/display/DenoiseNode.js';
 import { dof } from 'three/examples/jsm/tsl/display/DepthOfFieldNode.js';
 import { softAo, type SoftGTAONode } from './gtao';
@@ -2570,8 +2570,11 @@ export class Viewer {
     opacity = 1,
     /** Where it stands, as fractions of the view: left, top, width and height (top down). Default: fitted to the view's height and centred. */
     rect?: { x: number; y: number; w: number; h: number },
+    /** Degrees clockwise about the rect's centre, and the view's width over its height. */
+    turn?: { rotation: number; aspect: number },
   ): void {
     if (rect) this.backdropRect.value.set(rect.x, rect.y, rect.w, rect.h);
+    if (rect || turn) this.backdropTurn.value.copy(turnValue(turn?.rotation ?? 0, turn?.aspect ?? (this.container.clientWidth || 1) / (this.container.clientHeight || 1)));
     this.backdropOpacity.value = Math.min(1, Math.max(0, opacity));
     this.invalidate();
     if (!picture) {
@@ -2600,13 +2603,10 @@ export class Viewer {
     // u, down: where the screen point falls on the picture, from its left and from its top. screenUV runs
     // from the top of the view down, on both backends; the texture's v runs up, so it is read at 1 - down.
     // (Read the other way up, the picture stood on its head and moved the wrong way when its frame was moved up or down.)
-    const r = this.backdropRect;
-    const u = screenUV.x.sub(r.x).div(r.z);
-    const down = screenUV.y.sub(r.y).div(r.w);
-    const inside = min(min(u, float(1).sub(u)), min(down, float(1).sub(down))).greaterThanEqual(0);
-    const uvn = vec2(u, float(1).sub(down)).clamp(0, 1);
+    const t = turnedSample(this.backdropRect, this.backdropTurn);
+    const uvn = vec2(t.u, float(1).sub(t.down)).clamp(0, 1);
     const sample = tslTexture(tex, uvn);
-    this.backdropNode = select(inside, vec4(mix(bg, sample.rgb, this.backdropOpacity), 1), vec4(bg, 1)) as unknown as Node;
+    this.backdropNode = vec4(mix(bg, sample.rgb, this.backdropOpacity.mul(t.cover)), 1) as unknown as Node;
     this.followBackdropColour();
     this.syncBackdropNode();
     this.invalidate();
@@ -2676,6 +2676,8 @@ export class Viewer {
   private readonly backdropBg = uniform(new Color(0x1c1814));
   /** Left, top, width, height of the backdrop picture as fractions of the view, from the top down. */
   private readonly backdropRect = uniform(new Vector4(0, 0, 1, 1));
+  /** Cosine, sine and aspect of the backdrop picture's turn (viewer/refBlend.ts turnedSample). */
+  private readonly backdropTurn = uniform(turnValue());
   /** How much of the backdrop picture shows over the background's colour. */
   private readonly backdropOpacity = uniform(1);
 
