@@ -1485,7 +1485,12 @@ async function memberLibrary(server, o, a, t) {
   await p.evaluate(() => window.__sculpt.session.addPrimitive('torus'));
   await p.evaluate(() => window.__sculpt.persist.settle());
   const edited = await gallery();
-  t.eq(edited.progress, `Unsaved changes to "${list[0]?.title}"`, `an edit brings the In progress card back, as unsaved changes to the project (${show(edited)})`);
+  // One project is one card: the project's own, which says the latest is on this device and opens that copy.
+  const editedNote = await p.evaluate(() => document.querySelector('.card--library .card__note')?.textContent ?? null);
+  t.ok(
+    edited.progress === null && show(edited.cards) === show(['In progress']) && /latest on this device/i.test(editedNote ?? ''),
+    `an edit does not add a second card: the project's card says the latest is on this device (${show(edited)}, "${editedNote}")`,
+  );
   await backToSculpt();
   await clearNotices(p);
   await chooseFile(p, 'Save to library');
