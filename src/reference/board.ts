@@ -21,12 +21,23 @@ import { CSS_BLEND_MODES } from '../ui/blendModes';
 /**
  * Where a picture stands in the view, relative to the view's centre so it
  * survives a resize or turning the device: the centre's offset and the
- * width, all in units of the view's shorter side.
+ * width, all in units of the view's shorter side. The picture is turned
+ * about its centre by `rotation` degrees clockwise, after it is mirrored in
+ * its own frame; missing means 0, so a picture kept before turning existed
+ * stands as it did.
  */
 export interface Placement {
   x: number;
   y: number;
   w: number;
+  rotation?: number;
+}
+
+/** An angle held to 0 up to (not including) 360 degrees. */
+export function cleanRotation(v: unknown): number {
+  if (typeof v !== 'number' || !Number.isFinite(v)) return 0;
+  const r = Math.round((((v % 360) + 360) % 360) * 1000) / 1000;
+  return r >= 360 ? 0 : r;
 }
 
 /** The camera as a picture was locked: plain numbers, kept with the picture and nowhere else. */
@@ -79,7 +90,8 @@ const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFi
 export function cleanPlace(v: unknown): Placement | null {
   const r = v as Partial<Placement> | null;
   if (!r || typeof r !== 'object' || !finite(r.x) || !finite(r.y) || !finite(r.w)) return null;
-  return { x: Math.max(-8, Math.min(8, r.x)), y: Math.max(-8, Math.min(8, r.y)), w: Math.max(0.02, Math.min(8, r.w)) };
+  const rotation = cleanRotation(r.rotation);
+  return { x: Math.max(-8, Math.min(8, r.x)), y: Math.max(-8, Math.min(8, r.y)), w: Math.max(0.02, Math.min(8, r.w)), ...(rotation ? { rotation } : {}) };
 }
 
 const triple = (v: unknown): [number, number, number] | null =>

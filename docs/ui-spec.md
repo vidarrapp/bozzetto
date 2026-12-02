@@ -740,11 +740,13 @@ Tool, with Material before it.
   frame's place from the top of the view down, which is how `screenUV` runs
   on both backends (suite `refBehindUp`).
 - **Arranging (unlocked).** Putting a picture in the view turns it on. Every
-  picture in the view has a thin outline, four corner marks and a row of
-  five icon buttons at its top edge (inside the top edge when there is no
+  picture in the view has a thin outline, four corner marks, a round knob
+  outside the top right corner (below) and a row of
+  six icon buttons at its top edge (inside the top edge when there is no
   room above), each 44px with its name on hover and long press: **Lock**
   (ends arranging for all pictures), **Fit** (fill the view, keeping the
-  aspect), **Flip** (mirror), **Greyscale**, **Remove from view** (a cross;
+  aspect; a turned picture's turned bounds fill it), **Flip** (mirror),
+  **Rotate 90°** (a quarter turn clockwise each tap), **Greyscale**, **Remove from view** (a cross;
   the picture stays on the board). Flip and Greyscale show they are on by an
   orange icon alone, no filled square. **Opacity** is in the same row, to the
   right of the icons (owner, 2026-11-18: one bar of tools): a slider, 0 to
@@ -755,7 +757,27 @@ Tool, with Material before it.
   shade (no dark box).
   A finger, the mouse or the Pencil drags a picture to move it; a pinch or
   the wheel scales it; a corner is dragged to resize it, the opposite corner
-  staying. Arranging is not kept: a scene opens locked.
+  staying (in the picture's own, turned frame). Arranging is not kept: a scene
+  opens locked.
+- **Turning a picture.** A place may carry `rotation` (degrees clockwise about
+  the picture's centre, held to 0..360; missing is 0, so a picture kept earlier
+  stands as it did). A picture is mirrored in its own frame first and then
+  turned, so Flip mirrors across the picture's own axis and a turned picture
+  keeps its turn when flipped. The knob is a round mark with a curved arrow,
+  named **Rotate**, centred 36px out diagonally from the top right corner so
+  its 44px circle touches and does not overlap the corner's own hit area;
+  dragging it turns the picture to follow the pointer's angle about the
+  centre, landing on 0, 90, 180 or 270 within 4 degrees (Shift: 15 degree
+  steps); a double tap or double click on it sets 0; the icon is orange while
+  it is dragged. Two fingers turn the picture as they scale it about their
+  middle (a twist counts past 3 degrees, so a plain pinch does not wobble it,
+  and lands on a quarter turn within 4 degrees). The outline, corner marks and
+  knob are part of a frame turned with the picture, so what is under a pointer
+  is the turned shape and the model around it is worked as always; the row of
+  tools is turned back, stays level and is placed clear of the turned
+  picture's bounds. The viewer draws the turn with a uniform per slot (and one
+  for Behind): the turn is made in pixels, the edge is smoothed over one
+  pixel, and no shader is built when the angle changes (suite `refRotate`).
 - **Locked.** No outlines or icons, and every picture is `pointer-events:
   none`: the Pencil, fingers and mouse reach the model as if nothing were
   there. Locking keeps the camera (position, target, lens) with each picture
