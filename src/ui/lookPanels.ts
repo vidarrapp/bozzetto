@@ -1,10 +1,11 @@
-import { DEFAULT_CAVITY, type Viewer, type LookState, type GroundMode, type ToneMappingId } from '../viewer/Viewer';
-import { PRESETS, presetRig, SPOT_LIMITS, type Lighting, type LightId, type Point3, type RigValues, type SpotId, type SpotStateView } from '../viewer/Lighting';
+import { DEFAULT_CAVITY, type Viewer, type LookState, type ToneMappingId } from '../viewer/Viewer';
+import { buildBackgroundGround } from './backgroundGround';
+import { LIGHT_NAMES, LIGHT_PICK_EVENT, LIGHTS_CHANGED_EVENT, announceLightsChanged, settlePick } from './presentLights';
+import { PRESETS, presetRig, SPOT_LIMITS, type AnyLightId, type Lighting, type LightId, type Point3, type RigValues, type SpotId, type SpotStateView } from '../viewer/Lighting';
 import { div, labelRow, selectEl } from './dom';
 import { colorPicker, type ColorPickerHandle } from './ColorPicker';
 import { installSwatchPick } from './swatchPick';
 import { formatSliderNumber, sliderText, typedSlider } from './sliderEntry';
-import { FLOOR_OFFSET_LIMIT } from '../viewer/units';
 import { SidePanel, type PanelSide } from '../sculpt/ui/SidePanel';
 import {
   AMOUNT,
@@ -78,6 +79,17 @@ export interface LookPanelsOptions {
    * select alone: a visitor's changes are never kept.
    */
   rigLibrary: boolean;
+  /**
+   * Present's Lighting tab: the rows of the picked light only (presentLights has the pick, the Scene tab and the keys
+   * set it), with no Add spot light (the Scene tab's Create makes spots). Off, as in the public viewer, every light's
+   * rows follow one another and Add spot light is there.
+   */
+  oneLight?: boolean;
+  /**
+   * Present's Render tab starts with what Output held (the size, Save image and the rest): the page builds it and
+   * gives it here, and it stands at the top, above Tone.
+   */
+  outputSections?: () => HTMLElement | null;
 }
 
 export class LookPanels {
@@ -142,8 +154,9 @@ abstract class LookPanel extends SidePanel {
     protected readonly shared: Shared,
     id: string,
     title: string,
+    side: PanelSide = shared.opts.side,
   ) {
-    super({ id, title, side: shared.opts.side, variant: `panel--${id}`, collapsed: true });
+    super({ id, title, side, variant: `panel--${id}`, collapsed: true });
     this.viewer = shared.viewer;
     this.onCollapsedChange = (collapsed) => {
       if (collapsed) this.closePopovers();
@@ -204,14 +217,28 @@ class LightingPanel extends LookPanel {
   private readonly onRigs = (): void => {
     if (!this.isCollapsed()) this.rebuild();
   };
+  /** Present: another light was picked, so the panel shows its rows under its name. */
+  private readonly onPick = (): void => {
+    if (this.shared.opts.oneLight && !this.isCollapsed()) this.rebuild();
+  };
+  /** A spot made or taken out, or a light turned on or off, somewhere else (the Scene tab, undo). */
+  private readonly onLights = (): void => {
+    if (!this.isCollapsed() && this.lightControls?.isConnected) this.rebuildLightControls();
+  };
+  /** The section under the rig's rows that holds the picked light's own (Present). */
+  private pickedSection?: HTMLElement;
 
   constructor(shared: Shared) {
     super(shared, 'lighting', 'Lighting');
     window.addEventListener(RIGS_CHANGED_EVENT, this.onRigs);
+    window.addEventListener(LIGHT_PICK_EVENT, this.onPick);
+    window.addEventListener(LIGHTS_CHANGED_EVENT, this.onLights);
   }
 
   override dispose(): void {
     window.removeEventListener(RIGS_CHANGED_EVENT, this.onRigs);
+    window.removeEventListener(LIGHT_PICK_EVENT, this.onPick);
+    window.removeEventListener(LIGHTS_CHANGED_EVENT, this.onLights);
     super.dispose();
   }
 
@@ -219,6 +246,14 @@ class LightingPanel extends LookPanel {
     this.buildRig(body);
     this.buildLights(body);
     this.buildEnvironment(body);
+    // Present: what applies to the whole rig is above, and the picked light's own rows come last, under its name.
+    if (this.shared.opts.oneLight && this.lightControls) {
+      const lighting = this.viewer.lighting;
+      const picked = settlePick((id) => lighting.hasSpot(id));
+      this.pickedSection = section(body, LIGHT_NAMES[picked]);
+      this.pickedSection.classList.add('section--light');
+      this.pickedSection.appendChild(this.lightControls);
+    }
     this.rebuildLightControls();
   }
 
@@ -433,7 +468,8 @@ class LightingPanel extends LookPanel {
     sec.appendChild(shadows);
 
     this.lightControls = div('light-controls');
-    sec.appendChild(this.lightControls);
+    // Present puts the picked light's rows under its own heading, last (build).
+    if (!this.shared.opts.oneLight) sec.appendChild(this.lightControls);
 
     sec.appendChild(
       labelled('Rotate rig', () => {
@@ -463,16 +499,21 @@ class LightingPanel extends LookPanel {
     if (!this.lightControls) return;
     this.lightControls.replaceChildren();
     const pickers = this.shared.lightPickers;
+    const one = !!this.shared.opts.oneLight;
+    const picked = one ? settlePick((id) => this.viewer.lighting.hasSpot(id)) : null;
     for (const light of this.viewer.lighting.state()) {
+      if (picked && light.id !== picked) continue;
       const box = div('light');
       box.dataset.light = light.id;
       const head = div('light__head');
       head.appendChild(
-        checkbox(light.label, light.enabled, (on) => {
+        // Under its name as the heading, the switch only says On.
+        checkbox(one ? 'On' : light.label, light.enabled, (on) => {
           this.viewer.lighting.setEnabled(light.id, on);
           // A disabled light's settings drive nothing; fold them away and
           // rebuild on re-enable so the rows come back with live values.
           this.rebuildLightControls();
+          if (one) announceLightsChanged();
         }),
       );
       box.appendChild(head);
@@ -535,33 +576,38 @@ class LightingPanel extends LookPanel {
       }
       this.lightControls.appendChild(box);
     }
-    this.buildSpots(this.lightControls, pickers);
+    this.buildSpots(this.lightControls, pickers, picked);
   }
 
   // --- spot lights ---------------------------------------------------------------
 
   /** Under the three lights: each spot as a section of its own, and "Add spot light" while there is room for one. */
-  private buildSpots(into: HTMLElement, pickers: Map<LightId | SpotId, ColorPickerHandle>): void {
+  private buildSpots(into: HTMLElement, pickers: Map<LightId | SpotId, ColorPickerHandle>, only: AnyLightId | null): void {
     const lighting = this.viewer.lighting;
     const patch = (id: SpotId, p: Parameters<typeof lighting.setSpot>[1]): void => {
       lighting.setSpot(id, p);
       this.syncRig();
     };
     for (const spot of lighting.spotState()) {
+      if (only && spot.id !== only) continue;
       const box = div('light light--spot');
       box.dataset.light = spot.id;
       const head = div('light__head');
       head.appendChild(
-        checkbox(spot.label, spot.enabled, (on) => {
+        checkbox(only ? 'On' : spot.label, spot.enabled, (on) => {
           patch(spot.id, { enabled: on });
           this.rebuildLightControls();
+          if (only) announceLightsChanged();
         }),
       );
       const remove = button('Remove', () => {
         pickers.get(spot.id)?.dispose();
         pickers.delete(spot.id);
         lighting.removeSpot(spot.id);
-        this.rebuildLightControls();
+        if (only) {
+          settlePick((id) => lighting.hasSpot(id));
+          announceLightsChanged();
+        } else this.rebuildLightControls();
       });
       remove.className = 'btn btn--small light__remove';
       remove.dataset.role = 'spot-remove';
@@ -575,7 +621,8 @@ class LightingPanel extends LookPanel {
       }
       into.appendChild(box);
     }
-    if (lighting.canAddSpot()) {
+    // Present has none: the Scene tab's Create makes the spots.
+    if (!only && lighting.canAddSpot()) {
       const add = button('Add spot light', () => {
         const id = lighting.addSpot();
         if (id) this.rebuildLightControls();
@@ -802,13 +849,16 @@ class RenderPanel extends LookPanel {
   private cavityStrength: number = DEFAULT_CAVITY.strength;
 
   constructor(shared: Shared) {
-    super(shared, 'render', 'Render');
+    super(shared, 'render', 'Render', 'right');
   }
 
   protected build(body: HTMLElement): void {
+    const output = this.shared.opts.outputSections?.();
+    if (output) body.appendChild(output);
     this.buildTone(body);
     this.buildAO(body);
-    this.buildBackground(body);
+    // Present has the section in its Scene tab (ui/backgroundGround).
+    if (!this.shared.opts.oneLight) this.buildBackground(body);
     if (devMode()) this.buildDeveloper(body);
     const foot = div('panel__foot');
     const reset = button('Reset look', () => this.resetLook());
@@ -967,103 +1017,9 @@ class RenderPanel extends LookPanel {
   }
 
   private buildBackground(body: HTMLElement): void {
-    const env = this.viewer.environment;
-    const state = env.getState();
-    const stage = this.viewer.getStageState();
-    const sec = section(body, 'Background and ground');
-
-    const bg = selectEl(
-      [
-        ['theme', 'Theme'],
-        ['color', 'Solid colour'],
-        ['hdri', 'HDRI'],
-      ],
-      state.background,
-    );
-    bg.addEventListener('change', () => env.setBackgroundMode(bg.value as 'theme' | 'color' | 'hdri'));
-    sec.appendChild(labelRow('Background', bg));
-
-    const shared = this.shared;
-    if (!shared.bgPicker) {
-      const setBg = (hex: string): void => env.setBackgroundColor(hex);
-      shared.bgPicker = colorPicker(state.bgColor, setBg);
-      // The same drag-to-pick as the lights' and the paint brush's swatches.
-      installSwatchPick(shared.bgPicker, this.viewer, setBg);
-    } else if (!shared.bgPicker.isOpen()) {
-      shared.bgPicker.set(state.bgColor);
-    }
-    const bgColorRow = labelRow('Bg colour', shared.bgPicker.root);
-    sec.appendChild(bgColorRow);
-
-    // The plate as the background: its blur, and its brightness apart from
-    // the light it gives (1 is the map as it is, whatever the Intensity).
-    const hdriRows = div('env-rows');
-    hdriRows.appendChild(compactRange('Bg blur', 0, 1, 0.02, state.blur, (v) => env.setBackgroundBlur(v), { limits: FRACTION }));
-    hdriRows.appendChild(
-      compactRange('Bg brightness', 0, BG_BRIGHTNESS_MAX, 0.01, state.bgBrightness, (v) => env.setBackgroundBrightness(v), { limits: AMOUNT }),
-    );
-    sec.appendChild(hdriRows);
-
-    // Stage: a single ground style (contact shadow, fading floor, or pedestal),
-    // each with its own albedo where relevant. Where the mode holds the floor
-    // (Armature), there is no pedestal to offer.
-    const floorHeld = this.viewer.lockedFloor() !== null;
-    const ground = selectEl(
-      ([
-        ['off', 'None'],
-        ['shadow', 'Shadow'],
-        ['floor', 'Floor'],
-        ['pedestal', 'Pedestal'],
-      ] as const).filter(([v]) => !(floorHeld && v === 'pedestal')),
-      this.viewer.getGround(),
-    );
-    ground.addEventListener('change', () => this.viewer.setGround(ground.value as GroundMode));
-    this.groundSelect = ground;
-    sec.appendChild(labelRow('Ground', ground));
-
-    // Floor/pedestal share one PBR surface (they're mutually exclusive);
-    // shadow and none have no surface to style, so the rows fold away.
-    const surfaceRows = div('env-rows');
-    if (!shared.stagePicker) {
-      shared.stagePicker = colorPicker(stage.color, (hex) => this.viewer.setStageColor(hex));
-    } else if (!shared.stagePicker.isOpen()) {
-      shared.stagePicker.set(stage.color);
-    }
-    surfaceRows.appendChild(labelRow('Surface albedo', shared.stagePicker.root));
-    surfaceRows.appendChild(
-      compactRange('Surface roughness', 0, 1, 0.01, stage.roughness, (v) => this.viewer.setStageRoughness(v), { limits: FRACTION }),
-    );
-    surfaceRows.appendChild(
-      compactRange('Surface metalness', 0, 1, 0.01, stage.metalness, (v) => this.viewer.setStageMetalness(v), { limits: FRACTION }),
-    );
-    const pedestalRow = compactRange('Pedestal width', 0.5, 2, 0.05, stage.pedestalScale, (v) => this.viewer.setPedestalScale(v), {
-      limits: { min: 0.1 },
+    this.syncRows = buildBackgroundGround(body, this.viewer, this.shared, this.shared.opts.owner === 'sculpt', (sel) => {
+      this.groundSelect = sel;
     });
-    if (!floorHeld) surfaceRows.appendChild(pedestalRow);
-    sec.appendChild(surfaceRows);
-    // A project on real units stands on a fixed floor at 0 (owner decision),
-    // which this raises or lowers, in centimetres; saved with the look as the
-    // presentation's floorOffset. Sculpt keeps its own in the Scene panel.
-    const floorRow = compactRange('Floor offset', -100, 100, 0.5, this.viewer.getFloorOffset(), (cm) => this.viewer.setFloorOffset(cm), {
-      unit: ' cm',
-      limits: { min: -FLOOR_OFFSET_LIMIT, max: FLOOR_OFFSET_LIMIT },
-    });
-    floorRow.classList.add('panel__floor-offset');
-    if (floorHeld && this.shared.opts.owner !== 'sculpt') sec.appendChild(floorRow);
-
-    // Conditional rows in one place, re-run by every select that changes them
-    // and by sync (the G key cycles ground externally).
-    const sync = (): void => {
-      hdriRows.hidden = bg.value !== 'hdri';
-      bgColorRow.hidden = bg.value !== 'color';
-      surfaceRows.hidden = ground.value !== 'floor' && ground.value !== 'pedestal';
-      pedestalRow.hidden = ground.value !== 'pedestal';
-      floorRow.hidden = ground.value === 'off';
-    };
-    bg.addEventListener('change', sync);
-    ground.addEventListener('change', sync);
-    this.syncRows = sync;
-    sync();
   }
 
   // --- developer overlay (?dev) -----------------------------------------
@@ -1105,7 +1061,6 @@ function devMode(): boolean {
  */
 const LIGHT_INTENSITY_MAX = 5;
 const HDRI_INTENSITY_MAX = 2;
-const BG_BRIGHTNESS_MAX = 2;
 
 /**
  * Ambient occlusion's travel. GTAO's strength runs to 2, all of it usable now

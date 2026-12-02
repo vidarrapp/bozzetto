@@ -336,11 +336,11 @@ export const suites = {
     await page.waitForFunction(() => document.querySelector('.panel--frames .bz-rowline .bz-val')?.textContent === '3' && !!window.__bozzetto?.pipeline, null, { timeout: 90_000 });
     await settle(page, 400);
     const row = await tabs(page);
-    t.eq(row.filter((x) => x.side === 'left').map((x) => x.name).join(','), 'Lighting,Camera,Render', 'Present has Lighting, Camera, Render on the left');
-    t.eq(row.filter((x) => x.side === 'right').map((x) => x.name).join(','), 'Frames,Project,Material,Output', 'and Frames, Project, Material and Output on the right');
+    t.eq(row.filter((x) => x.side === 'left').map((x) => x.name).join(','), 'Scene,Camera,Lighting', 'Present has Scene, Camera, Lighting on the left');
+    t.eq(row.filter((x) => x.side === 'right').map((x) => x.name).join(','), 'Frames,Project,Material,Render', 'and Frames, Project, Material and Render on the right');
     await tab(page, 'panel--material');
     t.ok(await isOpen(page, 'panel--material'), 'the Material tab opens');
-    t.ok(!(await isOpen(page, 'panel--output')), 'and closes Output, on its side');
+    t.ok(!(await isOpen(page, 'panel--render')), 'and closes Render, on its side');
     const mat = await sectionsOf(page, 'panel--material');
     t.eq(Object.keys(mat).join(','), 'Display', 'its one section is Display (the model has no active object)');
     t.eq(mat.Display.slice(0, 1).join(), 'Mode', 'with Mode first');
@@ -354,7 +354,8 @@ export const suites = {
       t.ok(!Object.keys(look).includes('Material') && !strays.length, `${cls} holds no Material controls (${strays.join(', ')})`);
       await tab(page, cls);
     }
-    // The same controls work: Mode, Wireframe, Shift+W.
+    // The same controls work: Mode, Wireframe, Shift+W (Render shares the right side, so Material is opened again).
+    await tab(page, 'panel--material');
     await page.selectOption('.panel--material select', 'matcap');
     await settle(page);
     t.eq(await page.evaluate(() => window.__bozzetto.getMaterial()), 'matcap', 'Mode: Matcap changes the view');
@@ -376,7 +377,7 @@ export const suites = {
     await page.waitForFunction(() => document.querySelector('.panel--frames .bz-rowline .bz-val')?.textContent === '4' && !!window.__bozzetto?.pipeline, null, { timeout: 90_000 });
     await settle(page, 400);
     const again = await tabs(page);
-    t.eq(again.map((x) => `${x.side}:${x.name}`).join(','), 'left:Lighting,left:Camera,left:Render,right:Frames,right:Project,right:Material,right:Output', 'after the view is rebuilt for a new frame the seven tabs are still there');
+    t.eq(again.map((x) => `${x.side}:${x.name}`).join(','), 'left:Scene,left:Camera,left:Lighting,right:Frames,right:Project,right:Material,right:Render', 'after the view is rebuilt for a new frame the seven tabs are still there');
     t.eq(await page.evaluate(() => document.querySelectorAll('.panel--material').length), 1, 'once');
     t.ok(!errors.length, `no page errors (${errors.join(' | ')})`);
 

@@ -48,7 +48,8 @@ const ui = (page) =>
         tool: !sculptPanel.isCollapsed(),
         material: !document.querySelector('.panel--material').classList.contains('panel--collapsed'),
         render: !render.classList.contains('panel--collapsed'),
-        output: !document.querySelector('.panel--output').classList.contains('panel--collapsed'),
+        // Output is the top of the Render tab now (owner, 2026-12-01): the same panel.
+        output: !render.classList.contains('panel--collapsed'),
       },
       path: [...document.querySelectorAll('.bz-ws__step')].map((b) => `${b.textContent}${b.getAttribute('aria-current') === 'step' ? '*' : ''}`).join(' > '),
       shown: {
@@ -60,7 +61,7 @@ const ui = (page) =>
         tool: shown('.panel--sculpt .panel__handle'),
         material: shown('.panel--material .panel__handle'),
         render: shown('.panel--render .panel__handle') || shown('.panel--render .panel__header'),
-        output: shown('.panel--output .panel__handle'),
+        output: shown('.panel--render .panel__handle'),
         publish: shown('.publish-window__chip'),
         bar: shown('.present-bar'),
         menus: shown('.bz-menuname'),
@@ -256,12 +257,12 @@ export const suites = {
 
     await press(page, 'Shift+4');
     let now = await ui(page);
-    t.ok(now.presenting && now.shown.bar && now.shown.material && now.shown.render && now.shown.output && now.shown.menus, `Shift+4 presents: the bar and the Material, Render and Output tabs up (${show(now.shown)})`);
-    t.ok(now.open.output && !now.open.render, `the Output panel opens with it (${show(now.open)})`);
+    t.ok(now.presenting && now.shown.bar && now.shown.material && now.shown.render && now.shown.output && now.shown.menus, `Shift+4 presents: the bar and the Material, Reference and Render tabs up (${show(now.shown)})`);
+    t.ok(now.open.render, `the Render panel, with Output's sections at its top, opens with it (${show(now.open)})`);
     t.eq(now.path, 'Armature > Sculpt > Paint > Present*', 'the path shows Present as the current step');
     t.ok(
-      !now.shown.toolbar && !now.shown.rail && !now.shown.scene && !now.shown.model && !now.shown.tool,
-      `the toolbar, the brush rail and the Scene, Model and Tool panels are hidden, the strip stays (${show(now.shown)})`,
+      !now.shown.toolbar && !now.shown.rail && !now.shown.model && !now.shown.tool,
+      `the toolbar, the brush rail and the Model and Tool panels are hidden (the Scene tab stays, for lights and cameras), the strip stays (${show(now.shown)})`,
     );
     t.ok(!now.selecting && now.gizmo === null && !now.open.scene && !now.open.tool, `the Select tool and the side panels are put away (${show(now)})`);
     const highlighted = await page.evaluate(() => window.__sculpt.viewer.isSculptHighlighted('primary'));
@@ -328,14 +329,14 @@ export const suites = {
     await setRender(page, true);
     now = await ui(page);
     t.ok(now.open.render && now.shown.render, 'the Render panel opens in Present');
-    // Its Display section (the Surface section is put away with the other editing).
+    // The full Material panel, as in Sculpt and Paint: Surface, then Display.
     await page.evaluate(() => document.querySelector('.panel--material .panel__handle').click());
     now = await ui(page);
     t.ok(now.open.material && !now.open.scene, `the Material tab opens in Present, over the put-away Scene panel (${show(now.open)})`);
     t.eq(
       JSON.stringify(await page.evaluate(() => [...document.querySelectorAll('.panel--material .section')].filter((s) => !s.hidden).map((s) => s.querySelector('h3').textContent))),
-      '["Display"]',
-      'with its Display section alone: the Surface section goes with the editing',
+      '["Surface","Display"]',
+      'with its Surface and Display sections, as in Sculpt and Paint',
     );
     const plain = await page.evaluate(async () => {
       const mats = window.__sculpt.viewer.materials;
@@ -350,9 +351,12 @@ export const suites = {
     });
     t.ok(plain?.set === false && plain.back === true, `with the material's Sculpt colours / Plain colour switch, which the look takes (${show(plain)})`);
     await page.evaluate(() => document.querySelector('.panel--material .panel__handle').click());
+    // Render and Material share the right side now, so a panel is opened at the left for Tab to close first.
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent('bozzetto:panel-set', { detail: { id: 'lighting', open: true } })));
+    await page.waitForFunction(() => !document.querySelector('.panel--lighting').classList.contains('panel--collapsed'), null, { timeout: 5000 });
     await press(page, 'Tab');
     now = await ui(page);
-    t.ok(!now.open.render && !now.chrome && now.presenting, `Tab first closes the Render panel (${show(now)})`);
+    t.ok(!(await page.evaluate(() => !document.querySelector('.panel--lighting').classList.contains('panel--collapsed'))) && !now.chrome && now.presenting, `Tab first closes the open panel (${show(now)})`);
     await press(page, 'Tab');
     const allHidden = (u) => u.chrome && !u.shown.render && !u.shown.bar && !u.shown.menus && u.presenting;
     now = await uiOnce(page, allHidden);
@@ -439,8 +443,8 @@ export const suites = {
 
     // --- Save image ----------------------------------------------------------
     await page.evaluate(() => window.__sculpt.present.setSpeed(12));
-    // Present opens as it was left (the Tab presses above shut its panels): Output is opened for the save.
-    await page.evaluate(() => window.dispatchEvent(new CustomEvent('bozzetto:panel-set', { detail: { id: 'output', open: true } })));
+    // Present opens as it was left (the Tab presses above shut its panels): Render is opened for the save.
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent('bozzetto:panel-set', { detail: { id: 'render', open: true } })));
     const [download] = await Promise.all([page.waitForEvent('download', { timeout: 180_000 }), page.click('.present-out__save')]);
     const saved = await page.waitForFunction(() => [...document.querySelectorAll('.file-menu__progress')].some((n) => n.dataset.state === 'done' && /^Saved Sculpt\.png$/.test(n.textContent)), null, { timeout: 10_000 }).then(() => true).catch(() => false);
     t.ok(saved, 'Save image says it saved the file');
@@ -580,14 +584,14 @@ async function clipChecks(page, base, t) {
       const sel = (c) => document.querySelector(c);
       const label = (c) => sel(c).selectedOptions[0].textContent;
       return {
-        open: !sel('.panel--output').classList.contains('panel--collapsed'),
+        open: !sel('.panel--render').classList.contains('panel--collapsed'),
         format: label('.present-out__format'),
         size: label('.present-out__size'),
         clip: sel('.present-out__clip').textContent,
         progress: !sel('.present-out__progress').closest('[hidden]'),
       };
     });
-    t.ok(row.open && row.format === 'MP4' && row.size === 'Window, 1x' && row.clip === 'Save turntable' && !row.progress, `the Output panel's Turntable section: MP4, Window 1x, Save turntable, no progress bar yet (${show(row)})`);
+    t.ok(row.open && row.format === 'MP4' && row.size === 'Window, 1x' && row.clip === 'Save turntable' && !row.progress, `the Render panel's Turntable section (Output's, at its top): MP4, Window 1x, Save turntable, no progress bar yet (${show(row)})`);
 
     // MP4, 1x, at 60°/s: six seconds, 30 fps, the window's size.
     await p.evaluate(() => window.__sculpt.present.setSpeed(60));
@@ -816,8 +820,8 @@ async function ipadChecks(page, base, t) {
     }));
     await ipad.waitForTimeout(100);
     t.ok((await ui(ipad)).presenting, 'on an upright iPad a tap on View, then Present, presents');
-    const outputOpen = await ipad.evaluate(() => !document.querySelector('.panel--output').classList.contains('panel--collapsed'));
-    t.ok(outputOpen, 'the Output panel is open on entering');
+    const outputOpen = await ipad.evaluate(() => !document.querySelector('.panel--render').classList.contains('panel--collapsed'));
+    t.ok(outputOpen, 'the Render panel is open on entering');
     const layout = await ipad.evaluate(() => {
       const box = (el) => {
         const r = el.getBoundingClientRect();
@@ -825,7 +829,7 @@ async function ipadChecks(page, base, t) {
       };
       return {
         bar: box(document.querySelector('.present-bar')),
-        render: box(document.querySelector('.panel--output')),
+        render: box(document.querySelector('.panel--render')),
         hide: box(document.querySelector('.bz-strip__hide')),
         chips: [...document.querySelectorAll('.bz-menuname, .bz-strip__hide')].map(box),
         w: innerWidth,
@@ -834,7 +838,7 @@ async function ipadChecks(page, base, t) {
     });
     const meets = (a, b) => a.l < b.r - 0.5 && b.l < a.r - 0.5 && a.t < b.b - 0.5 && b.t < a.b - 0.5;
     const inside = (a) => a.l >= 0 && a.t >= 0 && a.r <= layout.w && a.b <= layout.h;
-    t.ok(inside(layout.bar) && inside(layout.render), `the bar and the open Output panel fit the 744x1133 screen (${show(layout.bar)})`);
+    t.ok(inside(layout.bar) && inside(layout.render), `the bar and the open Render panel fit the 744x1133 screen (${show(layout.bar)})`);
     t.ok(!meets(layout.bar, layout.render) && !layout.chips.some((c) => meets(c, layout.bar) || meets(c, layout.render)), 'and overlap neither each other nor the strip');
     t.ok(inside(layout.hide) && !meets(layout.hide, layout.bar) && !meets(layout.hide, layout.render), `the hide button sits clear of the bar and the panel (${show(layout.hide)})`);
     await ipad.keyboard.press('3');

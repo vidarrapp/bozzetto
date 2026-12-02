@@ -59,6 +59,7 @@ import { suites as polyGroups } from './polyGroups.mjs';
 import { suites as present } from './present.mjs';
 import { suites as presentEdges } from './presentEdges.mjs';
 import { suites as presentLights } from './presentLights.mjs';
+import { suites as presentScene } from './presentScene.mjs';
 import { suites as spotLights } from './spotLights.mjs';
 import { suites as lightGizmo } from './lightGizmo.mjs';
 import { suites as spotLine } from './spotLine.mjs';
@@ -121,6 +122,7 @@ const suites = {
   ...present,
   ...presentEdges,
   ...presentLights,
+  ...presentScene,
   ...spotLights,
   ...lightGizmo,
   ...spotLine,

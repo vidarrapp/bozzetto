@@ -101,17 +101,18 @@ export const suites = {
     const ids = await page.evaluate(() => window.__bozzetto.lighting.presets().map((p) => p.id));
     t.ok(BUILT_IN.every((id) => ids.includes(id)), `the rig list has all the built-in rigs (${ids.join(',')})`);
 
-    // Present from Sculpt: Lighting, Camera, Render at the left; Material, Output at the right.
+    // Present from Sculpt: Scene, Camera, Lighting at the left; Material, Reference, Render at the right (owner, 2026-12-01).
     await present(page);
-    t.eq(await tabRow(page), 'left:Lighting,left:Camera,left:Render,right:Material,right:Output', 'Present from Sculpt: Lighting, Camera, Render at the left; Material, Output at the right');
+    t.eq(await tabRow(page), 'left:Scene,left:Camera,left:Lighting,right:Material,right:Reference,right:Render', 'Present from Sculpt: Scene, Camera, Lighting at the left; Material, Reference, Render at the right');
     const pv = await viewLabels(page);
-    const want = ['Lighting panel', 'Camera panel', 'Render panel', 'Material panel', 'Output panel'];
-    t.ok(want.every((w) => pv.includes(w)), `its View menu lists the five panels (${pv.join('|')})`);
+    const want = ['Scene panel', 'Camera panel', 'Lighting panel', 'Material panel', 'Reference panel', 'Render panel'];
+    t.ok(want.every((w) => pv.includes(w)), `its View menu lists the six panels (${pv.join('|')})`);
+    t.eq(pv.filter((w) => want.includes(w)).join(), want.join(), 'in that order');
 
     await tapTab(page, 'panel--lighting');
-    t.eq((await sectionsOf(page, 'panel--lighting')).join(), 'Rig,Lights,Environment light', 'Lighting: Rig, Lights, Environment light');
+    t.eq((await sectionsOf(page, 'panel--lighting')).join(), 'Rig,Lights,Environment light,Key', 'Lighting: Rig, Lights, Environment light, then the picked light (Key) under its name');
     const light = await rowsOf(page, 'panel--lighting');
-    t.ok(['Rig', 'Shadows', 'Key', 'Intensity', 'Azimuth', 'Elevation', 'Colour', 'Casts shadow', 'Softness', 'Rotate rig', 'HDRI'].every((r) => light.includes(r)), `Lighting has the rig, shadows, the lights and Rotate rig (${light.join(', ')})`);
+    t.ok(['Rig', 'Shadows', 'On', 'Intensity', 'Azimuth', 'Elevation', 'Colour', 'Casts shadow', 'Softness', 'Rotate rig', 'HDRI'].every((r) => light.includes(r)), `Lighting has the rig, shadows, the picked light's rows and Rotate rig (${light.join(', ')})`);
     t.ok(await page.evaluate(() => ['Save rig…', 'Import rig…', 'Manage'].every((n) => [...document.querySelectorAll('.panel--lighting button')].some((b) => b.textContent === n))), 'Lighting has Save rig…, Import rig… and Manage');
     await page.mouse.move(640, 500);
     await page.screenshot({ path: `${SHOTS}/sculpt-present-lighting.png` });
@@ -124,9 +125,9 @@ export const suites = {
     await page.screenshot({ path: `${SHOTS}/sculpt-present-camera.png` });
 
     await tapTab(page, 'panel--render');
-    t.eq((await sectionsOf(page, 'panel--render')).join(), 'Tone,Ambient occlusion,Background and ground', 'Render: Tone, Ambient occlusion, Background and ground');
+    t.eq((await sectionsOf(page, 'panel--render')).join(), 'Image,Turntable,Tone,Ambient occlusion', 'Render: Output\'s Image and Turntable, then Tone and Ambient occlusion (Background and ground are in the Scene tab, owner 2026-12-01)');
     const render = await rowsOf(page, 'panel--render');
-    t.ok(['Tone mapping', 'Model', 'Background', 'Ground'].every((r) => render.includes(r)), `Render has its rows (${render.join(', ')})`);
+    t.ok(['Tone mapping', 'Model'].every((r) => render.includes(r)) && !['Background', 'Ground'].some((r) => render.includes(r)), `Render has its rows, and not Background or Ground (${render.join(', ')})`);
     t.ok(await page.evaluate(() => {
       const foot = document.querySelector('.panel--render .panel__body').lastElementChild;
       return !!foot && !!foot.querySelector('button') && foot.querySelector('button').textContent === 'Reset look';
