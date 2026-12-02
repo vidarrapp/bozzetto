@@ -110,9 +110,9 @@ export const suites = {
     t.eq(pv.filter((w) => want.includes(w)).join(), want.join(), 'in that order');
 
     await tapTab(page, 'panel--lighting');
-    t.eq((await sectionsOf(page, 'panel--lighting')).join(), 'Rig,Lights,Environment light', 'Lighting: Rig, Lights, Environment light');
+    t.eq((await sectionsOf(page, 'panel--lighting')).join(), 'Rig,Lights,Environment light,Key', 'Lighting: Rig, Lights, Environment light, then the picked light (Key) under its name');
     const light = await rowsOf(page, 'panel--lighting');
-    t.ok(['Rig', 'Shadows', 'Key', 'Intensity', 'Azimuth', 'Elevation', 'Colour', 'Casts shadow', 'Softness', 'Rotate rig', 'HDRI'].every((r) => light.includes(r)), `Lighting has the rig, shadows, the lights and Rotate rig (${light.join(', ')})`);
+    t.ok(['Rig', 'Shadows', 'On', 'Intensity', 'Azimuth', 'Elevation', 'Colour', 'Casts shadow', 'Softness', 'Rotate rig', 'HDRI'].every((r) => light.includes(r)), `Lighting has the rig, shadows, the picked light's rows and Rotate rig (${light.join(', ')})`);
     t.ok(await page.evaluate(() => ['Save rig…', 'Import rig…', 'Manage'].every((n) => [...document.querySelectorAll('.panel--lighting button')].some((b) => b.textContent === n))), 'Lighting has Save rig…, Import rig… and Manage');
     await page.mouse.move(640, 500);
     await page.screenshot({ path: `${SHOTS}/sculpt-present-lighting.png` });
@@ -125,7 +125,7 @@ export const suites = {
     await page.screenshot({ path: `${SHOTS}/sculpt-present-camera.png` });
 
     await tapTab(page, 'panel--render');
-    t.eq((await sectionsOf(page, 'panel--render')).join(), 'Tone,Ambient occlusion', 'Render: Tone, Ambient occlusion (Background and ground moved to the Scene tab, owner 2026-12-01)');
+    t.eq((await sectionsOf(page, 'panel--render')).join(), 'Image,Turntable,Tone,Ambient occlusion', 'Render: Output\'s Image and Turntable, then Tone and Ambient occlusion (Background and ground are in the Scene tab, owner 2026-12-01)');
     const render = await rowsOf(page, 'panel--render');
     t.ok(['Tone mapping', 'Model'].every((r) => render.includes(r)) && !['Background', 'Ground'].some((r) => render.includes(r)), `Render has its rows, and not Background or Ground (${render.join(', ')})`);
     t.ok(await page.evaluate(() => {
