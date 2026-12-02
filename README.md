@@ -180,7 +180,7 @@ The size and strength keys, symmetry, the mask, undo and redo, subdivision and t
 
 ## Changelog
 
-### Unreleased
+### v0.7.37
 
 - The gallery's New scene choice now reads "Sculpt and paint, starting from a shape or a base mesh."
 - **The full Material panel in Present.** Present's Material tab has the same Surface section as Sculpt and Paint (the material, Albedo, Roughness, Metalness, Clear coat and Subsurface), so you can tune the material while you light and frame.
