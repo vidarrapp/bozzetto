@@ -621,6 +621,40 @@ the last thing tapped; the Material row then reads Armature. The eye and the
 material are kept in the armature's record on the device (`mannequin`); an old
 record has neither. Remesh to a figure assigns the figure that material.
 
+**Deleting the armature, and a new scene's armature.** The row has no delete
+until it is marked; marked, it has the trash can an object's active row has
+(same icon, danger colour and hit size), and the Delete key does the same
+(the marked row first, so it never takes an object by mistake). Both ask
+"Delete <name>?" with the line "Undo brings it back. Armatures saved to your
+library are not touched." and a Delete button. The armature goes from the
+page and from the device's record, one step on the scene's own history: Undo
+loads it back as it was (pose, proportions, material, eye), Redo takes it out
+again. Nothing in the library is touched, and entering Armature afterwards
+makes a new one. The device keeps one armature, the scene in progress's:
+every way to another scene (a template's copy, another project, a device
+copy, an imported model, File > New scene, File > Open, Open recent and
+Create > New scene) ends it, except opening the project that is on the
+device already. A scene file or project does not carry an armature.
+
+**What a question about work in progress asks on (0.7.38).** Making or
+opening another scene asks only when something would be lost. The scene is
+safe when it is its project's as saved with nothing edited since, or was
+written to a .bozz file with nothing edited since (the autosave records both:
+`synced`, `filed`); the armature is safe when it is a library project's as
+saved. Edits since the last save to either, a scene never saved, a failed
+upload's copy still waiting, and an armature no project holds are the work to
+lose. In Sculpt the same measure is File > New scene, Open and Open recent
+(edits since a save or an open, or an armature no project holds).
+
+**One project, one card (0.7.38).** A scene that is a library project is one
+card in the gallery whichever copies hold it (the autosave, the device's copy,
+the project), under the name the project has now. When the autosave has edits
+the project lacks, that card carries the In progress badge and the line
+"Latest on this device: edited since it was saved to Projects." and opens the
+autosave; otherwise it opens the project. The autosave has a card of its own
+only when no project's card stands for it. The armature card says "the latest
+pose is on this device" only when its record has edits its project lacks.
+
 ### The Material panel's Surface section: clear coat and subsurface
 
 The active object's own material, after Roughness and Metalness, four rows in

@@ -123,7 +123,23 @@ export async function saveArmature(file: ArmatureFile): Promise<void> {
   }
 }
 
+/**
+ * A record handed to the next load without going through the store: what Undo of a deleted
+ * armature gives back (armature/workspace.ts remove, restore). With saving off nothing is
+ * stored, and the armature must still come back.
+ */
+let handed: ArmatureFile | null = null;
+
+export function handArmature(file: ArmatureFile | null): void {
+  handed = file;
+}
+
 export async function loadArmature(): Promise<ArmatureFile | null> {
+  if (handed) {
+    const file = handed;
+    handed = null;
+    return file;
+  }
   try {
     const rec = (await withNamedStore(STORE, 'readonly', (s) => s.get(KEY))) as ArmatureFile | undefined;
     return rec && rec.kind === 'bozzetto-armature' && rec.state ? rec : null;
@@ -190,5 +206,37 @@ export async function takeHandoff(): Promise<SculptHandoff | null> {
     return rec.positions instanceof Float32Array && rec.indices instanceof Uint32Array ? rec : null;
   } catch {
     return null;
+  }
+}
+
+/**
+ * Is the kept armature safe to lose: it is a library project's as saved (a Save to library went
+ * up, nothing edited since), so the project holds the same figure? null when the device keeps
+ * none. A new scene replaces the armature, so it asks only about one that is not safe.
+ */
+export async function armatureSafe(): Promise<boolean | null> {
+  try {
+    const rec = (await withNamedStore(STORE, 'readonly', (s) => s.get(KEY))) as ArmatureFile | undefined;
+    if (!rec || rec.kind !== 'bozzetto-armature' || !rec.state) return null;
+    return !!rec.project && rec.synced === true;
+  } catch {
+    return null;
+  }
+}
+
+/** A project of the library was renamed: the kept armature, if it is that project's, takes the new name. */
+export async function renameArmatureProject(id: string, title: string): Promise<void> {
+  try {
+    await withNamedStore(STORE, 'readwrite', (s) => {
+      const get = s.get(KEY);
+      get.onsuccess = () => {
+        const rec = get.result as ArmatureFile | undefined;
+        if (!rec || rec.project?.id !== id || (rec.project.title === title && rec.name === title)) return;
+        s.put({ ...rec, name: title, project: { ...rec.project, title } }, KEY);
+      };
+      return get;
+    });
+  } catch {
+    // Not remembered.
   }
 }

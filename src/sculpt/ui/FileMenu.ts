@@ -90,7 +90,7 @@ export class FileMenu {
           label: 'New scene',
           action: async () => {
             if (
-              this.actions.hasWork() &&
+              this.actions.atRisk() &&
               !(await askWindow({
                 title: 'Start a new scene?',
                 text: 'The current objects will be lost.',
@@ -104,7 +104,7 @@ export class FileMenu {
           },
         },
         { label: 'Open…', action: () => this.openInput.click() },
-        recentMenuItem(() => this.actions.hasWork()),
+        recentMenuItem(() => this.actions.atRisk()),
       ],
       save: [
         { label: 'Rename…', action: () => this.rename() },
@@ -347,7 +347,7 @@ export class FileMenu {
       return await this.actions.replaceWith(
         await file.arrayBuffer(),
         () =>
-          !this.actions.hasWork() ||
+          !this.actions.atRisk() ||
           askWindow({
             title: `Open ${file.name}?`,
             text: 'The current objects will be replaced.',

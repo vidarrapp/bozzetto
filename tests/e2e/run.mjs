@@ -20,6 +20,7 @@ import { suites as armatureControls } from './armatureControls.mjs';
 import { suites as armatureInPage } from './armatureInPage.mjs';
 import { suites as armatureScene } from './armatureScene.mjs';
 import { suites as newScene } from './newScene.mjs';
+import { suites as sceneState } from './sceneState.mjs';
 import { suites as matcapInScene } from './matcapInScene.mjs';
 import { suites as armatureHandles } from './armatureHandles.mjs';
 import { suites as armatureTap } from './armatureTap.mjs';
@@ -103,6 +104,7 @@ const suites = {
   ...armatureInPage,
   ...armatureScene,
   ...newScene,
+  ...sceneState,
   ...matcapInScene,
   ...armatureHandles,
   ...armatureTap,
