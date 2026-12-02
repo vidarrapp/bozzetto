@@ -88,13 +88,26 @@ const patchArmature = (page, patch) =>
     patch,
   );
 
+/** File > Save to library, once the sign-in probe has said who is here (the item is not there before). */
+async function saveToLibrary(page) {
+  for (let i = 0; i < 60; i++) {
+    try {
+      await chooseFile(page, 'Save to library');
+      return savedToast(page);
+    } catch {
+      await page.waitForTimeout(500);
+    }
+  }
+  throw new Error('no Save to library item');
+}
+
 const scene = (page) =>
   page.evaluate(() => {
     const s = window.__sculpt;
     return { objects: s.session.getMeshes().length, name: s.fileActions.sceneName, link: s.fileActions.link?.id ?? null, search: location.search };
   });
 const hasRow = (page) => page.evaluate(() => !!document.querySelector('.panel--scene [data-role="armature-row"]'));
-const asking = (page) => page.evaluate(() => document.querySelector('.bz-ask .bz-ask__card')?.textContent ?? null);
+const asking = (page) => page.evaluate(() => document.querySelector('.bz-ask .bz-ask__card')?.textContent ?? null).catch(() => null);
 const setPanel = (page, id, open) => page.evaluate(([i, o]) => window.dispatchEvent(new CustomEvent('bozzetto:panel-set', { detail: { id: i, open: o } })), [id, open]);
 
 /** The gallery once it has drawn: every card it has, as the page shows them. */
@@ -183,8 +196,7 @@ export const suites = {
       await p.evaluate(() => window.__armature.save());
       await goKey(p, 'Sculpt');
       await p.evaluate(() => window.__sculpt.fileActions.rename('Study 25 November'));
-      await chooseFile(p, 'Save to library');
-      const saved = await savedToast(p);
+      const saved = await saveToLibrary(p);
       const idA = await p.evaluate(() => window.__sculpt.fileActions.link?.id ?? null);
       t.ok(saved.state === 'done' && !!idA, `Save to library puts the scene up as a project (${saved.state}, ${idA})`);
       await p.evaluate(() => window.__sculpt.persist.flush());
@@ -211,6 +223,7 @@ export const suites = {
       t.ok(/the latest pose is on this device/.test(arm?.note ?? ''), `edited since its save, it says the latest pose is on this device (${arm?.note})`);
       // The project renamed in the library since: the card is called what the project is called now.
       await patchArmature(p, { synced: true });
+      await gallery(p, base, TEMPLATE);
 
       // A new scene from the template, with everything saved: no question, and no armature in it.
       const words1 = await openCard(p, `${TEMPLATE} a.card__thumb`, true);
@@ -252,8 +265,7 @@ export const suites = {
       const resumed = await scene(p);
       t.eq(resumed.objects, 4, 'the unsaved scene is resumed from its card address, whole');
       await p.evaluate(() => window.__sculpt.fileActions.rename('Study B'));
-      await chooseFile(p, 'Save to library');
-      await savedToast(p);
+      await saveToLibrary(p);
       const idB = await p.evaluate(() => window.__sculpt.fileActions.link?.id ?? null);
       t.ok(!!idB && idB !== idA, `saved, it is a second project (${idB})`);
       await p.evaluate(() => window.__sculpt.persist.flush());
@@ -295,8 +307,7 @@ export const suites = {
       // Saved again, the note goes.
       await p.goto(`${base}/?sculpt=1`, { waitUntil: 'domcontentloaded' });
       await sculptUp(p);
-      await chooseFile(p, 'Save to library');
-      await savedToast(p);
+      await saveToLibrary(p);
       await p.evaluate(() => window.__sculpt.persist.flush());
       list = await gallery(p, base, TEMPLATE);
       const again = titled(list, 'Study 25 November')[0];
@@ -307,6 +318,10 @@ export const suites = {
       await sculptUp(p);
       const b = await scene(p);
       t.ok(b.objects === 4 && b.name === 'Study B' && b.link === idB, `the second project opens as itself (${show(b)})`);
+      await p.evaluate(() => {
+        window.__sculpt.persist.markDirty(false);
+        return window.__sculpt.persist.flush();
+      });
 
       // A rename in the library reaches the scene that is that project's.
       list = await gallery(p, base, TEMPLATE);
