@@ -3943,7 +3943,7 @@ export const suites = {
         const { session } = window.__sculpt;
         const panel = document.querySelector('.panel--scene');
         return {
-          rows: [...panel.querySelectorAll('.outliner__row')].map((r) => r.querySelector('.outliner__name')?.textContent ?? '(renaming)').join(','),
+          rows: [...panel.querySelectorAll('.outliner__row')].filter((r) => !r.closest('[hidden]')).map((r) => r.querySelector('.outliner__name')?.textContent ?? '(renaming)').join(','),
           active: session.activeName(),
           selected: session.getSelectedMeshes().map((m) => session.getMeshName(m)).sort().join(','),
           row: panel.querySelector('.outliner__row--active .outliner__name')?.textContent ?? null,
@@ -4115,7 +4115,8 @@ export const suites = {
     const layout = await page.evaluate(() => {
       const panel = document.querySelector('.panel--scene');
       // The empty scene's Create choices are the panel's other face, shown in place of these.
-      const order = [...panel.querySelector('.panel__body').children].map((c) => c.classList[0]).filter((c) => c !== 'outliner__empty');
+      // Present's own groups (lights, background) are in the panel but hidden in Sculpt.
+      const order = [...panel.querySelector('.panel__body').children].filter((c) => !c.hidden).map((c) => c.classList[0]).filter((c) => c !== 'outliner__empty');
       const probe = document.createElement('span');
       document.body.appendChild(probe);
       const rust = (v) => {
@@ -4255,7 +4256,7 @@ export const suites = {
         return {
           n: session.getMeshes().length,
           active: !!session.getMesh(),
-          rows: document.querySelectorAll('.panel--scene .outliner__row').length,
+          rows: [...document.querySelectorAll('.panel--scene .outliner__row')].filter((r) => !r.closest('[hidden]')).length,
           stats: document.querySelector('.bz-details [data-fact="name"]')?.textContent ?? '',
         };
       });
