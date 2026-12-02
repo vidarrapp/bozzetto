@@ -6259,7 +6259,7 @@ export const suites = {
       sel.dispatchEvent(new Event('change'));
     });
     await page.waitForFunction(() => !!window.__bozzetto.scene.environment, null, { timeout: 30_000 });
-    const hdri = await sliderRow(page, 'Render', 'Intensity', 1);
+    const hdri = await sliderRow(page, 'Render', 'Intensity', 0);
     t.ok(
       hdri.shown && hdri.min === 0 && hdri.max === 2 && hdri.step === 0.01 && hdri.thumb === fresh && fresh === HDRI_DEFAULT,
       `the HDRI's Intensity runs 0..2 in hundredths, and a new environment starts at ${HDRI_DEFAULT} (${hdri.min}..${hdri.max} by ${hdri.step}, at ${hdri.thumb})`,
@@ -6294,8 +6294,8 @@ export const suites = {
       window.dispatchEvent(new CustomEvent('bozzetto:look-restored'));
     });
     const lit = await page.evaluate(() => ({ key: window.__bozzetto.lighting.state().find((l) => l.id === 'key').intensity, env: window.__bozzetto.scene.environmentIntensity }));
-    const keyRow = await sliderRow(page, 'Render', 'Intensity', 0);
-    const envRow = await sliderRow(page, 'Render', 'Intensity', 1);
+    const keyRow = await sliderRow(page, 'Render', 'Intensity', 1);
+    const envRow = await sliderRow(page, 'Render', 'Intensity', 0);
     t.ok(
       lit.key === 7 && Math.abs(lit.env - 2.6 * ENV_SCALE) < 1e-12,
       `a saved look past the new travel renders as saved (key ${lit.key}, HDRI ${lit.env}, 2.6 on the slider's scale)`,
@@ -7219,7 +7219,7 @@ export const suites = {
       sel.dispatchEvent(new Event('change'));
     });
     await page.waitForFunction(() => !!window.__bozzetto.scene.environment, null, { timeout: 30_000 });
-    const intensity = await sliderRow(page, 'Render', 'Intensity', 1);
+    const intensity = await sliderRow(page, 'Render', 'Intensity', 0);
     const plate = await sliderRow(page, 'Render', 'Bg brightness');
     const order = await page.evaluate(() => {
       const p = [...document.querySelectorAll('.panel')].find((el) => el.dataset.panel === 'Scene');
@@ -7242,7 +7242,7 @@ export const suites = {
     await slide('Bg brightness', 0, 1.5);
     e = await env();
     t.ok(e.plate === 1.5 && e.light === HDRI_DEFAULT * ENV_SCALE, `the plate brightens on its own slider, the light as it was (${showEnv(e)})`);
-    await slide('Intensity', 1, 0.5);
+    await slide('Intensity', 0, 0.5);
     e = await env();
     t.ok(e.light === 0.5 * ENV_SCALE && e.plate === 1.5, `and the light dims on Intensity, the plate as it was (${showEnv(e)})`);
 
@@ -7290,7 +7290,7 @@ export const suites = {
       );
     }
     const shown = {
-      intensity: await sliderRow(page, 'Render', 'Intensity', 1),
+      intensity: await sliderRow(page, 'Render', 'Intensity', 0),
       plate: await sliderRow(page, 'Render', 'Bg brightness'),
     };
     t.ok(Math.abs(shown.intensity.thumb - 2) < 1e-9 && shown.intensity.readout === '8.50' && shown.plate.thumb === 1.7, `the panel shows the converted values (Intensity pinned at 2 reading ${shown.intensity.readout}, plate ${shown.plate.thumb})`);

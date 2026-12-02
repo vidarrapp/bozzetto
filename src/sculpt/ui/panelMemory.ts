@@ -26,7 +26,6 @@ const SIDES: Record<string, 'left' | 'right'> = {
   lighting: 'left',
   camera: 'left',
   render: 'right',
-  output: 'right',
 };
 
 const key = (mode: string): string => `bz.panels.${mode}`;
@@ -71,7 +70,6 @@ const ROOT: Record<string, string> = {
   frames: '.panel--frames',
   // The owner's Present of a published project (present/): its two own tabs.
   project: '.panel--project',
-  output: '.panel--output',
 };
 
 /** Whether the panel with this id is open now. */
@@ -89,7 +87,7 @@ const OF: Record<WorkspaceKey, string[]> = {
   armature: ['armature', 'material', 'reference'],
   sculpt: ['scene', 'model', 'layers', 'sculpt', 'material', 'reference'],
   paint: ['scene', 'layers', 'sculpt', 'material', 'reference'],
-  present: ['scene', 'camera', 'lighting', 'material', 'render', 'output'],
+  present: ['scene', 'camera', 'lighting', 'material', 'reference', 'render'],
 };
 
 /** What a workspace opens the first time (Sculpt as it always began: nothing). */
@@ -97,7 +95,7 @@ const FIRST_VISIT: Record<WorkspaceKey, string[]> = {
   armature: [],
   sculpt: [],
   paint: ['layers', 'sculpt'],
-  present: ['output'],
+  present: ['render'],
 };
 
 /**

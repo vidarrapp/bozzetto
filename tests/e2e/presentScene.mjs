@@ -40,9 +40,9 @@ export const suites = {
     // --- into Present: the panels -------------------------------------------------------------
     await page.evaluate(() => window.__sculpt.present.enter());
     await page.waitForFunction(() => document.body.classList.contains('presenting'), null, { timeout: 8000 });
-    t.eq(await tabRow(page), 'left:Scene,left:Camera,left:Lighting,right:Material,right:Render,right:Output', 'Present from Sculpt: Scene, Camera, Lighting at the left; Material, Render, Output at the right');
+    t.eq(await tabRow(page), 'left:Scene,left:Camera,left:Lighting,right:Material,right:Reference,right:Render', 'Present from Sculpt: Scene, Camera, Lighting at the left; Material, Reference, Render at the right');
     const view = (await viewLabels(page)).filter((l) => /panel$/.test(l));
-    t.eq(view.join(), 'Scene panel,Camera panel,Lighting panel,Material panel,Render panel,Output panel', 'the View menu lists them in that order');
+    t.eq(view.join(), 'Scene panel,Camera panel,Lighting panel,Material panel,Reference panel,Render panel', 'the View menu lists them in that order');
 
     // --- the Lights group ---------------------------------------------------------------------
     await tapTab(page, 'panel--scene');
@@ -170,11 +170,27 @@ export const suites = {
     t.eq(await lightBoxes(page), 'spot2', 'the Lighting tab shows Spot 2 and its rows');
     t.ok(await page.evaluate(() => ![...document.querySelectorAll('.panel--lighting button')].some((b) => b.textContent === 'Add spot light')), 'the Lighting tab has no Add spot light');
     await page.screenshot({ path: `${SHOTS}/lighting-spot.png` });
+    // The pictures: Scene with a spot added and Fill picked, Lighting showing Fill, and the right side's three tabs.
+    await page.evaluate(() => window.__sculpt.present.pickLight('fill'));
     await tapTab(page, 'panel--scene');
     await page.screenshot({ path: `${SHOTS}/scene.png` });
+    await page.evaluate(() => (document.querySelector('.panel--scene .panel__body').scrollTop = 9999));
+    await page.screenshot({ path: `${SHOTS}/scene-background-lower.png` });
+    await tapTab(page, 'panel--lighting');
+    await page.screenshot({ path: `${SHOTS}/lighting-fill-picked.png` });
+    await tapTab(page, 'panel--material');
+    await page.screenshot({ path: `${SHOTS}/material.png` });
     await tapTab(page, 'panel--render');
     t.eq(await page.evaluate(() => document.querySelector('.panel--render').classList.contains('panel--left')), false, 'Render stands at the right');
-    t.eq((await sectionsOf(page, 'panel--render')).join(), 'Tone,Ambient occlusion', 'Render has Tone and Ambient occlusion, and no Background and ground');
+    t.eq((await sectionsOf(page, 'panel--render')).join(), 'Image,Turntable,Tone,Ambient occlusion', "Render starts with Output's Image and Turntable, then Tone and Ambient occlusion, and has no Background and ground");
+    t.ok(await page.evaluate(() => !document.querySelector('.panel--output') && [...document.querySelectorAll('.panel > .panel__handle')].every((h) => h.textContent.trim() !== 'Output')), 'there is no Output tab');
+    t.eq(await page.evaluate(() => document.querySelector('.panel--render .panel__body').lastElementChild.querySelector('button')?.textContent), 'Reset look', 'Reset look stays at the foot');
+    const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 240_000 }), page.evaluate(() => document.querySelector('.panel--render .present-out__save').click())]);
+    t.ok(/\.png$/.test(dl.suggestedFilename()), `Save image saves a PNG from the Render tab (${dl.suggestedFilename()})`);
+    await tapTab(page, 'panel--reference');
+    t.ok(await page.evaluate(() => !document.querySelector('.panel--reference').classList.contains('panel--collapsed') && document.querySelector('.panel--render').classList.contains('panel--collapsed')), 'the Reference tab opens in Present and closes Render (one panel a side)');
+    await page.screenshot({ path: `${SHOTS}/reference.png` });
+    await tapTab(page, 'panel--render');
     await page.screenshot({ path: `${SHOTS}/render-right.png` });
 
     // --- leaving Present: Sculpt's Scene tab is whole again ------------------------------------------------
@@ -192,9 +208,9 @@ export const suites = {
     await page.setInputFiles('.panel--frames input[type="file"]', [0, 1, 2].map((i) => resolve(dir, `${String(i).padStart(4, '0')}.glb`)));
     await page.waitForFunction(() => document.querySelector('.panel--frames .bz-rowline .bz-val')?.textContent === '3' && !!window.__bozzetto?.pipeline, null, { timeout: 90_000 });
     await page.waitForTimeout(400);
-    t.eq(await tabRow(page), 'left:Scene,left:Camera,left:Lighting,right:Frames,right:Project,right:Material,right:Render,right:Output', 'the Present workspace: Scene, Camera, Lighting at the left; Frames, Project, Material, Render, Output at the right');
+    t.eq(await tabRow(page), 'left:Scene,left:Camera,left:Lighting,right:Frames,right:Project,right:Material,right:Render', 'the Present workspace: Scene, Camera, Lighting at the left; Frames, Project, Material, Render at the right');
     const pageView = (await viewLabels(page)).filter((l) => /panel$/.test(l));
-    t.eq(pageView.join(), 'Scene panel,Camera panel,Lighting panel,Frames panel,Project panel,Material panel,Render panel,Output panel', 'its View menu lists them in that order');
+    t.eq(pageView.join(), 'Scene panel,Camera panel,Lighting panel,Frames panel,Project panel,Material panel,Render panel', 'its View menu lists them in that order');
     await tapTab(page, 'panel--scene');
     await page.waitForFunction(() => document.querySelectorAll('.panel--scene [data-role=light-row]').length === 3, null, { timeout: 5000 });
     t.eq(await lightRows(page), 'Key,Fill,Rim', 'its Scene tab has the Lights group');
@@ -210,7 +226,8 @@ export const suites = {
     t.ok(await page.evaluate(() => !!document.querySelector('.panel--scene [data-role=background-ground] .section') && [...document.querySelectorAll('.panel--scene [data-role=background-ground] label.label-row > span:first-child')].some((e) => e.textContent === 'Ground')), 'and the Background and ground section');
     await tapTab(page, 'panel--render');
     t.eq(await page.evaluate(() => document.querySelector('.panel--render').classList.contains('panel--left')), false, 'and Render is at the right');
-    t.eq((await sectionsOf(page, 'panel--render')).join(), 'Tone,Ambient occlusion', 'with Tone and Ambient occlusion alone');
+    t.eq((await sectionsOf(page, 'panel--render')).join(), 'Reel,Image,Tone,Ambient occlusion', "with Output's Reel and Image, Tone and Ambient occlusion");
+    t.ok(await page.evaluate(() => !document.querySelector('.panel--reference') && !document.querySelector('.panel--output')), 'and no Reference or Output tab, as the page has no Reference panel');
 
     t.ok(!errors.length, `no page errors${errors.length ? `: ${errors.join(' | ')}` : ''}`);
   },

@@ -138,7 +138,7 @@ no separate touch density. An earlier draft of this spec had one, with
   Camera panel's one section, not a section of its own.
 - **Present's panels** (owner call, 2026-11-17: Sculpt had too many tabs; changed
   2026-12-01). **Scene**, **Camera** and **Lighting** are Present's tabs at the
-  left, and **Material**, **Render** and **Output** at the right, in Sculpt's
+  left, and **Material**, **Reference** and **Render** at the right, in Sculpt's
   Present and in the Present workspace (Frames and Project come before Material
   there); Sculpt and Armature have none of Camera, Lighting and Render.
   **Scene** in Present is Sculpt's Scene panel for lights and cameras only. A
@@ -166,7 +166,7 @@ no separate touch density. An earlier draft of this spec had one, with
   Penumbra, Casts shadow and Softness). There is no Add spot light: Create in the
   Scene tab makes the spots. **Camera**: Projection (Perspective or Orthographic;
   `view.projection`, P), Lens (greyed in Orthographic), Depth of field with Aperture
-  and Focus. **Render**: Tone (Tone mapping), Ambient occlusion (Model, Strength,
+  and Focus. **Render**: first what Output held (Image with Save image, Turntable with its format, size and Save turntable; in the Present workspace Reel and Image), then Tone (Tone mapping), Ambient occlusion (Model, Strength,
   Radius), Developer with ?dev, and Reset look at the foot, which puts everything
   back to the look the scene or project opened with, the background and ground
   included (in the viewer, the published look; the view stays, and a visitor's
@@ -533,13 +533,14 @@ document itself scrolls, and there is no CSS switch to turn that off.
   Sculpt: left Scene, Model, Layers; right Tool, Material, Reference.
   Armature: left Armature; right Material, Reference (the page's own, the
   same as in Sculpt and Paint). Present from Sculpt:
-  left Scene, Camera, Lighting; right Material, Render, Output (owner call,
-  2026-12-01). The Present
+  left Scene, Camera, Lighting; right Material, Reference, Render (owner call,
+  2026-12-01; Render holds what Output did, at its top, and there is no Output
+  tab). The Present
   workspace (owner): left Scene, Camera, Lighting; right Frames, Project,
-  Material, Render, Output. The viewer and review mode: right Material, Lighting,
+  Material, Render (the page has no Reference panel, so none there). The viewer and review mode: right Material, Lighting,
   nothing at the left. The View menu lists the panels in this order (in
   Sculpt, the set that is showing). One panel is open per side.
-- **Save image** has one button, in Present's Output panel. Publish, in the
+- **Save image** has one button, at the top of Present's Render panel. Publish, in the
   strip, stays Present's one orange main action. The
   bar along the bottom holds the turntable's play and Speed only. The
   viewer's and the published Present's transport shortens, evenly, while a
@@ -1278,7 +1279,7 @@ when it is left, `paint=1` as before).
   one a side), on the device (`bz.panels.sculpt`, `.paint`, `.present`).
   Entering opens what it last had and puts the other's away. First visit:
   Sculpt as it always began; Paint with Layers at the left and Tool at the
-  right; Present with Output at the right and nothing at the left. Present of
+  right; Present with Render at the right and nothing at the left. Present of
   a published project (the owner's Frames and Project tabs) is another page
   with its own memory in the page only; it does not share Present's.
 - **Tool.** Paint comes back to the paint tool it last had (kept on the

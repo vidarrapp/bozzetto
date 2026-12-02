@@ -85,6 +85,11 @@ export interface LookPanelsOptions {
    * rows follow one another and Add spot light is there.
    */
   oneLight?: boolean;
+  /**
+   * Present's Render tab starts with what Output held (the size, Save image and the rest): the page builds it and
+   * gives it here, and it stands at the top, above Tone.
+   */
+  outputSections?: () => HTMLElement | null;
 }
 
 export class LookPanels {
@@ -848,6 +853,8 @@ class RenderPanel extends LookPanel {
   }
 
   protected build(body: HTMLElement): void {
+    const output = this.shared.opts.outputSections?.();
+    if (output) body.appendChild(output);
     this.buildTone(body);
     this.buildAO(body);
     // Present has the section in its Scene tab (ui/backgroundGround).

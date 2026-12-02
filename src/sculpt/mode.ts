@@ -2220,7 +2220,7 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
     failNotice(why.kind === 'group' ? 'Pick a layer to work on.' : `The layer "${why.name}" is hidden or at 0%. Show the layer to sculpt on it.`);
   };
   // Lighting, Camera and Render are Present's tabs: built here, shown only while presenting (shell.css).
-  const lookPanels = new LookPanels(viewer, { owner: 'sculpt', side: 'left', tabs: ['lighting', 'camera', 'render'], rigLibrary: true, oneLight: true });
+  const lookPanels = new LookPanels(viewer, { owner: 'sculpt', side: 'left', tabs: ['lighting', 'camera', 'render'], rigLibrary: true, oneLight: true, outputSections: () => present?.outputEl ?? null });
   modelPanel.onGroupColors = (on) => setGroupColors(on);
   // Symmetry decides whether a measurement can be mirrored: the Measure list follows the switch.
   {

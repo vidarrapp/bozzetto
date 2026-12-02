@@ -59,7 +59,7 @@ export interface ViewHooks {
 }
 
 /** The panels in tab order (the left side, then the right). */
-const PANEL_ORDER = ['scene', 'model', 'layers', 'armature', 'camera', 'lighting', 'frames', 'project', 'sculpt', 'material', 'reference', 'render', 'output'];
+const PANEL_ORDER = ['scene', 'model', 'layers', 'armature', 'camera', 'lighting', 'frames', 'project', 'sculpt', 'material', 'reference', 'render'];
 const panelRank = (id: string): number => {
   const i = PANEL_ORDER.indexOf(id);
   return i < 0 ? PANEL_ORDER.length : i;

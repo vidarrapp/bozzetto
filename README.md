@@ -181,7 +181,7 @@ The size and strength keys, symmetry, the mask, undo and redo, subdivision and t
 
 ### Unreleased
 
-- **Present's panels.** At the left, Scene, Camera and Lighting; at the right, Material, Render and Output (the Present workspace for a project: Frames, Project, Material, Render, Output).
+- **Present's panels.** At the left, Scene, Camera and Lighting; at the right, Material, Reference and Render (the Present workspace for a project: Frames, Project, Material, Render). Output is gone: Render starts with Save image, the turntable and the reel, then Tone and Ambient occlusion.
 - **A Scene tab in Present.** It lists the lights (Key, Fill, Rim and any spot lights, each with an eye) and the cameras; a tap on a light picks it, the same pick as the keys 1 to 5. Objects show greyed. Create there makes a spot light or a camera, and Delete takes a picked spot light or camera out; undo brings it back.
 - **Lighting shows one light.** The Lighting tab keeps the rig, shadows and environment at the top and shows the rows of the picked light under its name. Add spot light is gone from it (Create does it).
 - **Background and ground move to the Scene tab** in Present. Render keeps Tone and Ambient occlusion.

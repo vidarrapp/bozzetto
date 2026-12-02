@@ -1,6 +1,5 @@
 import { div, labelRow, onTap, selectEl } from '../../ui/dom';
 import { numberedRange, section } from '../../ui/Panel';
-import { SidePanel } from './SidePanel';
 import { SHELL_LAYOUT_EVENT } from './shellLayout';
 import { deviceStore } from '../../ui/deviceStorage';
 import { pickedLight } from '../../ui/presentLights';
@@ -19,8 +18,8 @@ import type { AnyLightId } from '../../viewer/Lighting';
  * do not answer (InputShell.presenting), while orbit, pan and zoom do,
  * fingers included, by the iPad's finger rules. The strip stays, with the
  * path showing Present, and Publish at its right (Present only); the notices
- * stay. Material and Output (below) stand at the right, and Lighting, Camera
- * and Render (everything on the look) at the left. Nothing about the scene changes by going in or
+ * stay. Material, Reference and Render (which starts with the saves, below) stand at the right, and Scene, Camera
+ * and Lighting (everything on the look) at the left. Nothing about the scene changes by going in or
  * out, and the autosave carries on. Each workspace keeps its own panels
  * (panelMemory's WorkspacePanels), so Present opens as it was left and leaving
  * puts the other's back; leaving also puts back the tool, the gizmo or the
@@ -33,7 +32,7 @@ import type { AnyLightId } from '../../viewer/Lighting';
  * wheel on the view stops; it moves the camera only, so the scene and its
  * undo never see it.
  *
- * The Output panel has the saves; Save image is there and nowhere else
+ * The top of the Render panel has the saves; Save image is there and nowhere else
  * (Publish, in the strip, is Present's one orange action). Image: Save image, a PNG at twice the
  * window. Turntable: the format (MP4 or GIF), the size (the window at 1x or
  * 2x) and Save turntable, one full turn at the speed (36 degrees a second is
@@ -89,22 +88,14 @@ const SPEED_KEY = 'bozzetto-present-speed';
 /** A stalled frame never flings the turn. */
 const MAX_STEP_S = 0.1;
 
-/** The Output panel: the right-hand tab beside Material, in Present only. */
-class OutputPanel extends SidePanel {
-  constructor() {
-    super({ id: 'output', title: 'Output', side: 'right', variant: 'panel--output', collapsed: true });
-  }
-
-  get content(): HTMLElement {
-    return this.body;
-  }
-}
-
 export class PresentMode {
   /** The bar at the bottom centre: the turntable's play button and its speed. */
   readonly bar: HTMLDivElement;
-  /** The Output panel: Save image, and the turntable's format, size and Save turntable. */
-  readonly output: OutputPanel;
+  /**
+   * What Output held: Save image, and the turntable's format, size and Save turntable. It is the top of the Render
+   * tab now (owner call, 2026-12-01; ui/lookPanels puts it there), so there is no Output tab.
+   */
+  readonly outputEl: HTMLDivElement;
   private readonly playBtn: HTMLButtonElement;
   private readonly speedInput: HTMLInputElement;
   private readonly speedOut: HTMLSpanElement;
@@ -180,15 +171,15 @@ export class PresentMode {
     this.bar.append(this.playBtn, speed.row);
     document.body.appendChild(this.bar);
 
-    // The Output panel: the saves.
-    const out = new OutputPanel();
-    this.output = out;
-    const image = section(out.content, 'Image');
+    // The saves, at the top of the Render tab.
+    const out = div('present-output');
+    this.outputEl = out;
+    const image = section(out, 'Image');
     this.outSaveBtn = button('present-out__save', 'Save image', () => void this.saveImage());
     this.outSaveBtn.title = 'A PNG of the view at twice the window';
     image.appendChild(this.outSaveBtn);
 
-    const turn = section(out.content, 'Turntable');
+    const turn = section(out, 'Turntable');
     this.formatSel = selectEl(
       [
         ['mp4', 'MP4'],
@@ -269,7 +260,7 @@ export class PresentMode {
     this.restore = this.host.enter();
     this.active = true;
     this.bar.hidden = false;
-    // Which panels stand open is Present's own memory (WorkspacePanels): the first time, Output.
+    // Which panels stand open is Present's own memory (WorkspacePanels): the first time, Render.
     this.onChange?.(true);
     window.dispatchEvent(new Event(SHELL_LAYOUT_EVENT));
     return true;
@@ -415,7 +406,7 @@ export class PresentMode {
     this.leave();
     window.removeEventListener('pointerdown', this.onViewInput, true);
     window.removeEventListener('wheel', this.onViewInput, { capture: true });
-    this.output.dispose();
+    this.outputEl.remove();
     this.bar.remove();
   }
 

@@ -1,4 +1,3 @@
-import { SidePanel } from '../sculpt/ui/SidePanel';
 import { statusToast } from '../sculpt/ui/statusToast';
 import { section } from '../ui/Panel';
 import { mountReelControls } from '../ui/reel';
@@ -13,11 +12,14 @@ import type { Viewer } from '../viewer/Viewer';
  * as Sculpt's Present saves one (Viewer.captureStill). A model has no
  * frames to step through, so its reel is the turntable alone.
  */
-export class OutputPanel extends SidePanel {
-  constructor(viewer: Viewer, opts: { timelapse: boolean; title: () => string }) {
-    super({ id: 'output', title: 'Output', side: 'right', variant: 'panel--output', collapsed: true });
+export class OutputSections {
+  /** The sections, which stand at the top of the Render tab (owner, 2026-12-01: there is no Output tab). */
+  readonly el: HTMLDivElement;
 
-    const reel = section(this.body, 'Reel');
+  constructor(viewer: Viewer, opts: { timelapse: boolean; title: () => string }) {
+    this.el = document.createElement('div');
+    this.el.className = 'present-output';
+    const reel = section(this.el, 'Reel');
     reel.appendChild(
       mountReelControls(viewer, {
         motions: opts.timelapse ? ['timeline', 'turntable'] : ['turntable'],
@@ -25,7 +27,7 @@ export class OutputPanel extends SidePanel {
       }),
     );
 
-    const image = section(this.body, 'Image');
+    const image = section(this.el, 'Image');
     const save = document.createElement('button');
     save.type = 'button';
     save.className = 'btn present-out__save';
@@ -38,6 +40,10 @@ export class OutputPanel extends SidePanel {
       });
     });
     image.appendChild(save);
+  }
+
+  dispose(): void {
+    this.el.remove();
   }
 }
 

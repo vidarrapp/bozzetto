@@ -101,11 +101,11 @@ export const suites = {
     const ids = await page.evaluate(() => window.__bozzetto.lighting.presets().map((p) => p.id));
     t.ok(BUILT_IN.every((id) => ids.includes(id)), `the rig list has all the built-in rigs (${ids.join(',')})`);
 
-    // Present from Sculpt: Scene, Camera, Lighting at the left; Material, Render, Output at the right (owner, 2026-12-01).
+    // Present from Sculpt: Scene, Camera, Lighting at the left; Material, Reference, Render at the right (owner, 2026-12-01).
     await present(page);
-    t.eq(await tabRow(page), 'left:Scene,left:Camera,left:Lighting,right:Material,right:Render,right:Output', 'Present from Sculpt: Scene, Camera, Lighting at the left; Material, Render, Output at the right');
+    t.eq(await tabRow(page), 'left:Scene,left:Camera,left:Lighting,right:Material,right:Reference,right:Render', 'Present from Sculpt: Scene, Camera, Lighting at the left; Material, Reference, Render at the right');
     const pv = await viewLabels(page);
-    const want = ['Scene panel', 'Camera panel', 'Lighting panel', 'Material panel', 'Render panel', 'Output panel'];
+    const want = ['Scene panel', 'Camera panel', 'Lighting panel', 'Material panel', 'Reference panel', 'Render panel'];
     t.ok(want.every((w) => pv.includes(w)), `its View menu lists the six panels (${pv.join('|')})`);
     t.eq(pv.filter((w) => want.includes(w)).join(), want.join(), 'in that order');
 
