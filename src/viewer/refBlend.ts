@@ -47,7 +47,7 @@ export const turnValue = (rotation = 0, aspect = 1): Vector4 => {
  * unturned edge is where it always was (a pixel's centre one and a half pixels in is all picture,
  * one and a half out is none).
  */
-export const turnedSample = (rect: N, turn: N): { u: N; down: N; cover: N } => {
+export const turnedSample = (rect: N, turn: N, pxHeight: N = (screenSize as N).y): { u: N; down: N; cover: N } => {
   const dx = screenUV.x.sub(rect.x.add(rect.z.mul(0.5))).mul(turn.z);
   const dy = screenUV.y.sub(rect.y.add(rect.w.mul(0.5)));
   const lx = turn.x.mul(dx).add(turn.y.mul(dy));
@@ -56,7 +56,7 @@ export const turnedSample = (rect: N, turn: N): { u: N; down: N; cover: N } => {
   const hv = rect.w;
   const u = lx.div(wv).add(0.5);
   const down = ly.div(hv).add(0.5);
-  const edge = min(wv.mul(0.5).sub(abs(lx)), hv.mul(0.5).sub(abs(ly))).mul((screenSize as N).y);
+  const edge = min(wv.mul(0.5).sub(abs(lx)), hv.mul(0.5).sub(abs(ly))).mul(pxHeight);
   return { u, down, cover: edge.add(0.5).clamp(0, 1) };
 };
 
@@ -216,11 +216,13 @@ export class RefOverlay {
     const have = this.composed.get(base);
     if (have) return have;
     const b = base as N;
+    // The render height in pixels is taken outside the function's branches, where the node is declared once.
+    const pxHeight = (screenSize as N).y;
     const out = Fn(() => {
     const col = vec3(b.rgb).toVar();
     for (const s of this.slots as N[]) {
       If(s.on.mul(this.gate as N).greaterThan(0.5), () => {
-        const t = turnedSample(s.rect, s.turn);
+        const t = turnedSample(s.rect, s.turn, pxHeight);
         // screenUV runs from the top of the view down on both backends; a texture's v runs up.
         s.tex.uvNode = vec2(t.u, float(1).sub(t.down)).clamp(0, 1);
         // The sample is taken once, here, into a variable: used lazily inside the mode's branches it would be

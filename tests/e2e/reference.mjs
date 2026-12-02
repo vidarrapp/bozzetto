@@ -1966,7 +1966,7 @@ export const suites = {
       const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
       const { board } = window.__sculpt.reference;
       const item = await board.add(blob, 'turn');
-      board.putInView(item.id, { x: 0.42, y: 0.05, w: 0.28 });
+      board.putInView(item.id, { x: 0.3, y: 0.05, w: 0.28 });
       board.setLook(item.id, { blend: 'normal', opacity: 1 });
       board.setArranging(true);
       return item.id;
@@ -2024,6 +2024,12 @@ export const suites = {
     t.ok(knob.name === 'Rotate' && knob.title === 'Rotate' && knob.icon, `the knob is named Rotate and has an icon (${JSON.stringify(knob)})`);
     t.ok(knob.w >= 44 && knob.h >= 44 && knob.outside && knob.apart >= 44, `it is 44px, outside the top right corner and clear of the corner's own mark (${JSON.stringify(knob)})`);
     t.eq(await rotNow(), 0, 'a picture starts upright');
+    const reach = await page.evaluate(() => {
+      const r = document.querySelector('.ref-frame__rotate').getBoundingClientRect();
+      const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return at?.closest('.ref-frame__rotate') ? '' : `${at?.className || at?.tagName}`;
+    });
+    t.eq(reach, '', 'a press on the knob reaches it (nothing stands over it)');
     await shot(page, 'rotate-knob');
 
     // Dragging the knob turns the picture, and nothing is built while it does.
@@ -2106,6 +2112,7 @@ export const suites = {
     const topHalf = await sample(page, ...turnPt(p, -p.width / 2 + 12, 0));
     const bottomHalf = await sample(page, ...turnPt(p, p.width / 2 - 12, 0));
     t.ok(isRed(topHalf) && isBlue(bottomHalf), `at 90 the picture's left half is drawn on top (${JSON.stringify([topHalf, bottomHalf])})`);
+    await shot(page, 'rotate-90');
     await page.evaluate((id) => window.__sculpt.reference.view.setRotation(id, 0), id);
 
     // Two fingers twist as they scale, about their middle.
@@ -2195,7 +2202,7 @@ export const suites = {
     t.ok(fitted.l > -2 && fitted.r > -2 && fitted.t > -2 && fitted.b > -2 && (fitted.l < 3 || fitted.t < 3), `and the turned bounds fit the view, touching it on one side (${JSON.stringify(fitted)})`);
     await page.evaluate((id) => {
       const { board, view } = window.__sculpt.reference;
-      board.setPlace(id, { x: 0.42, y: 0.05, w: 0.28, rotation: 30 });
+      board.setPlace(id, { x: 0.3, y: 0.05, w: 0.28, rotation: 30 });
     }, id);
 
     // Multiply over the model, arranging off: the turn is drawn the same, unchanged mode.
@@ -2215,7 +2222,7 @@ export const suites = {
     await page.evaluate((id) => {
       const { board } = window.__sculpt.reference;
       board.setLook(id, { blend: 'behind', opacity: 1 });
-      board.setPlace(id, { x: 0.42, y: 0.05, w: 0.28, rotation: 30 });
+      board.setPlace(id, { x: 0.3, y: 0.05, w: 0.28, rotation: 30 });
     }, id);
     await page.waitForTimeout(700);
     p = await pic();
@@ -2227,13 +2234,13 @@ export const suites = {
     await page.evaluate((id) => {
       const { board } = window.__sculpt.reference;
       board.setLook(id, { blend: 'normal' });
-      board.setPlace(id, { x: 0.42, y: 0.05, w: 0.28 });
+      board.setPlace(id, { x: 0.3, y: 0.05, w: 0.28 });
       board.setArranging(true);
     }, id);
     await page.waitForTimeout(400);
     t.eq((await pic()).rotation, 0, 'a place without a turn loads upright');
     t.eq(await page.evaluate(() => document.querySelector('.ref-frame').style.transform), '', 'with no turn on its frame');
-    await page.evaluate((id) => window.__sculpt.reference.board.setPlace(id, { x: 0.42, y: 0.05, w: 0.28, rotation: 450 }), id);
+    await page.evaluate((id) => window.__sculpt.reference.board.setPlace(id, { x: 0.3, y: 0.05, w: 0.28, rotation: 450 }), id);
     t.eq(await rotNow(), 90, 'a turn is held to 0..360 (450 is 90)');
 
     // The row fits an iPad held upright.
