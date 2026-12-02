@@ -182,23 +182,21 @@ const pair = async (page, opts = {}) => {
 };
 
 /**
- * How rough the darkening is: the mean step between neighbouring pixels of (off - on), over the
- * picture, as a share of the mean darkening where there is any; and the share each pixel of the
- * middle column lost, for a profile across the groove.
+ * How rough the darkening is: the steepest step between neighbouring pixels of (off - on) along the
+ * picture's middle column, as a share of its peak; and the darkening (in levels) of each pixel of that column.
  */
 const roughness = (off, on) => {
   const { width: w, height: h } = off;
-  const d = new Float32Array(w * h);
-  let total = 0;
-  for (let i = 0; i < d.length; i++) {
-    d[i] = Math.max(0, off.lum[i] - on.lum[i]);
-    total += d[i];
-  }
-  let steps = 0;
-  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) steps += Math.abs(d[y * w + x] - d[y * w + x - 1]) + Math.abs(d[y * w + x] - d[(y - 1) * w + x]);
+  const x = w >> 1;
   const profile = [];
-  for (let y = 0; y < h; y++) profile.push(off.lum[y * w + (w >> 1)] > 40 ? d[y * w + (w >> 1)] / off.lum[y * w + (w >> 1)] : 0);
-  return { rough: total > 0 ? steps / total : Infinity, total, profile };
+  for (let y = 0; y < h; y++) profile.push(Math.max(0, off.lum[y * w + x] - on.lum[y * w + x]));
+  let peak = 0;
+  let step = 0;
+  for (let y = 0; y < h; y++) {
+    peak = Math.max(peak, profile[y]);
+    if (y) step = Math.max(step, Math.abs(profile[y] - profile[y - 1]));
+  }
+  return { rough: peak > 0 ? step / peak : Infinity, peak, profile };
 };
 
 const setup = async (page, base) => {
@@ -231,23 +229,23 @@ export const suites = {
     t.ok(x1.mean > 0 && x2.mean / x1.mean < 2 && x1.mean / x2.mean < 2, `and in a capture at twice the image size (${(x1.mean * 100).toFixed(0)}% at 1x, ${(x2.mean * 100).toFixed(0)}% at 2x on average, peaks ${(x1.max * 100).toFixed(0)}% and ${(x2.max * 100).toFixed(0)}%)`);
     await page.evaluate(() => window.__cav.clear());
 
-    // Softness: the same groove at 0 and at 1. Smoother steps from pixel to pixel, the middle still the darkest, and 0 is the cavity as it was.
-    await view(page, 0.35);
+    // Softness: the same groove at 0 and at 1. The darkening steps less from pixel to pixel, the middle is still the darkest, and the flanks are not darker than the middle.
+    await view(page, 0.9);
     await page.evaluate(() => window.__cav.sphere([0, 0, 0], 0.125, { depth: 0.003, width: 0.015 }));
     await frames(page);
     const flat = await shot(page, { strength: 0 });
     const hard = roughness(flat, await shot(page, { strength: 1, softness: 0 }));
     const soft = roughness(flat, await shot(page, { strength: 1, softness: 1 }));
-    t.ok(hard.total > 0 && soft.total > 0 && soft.rough < hard.rough * 0.85, `Softness 1 steps less from pixel to pixel across a groove (${soft.rough.toFixed(2)} against ${hard.rough.toFixed(2)} at 0)`);
-    const mid = soft.profile.length >> 1;
+    t.ok(hard.peak >= 8 && soft.peak >= 3 && soft.rough < hard.rough * 0.8, `Softness 1 steps less from pixel to pixel across a groove (steepest step ${(soft.rough * 100).toFixed(0)}% of the peak, against ${(hard.rough * 100).toFixed(0)}% at 0; peaks ${soft.peak} and ${hard.peak} levels)`);
+    const mid = hard.profile.indexOf(hard.peak);
     const around = (p, lo, hi) => {
       let m = 0;
-      for (let y = mid + lo; y <= mid + hi; y++) m = Math.max(m, p[y]);
+      for (let y = mid + lo; y <= mid + hi; y++) m = Math.max(m, p[y] ?? 0);
       return m;
     };
     const centreLoss = around(soft.profile, -4, 4);
-    const flankLoss = (around(soft.profile, -60, -40) + around(soft.profile, 40, 60)) / 2;
-    t.ok(centreLoss > 0.05 && centreLoss > flankLoss * 2, `at Softness 1 the groove is still darkest in the middle (${(centreLoss * 100).toFixed(0)}% against ${(flankLoss * 100).toFixed(0)}% on its flanks)`);
+    const flankLoss = Math.max(around(soft.profile, -45, -30), around(soft.profile, 30, 45));
+    t.ok(centreLoss >= 3 && centreLoss > flankLoss * 2, `at Softness 1 the groove is still darkest in the middle (${centreLoss} levels against ${flankLoss} on its flanks)`);
     const again0 = await shot(page, { strength: 1, softness: 0 });
     const was0 = await shot(page, { strength: 1, softness: 0, radius: 8 });
     let same0 = 0;
