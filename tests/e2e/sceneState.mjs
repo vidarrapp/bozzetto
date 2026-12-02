@@ -250,7 +250,7 @@ export const suites = {
       await p.evaluate(() => {
         window.__sculpt.session.addPrimitive('torus');
         window.__sculpt.persist.markDirty();
-        return window.__sculpt.persist.flush();
+        return window.__sculpt.persist.settle();
       });
       await p.waitForTimeout(300);
       const tplState2 = await p.evaluate(() => { const x = window.__sculpt.persist; return JSON.stringify({ dirty: x.dirty, disabled: x.disabled, saving: x.saving, failures: x.failures, objects: window.__sculpt.session.getMeshes().length, store: localStorage.getItem('bozzetto-device-choice') }); });
@@ -295,7 +295,7 @@ export const suites = {
       await p.evaluate(() => {
         window.__sculpt.session.addPrimitive('cube');
         window.__sculpt.persist.markDirty();
-        return window.__sculpt.persist.flush();
+        return window.__sculpt.persist.settle();
       });
       await p.waitForTimeout(300);
       list = await gallery(p, base, TEMPLATE);
