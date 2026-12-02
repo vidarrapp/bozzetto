@@ -1,4 +1,4 @@
-import { type Viewer, type LookState, type GroundMode, type ToneMappingId } from '../viewer/Viewer';
+import { DEFAULT_CAVITY, type Viewer, type LookState, type GroundMode, type ToneMappingId } from '../viewer/Viewer';
 import { PRESETS, presetRig, SPOT_LIMITS, type Lighting, type LightId, type Point3, type RigValues, type SpotId, type SpotStateView } from '../viewer/Lighting';
 import { div, labelRow, selectEl } from './dom';
 import { colorPicker, type ColorPickerHandle } from './ColorPicker';
@@ -799,7 +799,7 @@ class RenderPanel extends LookPanel {
   private aoSelect?: HTMLSelectElement;
   private syncRows: (() => void) | null = null;
   /** The cavity strength to come back to after another model (zero is its "off"). */
-  private cavityStrength = 0.9;
+  private cavityStrength: number = DEFAULT_CAVITY.strength;
 
   constructor(shared: Shared) {
     super(shared, 'render', 'Render');
@@ -958,6 +958,9 @@ class RenderPanel extends LookPanel {
         limits: { min: 1 },
         unit: ' px',
       }),
+    );
+    cavityRows.appendChild(
+      compactRange('Softness', 0, 1, 0.05, cav.softness, (v) => this.viewer.setSculptAO({ softness: v }), { limits: FRACTION }),
     );
     sec.appendChild(cavityRows);
     show(modeSel.value);

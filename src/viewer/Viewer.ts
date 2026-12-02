@@ -134,7 +134,7 @@ const CAVITY_ONE_SIDE = 0.3;
 const CAVITY_SCALE_GAIN = [1, 0.25] as const;
 
 /** The sculpt cavity's defaults: its strength, and its tap radius in pixels. */
-export const DEFAULT_CAVITY = { strength: 0.9, radius: 8 } as const;
+export const DEFAULT_CAVITY = { strength: 1, radius: 8, softness: 0.3 } as const;
 
 /**
  * The AO a look comes to where the cavity does not draw - the viewer, the
@@ -195,7 +195,7 @@ export interface LookState {
   environment: EnvState;
   ao: AOState;
   /** The cheap depth-SSAO ("cavity") pass, which sculpt mode uses instead. */
-  sculptAO: { strength: number; radius: number };
+  sculptAO: { strength: number; radius: number; softness?: number };
   presentation: StageState;
   camera: {
     autoFrame: boolean;
@@ -594,6 +594,8 @@ export class Viewer {
   private aoRtt: ReturnType<typeof rtt> | null = null;
   /** Denoise passes drawn since boot. */
   private aoRttRenders = 0;
+  /** The cavity's own target and its two blur passes (Softness above zero draws the blur). */
+  private cavRtts: Array<ReturnType<typeof rtt>> = [];
   private lastCameraMove = -Infinity;
   private readonly lastCamPos = new Vector3();
   private readonly lastCamQuat = new Quaternion();
@@ -675,6 +677,7 @@ export class Viewer {
   /** Sculpt SSAO strength and tap radius in px (tunable later in-palette). */
   private readonly cavityStrengthU = uniform(DEFAULT_CAVITY.strength);
   private readonly sculptAoRadiusU = uniform(DEFAULT_CAVITY.radius);
+  private readonly cavitySoftU = uniform(DEFAULT_CAVITY.softness);
   private aoEnabled = true; // AO on by default
   private aoIntensity: number = DEFAULT_AO.intensity;
   /** The radius as a share of the subject's: drawn without real units, or with no `aoRadiusCm`. */
@@ -1411,14 +1414,15 @@ export class Viewer {
   }
 
   /** Sculpt SSAO knobs (WS4 palette): cavity strength and tap radius (px). */
-  setSculptAO(state: { strength?: number; radius?: number }): void {
+  setSculptAO(state: { strength?: number; radius?: number; softness?: number }): void {
     if (typeof state.strength === 'number') this.cavityStrengthU.value = state.strength;
     if (typeof state.radius === 'number') this.sculptAoRadiusU.value = state.radius;
+    if (typeof state.softness === 'number') this.cavitySoftU.value = state.softness;
     this.invalidate();
   }
 
-  getSculptAO(): { strength: number; radius: number } {
-    return { strength: this.cavityStrengthU.value, radius: this.sculptAoRadiusU.value };
+  getSculptAO(): { strength: number; radius: number; softness: number } {
+    return { strength: this.cavityStrengthU.value, radius: this.sculptAoRadiusU.value, softness: this.cavitySoftU.value };
   }
 
   getMaterial(): string {
@@ -2386,7 +2390,8 @@ export class Viewer {
     if (look.lighting) this.lighting.applyState(look.lighting);
     if (look.material) this.materials.applyMaterialState(look.material);
     if (look.environment) await this.environment.applyState(look.environment);
-    if (look.sculptAO) this.setSculptAO(look.sculptAO);
+    // A look saved before Softness had none: it loads with 0, as it looked.
+    if (look.sculptAO) this.setSculptAO({ softness: 0, ...look.sculptAO });
     if (look.ao) {
       // Out of sculpt mode a look saved on the cavity comes back on GTAO -
       // which is every armature saved while the Render panel was putting
@@ -3574,7 +3579,7 @@ export class Viewer {
     };
     const same = (r: ReturnType<typeof float>): ReturnType<typeof float> =>
       fl(float(1).sub(smoothstep(float(CAVITY_JUMP[0]), float(CAVITY_JUMP[1]), r.abs()) as never));
-    let occlusion: Node = float(0);
+    let term: Node = float(0);
     // Two axes, each measured at three scales: how far each tap sits nearer than the centre, in tap lengths.
     for (const [ox, oy] of [[1, 0], [0, 1]] as Array<[number, number]>) {
       const rises = scaleK.map((k) => {
@@ -3612,9 +3617,49 @@ export class Viewer {
         const depth = fl(ra.min(rb as never)).max(mean.mul(CAVITY_ONE_SIDE) as never);
         const crease = smoothstep(float(CAVITY_RAMP[0]), float(CAVITY_RAMP[1]), depth)
           .mul(same(ra)).mul(same(rb)).mul(r.keep as never).mul(continuous as never).mul(CAVITY_SCALE_GAIN[i]);
-        occlusion = fl(occlusion).max(crease as never) as unknown as Node;
+        term = fl(term).max(crease as never) as unknown as Node;
       });
     }
+    // Softness: the term is drawn to a target of its own and a short blur along each axis, weighted by
+    // depth so it never reaches onto another surface, softens it. At 0 the blur passes are skipped and
+    // the composite reads the term as it is.
+    const softU = this.cavitySoftU;
+    const base = fl(term);
+    let occlusion: ReturnType<typeof float>;
+    const rttOpts = { type: HalfFloatType, format: RedFormat, depthBuffer: false } as unknown as { type: typeof HalfFloatType };
+    const cavRtt = rtt(base as unknown as Node, null, null, rttOpts);
+    this.cavRtts = [cavRtt];
+    // A depth-aware blur along one axis: Gaussian weights over nine taps spread to about two sigma,
+    // each tap counted only when its depth is on the centre's surface (a slope under a few to one).
+    const blurPass = (src: ReturnType<typeof rtt>, dx: number, dy: number): ReturnType<typeof rtt> => {
+      const q = uv();
+      const d0 = viewDist(q) as ReturnType<typeof float>;
+      const sigma = fl(this.sculptAoRadiusU).mul(softU).mul(0.75);
+      const stepPx = sigma.mul(0.5);
+      const pxLen = fl(d0).mul(2).div(camProjYU as never).div(viewHeightU as never);
+      const at = (o: unknown): ReturnType<typeof float> => fl((src as unknown as { sample(u: unknown): { r: unknown } }).sample(o).r);
+      let sum = at(q);
+      let wsum = fl(float(1));
+      for (let i = 1; i <= 4; i++) {
+        const g = Math.exp(-((i * 0.5) ** 2) / 2);
+        for (const sgn of [1, -1]) {
+          const o = vec2(dx * sgn, dy * sgn).mul(stepPx.mul(i) as never).div(screenSize as never);
+          const pq = q.add(o).clamp(edge as never, vec2(1, 1).sub(edge as never) as never);
+          const di = viewDist(pq) as ReturnType<typeof float>;
+          const slope = fl(fl(di.sub(d0 as never)).abs().div(fl(stepPx.mul(i).mul(pxLen as never)).max(1e-9) as never));
+          const w = fl(float(1).sub(smoothstep(float(3), float(6), slope) as never)).mul(g);
+          sum = fl(sum.add(at(pq).mul(w as never) as never));
+          wsum = fl(wsum.add(w as never));
+        }
+      }
+      return rtt(sum.div(wsum as never) as unknown as Node, null, null, rttOpts);
+    };
+    const blurH = blurPass(cavRtt, 1, 0);
+    const blurV = blurPass(blurH, 0, 1);
+    this.cavRtts = [cavRtt, blurH, blurV];
+    const raw = fl((cavRtt as unknown as { r: unknown }).r);
+    const blurred = fl((blurV as unknown as { r: unknown }).r);
+    occlusion = fl(select(softU.greaterThan(0), blurred, raw) as never);
     const sculptAo = float(1)
       .sub((occlusion as ReturnType<typeof float>).mul(this.cavityStrengthU))
       .clamp(0.35, 1);
@@ -4030,6 +4075,9 @@ export class Viewer {
     const hold = fast && kind === 'stroke' && this.aoValid && !moved;
     if (ao) ao.skip = hold;
     if (denoise) denoise.autoUpdate = !hold;
+    // The cavity's target and its blur passes draw only while the cavity shows (and the blur only with Softness).
+    const cavityOn = this.cavityStrengthU.value > 0 && this.sculptShading;
+    this.cavRtts.forEach((r, i) => (r.autoUpdate = cavityOn && (i === 0 || this.cavitySoftU.value > 0)));
     // Not held: this frame draws the AO for the view as it now stands.
     if (!hold) this.aoValid = this.aoEnabled;
     this.lighting.scheduleShadows(

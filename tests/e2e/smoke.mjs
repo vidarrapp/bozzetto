@@ -907,7 +907,7 @@ const doubleTap = async (dev, at) => {
 
 /** The defaults the ranges suite and the AO suite expect (Viewer's DEFAULT_AO / DEFAULT_CAVITY, Environment's). */
 const AO_DEFAULT = { intensity: 1, radius: 0.3, radiusCm: 2 };
-const CAVITY_DEFAULT = { strength: 0.9, radius: 8, strengthMax: 2, radiusMin: 2, radiusMax: 12 };
+const CAVITY_DEFAULT = { strength: 1, radius: 8, softness: 0.3, strengthMax: 2, radiusMin: 2, radiusMax: 12 };
 /** The environment's intensity is in slider units: 1 is ENV_SCALE to the renderer (Environment). */
 const HDRI_DEFAULT = 1;
 const ENV_SCALE = 0.2;
@@ -6344,7 +6344,7 @@ export const suites = {
       }, value);
     let s = await state();
     t.ok(
-      !s.ao.enabled && s.cav.strength === CAVITY_DEFAULT.strength && s.cav.radius === CAVITY_DEFAULT.radius && (await model()) === 'cavity',
+      !s.ao.enabled && s.cav.strength === CAVITY_DEFAULT.strength && s.cav.radius === CAVITY_DEFAULT.radius && s.cav.softness === CAVITY_DEFAULT.softness && (await model()) === 'cavity',
       `sculpt mode starts on the cavity at its defaults (${s.cav.strength}, ${s.cav.radius} px)`,
     );
     t.ok(s.ao.intensity === AO_DEFAULT.intensity && s.ao.radiusCm === AO_DEFAULT.radiusCm, `GTAO waits at strength ${s.ao.intensity}, radius ${s.ao.radiusCm} cm`);
