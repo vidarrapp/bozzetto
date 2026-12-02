@@ -112,6 +112,12 @@ export interface InputShellHooks {
   pickLight(index: number): void;
   /** Present: a press at this point (client pixels) is on a spot light's drawn lamp; true picks that light for the drag. */
   lampAt(x: number, y: number): boolean;
+  /** Present: a press at this point is on a handle of the picked light (an axis arrow, the aim ring, a marker); true begins that drag. */
+  handlePress(x: number, y: number): boolean;
+  /** Present: the pointer of a handle drag moved. */
+  handleMove(x: number, y: number): void;
+  /** Present: the pointer of a handle drag is up. */
+  handleRelease(): void;
   /** Arrow keys: turntable step around the subject (degrees). */
   orbitY(deltaDeg: number): void;
   /**
@@ -483,6 +489,8 @@ export class InputShell {
   private lightPointer = -1;
   /** The pointer dragging a spot light's lamp in Present, and where it was last. */
   private lampPointer = -1;
+  /** The pointer dragging a handle of the picked light (LightHandles), and none when -1. */
+  private handlePointer = -1;
   private lampX = 0;
   private lampY = 0;
   /** Where the light drag measures from: set by the press (or the first move after L went down), NaN until then. */
@@ -1861,6 +1869,20 @@ export class InputShell {
    * the model does.
    */
   private presentPress(e: PointerEvent): void {
+    // A press on a handle of the picked light is that handle's drag, whatever the pointer, ahead of the lamp and the view.
+    if (!this.lKeyHeld && this.handlePointer === -1 && this.lampPointer === -1 && this.hooks.handlePress(e.clientX, e.clientY)) {
+      this.handlePointer = e.pointerId;
+      // The pointer stays with the view until it is up, even if it passes over a panel on the way.
+      try {
+        this.container.setPointerCapture(e.pointerId);
+      } catch {
+        /* a pointer that is already gone */
+      }
+      this.verdict?.(`light handle drag ${e.pointerType}`);
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
     // A press on a spot light's lamp drags that light (the same swing as hold-L), whatever the pointer.
     if (!this.lKeyHeld && this.lampPointer === -1 && this.hooks.lampAt(e.clientX, e.clientY)) {
       this.lampPointer = e.pointerId;
@@ -1889,6 +1911,12 @@ export class InputShell {
   private readonly onPointerMove = (e: PointerEvent): void => {
     if (this.held) return;
     if (e.pointerType === 'pen') this.lastPenAt = performance.now();
+    if (this.handlePointer === e.pointerId) {
+      this.hooks.handleMove(e.clientX, e.clientY);
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
     if (this.lampPointer === e.pointerId) {
       this.hooks.moveKeyLight((e.clientX - this.lampX) * KEY_DRAG_DEG_PER_PX, -(e.clientY - this.lampY) * KEY_DRAG_DEG_PER_PX);
       this.lampX = e.clientX;
@@ -2083,6 +2111,13 @@ export class InputShell {
   private readonly onPointerUp = (e: PointerEvent): void => {
     if (this.held) return;
     if (e.pointerType === 'pen') this.lastPenAt = performance.now();
+    if (this.handlePointer === e.pointerId) {
+      this.handlePointer = -1;
+      this.hooks.handleRelease();
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
     if (this.lampPointer === e.pointerId) {
       this.lampPointer = -1;
       e.preventDefault();
@@ -2908,6 +2943,10 @@ export class InputShell {
   /** Window lost focus: every held-key mode ends, since no keyup will come. */
   private readonly onWindowBlur = (): void => {
     if (this.adjust) this.endAdjust();
+    if (this.handlePointer !== -1) {
+      this.handlePointer = -1;
+      this.hooks.handleRelease();
+    }
     // Controls ends the camera drag on blur too; the orbit is over.
     if (this.orbitPointer !== -1) {
       this.orbitPointer = -1;

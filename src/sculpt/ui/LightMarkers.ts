@@ -6,11 +6,11 @@ import type { AnyLightId } from '../../viewer/Lighting';
 export const MARKERS_AFTER_PICK_MS = 1500;
 
 /** Where a marker sits from the subject's centre, in the subject's radii. */
-const REACH = 1.3;
+export const MARKER_REACH = 1.3;
 const DISC = 9;
 const RAY = 30;
 /** The markers never leave this margin of the view, so a light behind the subject still shows. */
-const MARGIN = 20;
+export const MARKER_MARGIN = 20;
 const QUIET = '#a3a3a3';
 const HALO = 'rgba(0, 0, 0, 0.35)';
 
@@ -133,11 +133,11 @@ export class LightMarkers {
     for (const l of order) {
       if (!l.enabled) continue;
       this.viewer.lighting.directionOf(l.id, this.dir);
-      const world = this.dir.multiplyScalar(radius * REACH).add(this.centre);
+      const world = this.dir.multiplyScalar(radius * MARKER_REACH).add(this.centre);
       const raw = this.project(world, r);
       if (!raw || !middle) continue;
-      const x = Math.min(r.left + r.width - MARGIN, Math.max(r.left + MARGIN, raw[0]));
-      const y = Math.min(r.top + r.height - MARGIN, Math.max(r.top + MARGIN, raw[1]));
+      const x = Math.min(r.left + r.width - MARKER_MARGIN, Math.max(r.left + MARKER_MARGIN, raw[0]));
+      const y = Math.min(r.top + r.height - MARKER_MARGIN, Math.max(r.top + MARKER_MARGIN, raw[1]));
       const colour = l.id === picked ? orange : quiet;
       // The short line toward the subject.
       const dx = middle[0] - x;

@@ -176,6 +176,7 @@ The size and strength keys, symmetry, the mask, undo and redo, subdivision and t
 | `G` | Cycle the ground |
 | `L`, held while dragging | Move the key light (in Present, the light picked with `1`, `2` or `3`) |
 | `1`, `2`, `3` in Present | Pick the key, fill or rim light for `L` |
+| Drag a light's handle in Present | Move the picked light; `Ctrl+Z` undoes it |
 
 ## Changelog
 
@@ -184,6 +185,8 @@ The size and strength keys, symmetry, the mask, undo and redo, subdivision and t
 - The gallery's New scene choice now reads "Sculpt and paint, starting from a shape or a base mesh."
 - **The full Material panel in Present.** Present's Material tab has the same Surface section as Sculpt and Paint (the material, Albedo, Roughness, Metalness, Clear coat and Subsurface), so you can tune the material while you light and frame.
 - **The HDRI background in orthographic.** It is drawn through the lens you had before switching, looking the same way, so it looks as it does in perspective instead of a few blurry pixels of the picture spread over the view.
+- **Move a light by grabbing it in Present.** The picked light shows handles in the view. A spot has three arrows at its lamp, each moving the lamp along one axis, and a ring at its aim point that drags the aim; the cone follows as you drag. Key, Fill and Rim show their marker with a ring, and dragging it turns the light round the model, the marker following the pen. Each drag is one undo step (**Ctrl+Z** now works in Present), the Lighting tab follows, and a locked camera does not stop it. They are never in a saved image.
+- **Double-tap to focus in Present.** A double-tap (double-click with a mouse) on the model sets the depth of field's focus there, as in the viewer. It does nothing on a light's handle or lamp, and Sculpt still ignores it. A camera keeps its place and lens, not its focus, so the focus stays part of the look.
 
 ### v0.7.36
 

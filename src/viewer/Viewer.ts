@@ -2255,18 +2255,15 @@ export class Viewer {
   focusAtPointer(clientX: number, clientY: number): boolean {
     if (!this.dofAvailable()) return false;
     const rect = this.renderer.domElement.getBoundingClientRect();
-    this.pickNdc.set(
-      ((clientX - rect.left) / rect.width) * 2 - 1,
-      -((clientY - rect.top) / rect.height) * 2 + 1,
-    );
-    this.picker.setFromCamera(this.pickNdc, this.camera);
-    const hit = this.picker.intersectObject(this.display, false)[0];
+    // The surface under the pointer as an editor reads it (Sculpt's own meshes), else the viewer's own.
+    const hit = this.surfaceUnder({ x: clientX, y: clientY });
     if (!hit) return false;
-    this.dofFocusPoint = hit.point.clone();
+    this.dofFocusPoint = hit.clone();
     this.invalidate();
     if (!this.dofEnabled) this.setDoF({ enabled: true });
     this.updateDofFocus(); // apply this frame, not next
     this.flashReticle(clientX - rect.left, clientY - rect.top);
+    this.onDofChange?.(); // the Camera tab's focus row follows
     return true;
   }
 
@@ -4471,6 +4468,8 @@ export class Viewer {
    */
   /** Sculpt mode turns the double-tap focus off: two quick dabs are strokes. */
   tapToFocus = true;
+  /** A double-tap here is not a focus request (Present: on a light's handle or a lamp). */
+  tapFocusVeto: ((clientX: number, clientY: number) => boolean) | null = null;
 
   private readonly onTapEnd = (e: PointerEvent): void => {
     this.activeTouches.delete(e.pointerId);
@@ -4492,6 +4491,7 @@ export class Viewer {
       dx * dx + dy * dy <= DOUBLE_TAP_DIST * DOUBLE_TAP_DIST;
     if (isDouble) {
       this.lastTapTime = -1; // consume — a third tap starts fresh
+      if (this.tapFocusVeto?.(this.tapStartX, this.tapStartY)) return;
       e.preventDefault(); // suppress the synthesised click / double-tap zoom
       if (this.focusAtPointer(this.tapStartX, this.tapStartY)) {
         navigator.vibrate?.(15); // haptic confirm where supported (ignored on iOS)
