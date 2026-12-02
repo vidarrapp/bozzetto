@@ -360,6 +360,8 @@ export class ReferenceBoard {
     this.emit();
     this.dirty = false;
     window.clearTimeout(this.saveTimer);
+    // A write under way lands first, so it cannot undo the erase.
+    await this.writing;
     await this.erase(keyCurrent(this.scope));
   }
 
@@ -448,9 +450,21 @@ export class ReferenceBoard {
     this.saveTimer = window.setTimeout(() => void this.flush(), 400);
   }
 
-  /** Write what changed. The pictures are small; the whole board goes in one put per key. */
-  async flush(): Promise<void> {
+  /** The writes under way, one after another: a later write never lands before an earlier one. */
+  private writing: Promise<void> = Promise.resolve();
+
+  /**
+   * Write what changed. The pictures are small; the whole board goes in one put per key. Writes run
+   * one at a time, each taking the board as it is when its turn comes, and this resolves only when
+   * everything asked for so far has landed (a write already under way is waited for, not skipped).
+   */
+  flush(): Promise<void> {
     window.clearTimeout(this.saveTimer);
+    this.writing = this.writing.then(() => this.write());
+    return this.writing;
+  }
+
+  private async write(): Promise<void> {
     if (!this.dirty) return;
     this.dirty = false;
     if (!mayStore()) return;
