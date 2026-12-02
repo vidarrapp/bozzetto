@@ -41,7 +41,7 @@ professional apps solve the same problems.
 - The split of the four panels: Scene and Model on the left (what is in
   the scene, and the selected object), Tool and Material on the right (how
   the tool behaves, how the surface looks); the look of the scene is Present's
-  Lighting, Camera and Render.
+  Scene, Camera, Lighting and Render.
 - Panels only as tall as their content, translucent, with the opacity as a
   preference.
 - The tool bar at the bottom centre, icon only, the active tool in orange.
@@ -136,27 +136,43 @@ no separate touch density. An earlier draft of this spec had one, with
   slider (click to jump). The brush sliders on the left edge have their own
   drag. Depth of field (Enabled, then Aperture and Focus) is part of the
   Camera panel's one section, not a section of its own.
-- **Three look panels** (owner call, 2026-11-17: Sculpt had too many tabs;
-  they replace the one Render panel). **Lighting**, **Camera** and **Render**
-  are Present's tabs at the left, in Sculpt's Present and in the Present
-  workspace; Sculpt and Armature have none. **Lighting**: Rig (the select,
-  grouped Built in and My rigs, reading Custom when the lights match none;
-  Save rig…, Import rig…, Manage in one row), Lights (Shadows, each light
-  with Enabled, Intensity, Azimuth, Elevation, Colour, Casts shadow and
-  Softness; under them one section for each spot light, Spot 1 and Spot 2, with
-  Enabled, Remove, Intensity, Colour, Position X, Y and Z, Aim X, Y and Z, Cone
-  angle, Penumbra, Casts shadow and Softness, and Add spot light while there
-  is room for one; Rotate rig) and Environment light (HDRI, Intensity, Rotation).
-  **Camera**: Projection (Perspective or Orthographic; `view.projection`, P),
-  Lens (greyed in Orthographic), Depth of field with Aperture and Focus. **Render**: Tone
-  (Tone mapping), Ambient occlusion (Model, Strength, Radius), Background and
-  ground (Background, Bg colour or Bg blur and Bg brightness, Ground, the
-  surface rows, Pedestal width, Floor offset), Developer with ?dev, and Reset
-  look at the foot, which puts all three back to the look the scene or project
-  opened with (in the viewer, the published look; the view stays, and a
-  visitor's changes are never saved). The public viewer and review mode have
-  the Lighting tab alone, at the right after Material, with the rig select and
-  no Save, Import or Manage. Material is never in these panels.
+- **Present's panels** (owner call, 2026-11-17: Sculpt had too many tabs; changed
+  2026-12-01). **Scene**, **Camera** and **Lighting** are Present's tabs at the
+  left, and **Material**, **Reference** and **Render** at the right, in Sculpt's
+  Present and in the Present workspace (Frames and Project come before Material
+  there); Sculpt and Armature have none of Camera, Lighting and Render.
+  **Scene** in Present is Sculpt's Scene panel for lights and cameras only. A
+  Lights group lists Key, Fill and Rim and the spot lights, each with an eye (on or
+  off, as the Lighting tab's On switch). A tap on a light row picks it: it is the
+  light L moves, the one the keys 1 to 5 pick (the same function,
+  `present.pickLight(id)`; the event `bozzetto:present-light` tells followers), the
+  one drawn as picked in the view, and the one the Lighting tab shows. The Cameras
+  group is Sculpt's (Working view, a row for each camera, the padlock; a tap looks
+  through it). Objects, calipers and the armature stay in view greyed and do not
+  answer a tap. **Create** there offers Spot light and Camera only; Spot light is
+  greyed, with its reason, once there are two. Delete or Backspace on a picked spot
+  light or camera takes it out, and undo brings it back (Key, Fill and Rim only turn
+  off). Under the list is **Background and ground** (Background, Bg colour or Bg
+  blur and Bg brightness, Ground, the surface rows, Pedestal width; Floor offset is
+  the Scene panel's own row in Sculpt's Present, and in the section in the Present
+  workspace). The Present workspace's Scene tab has the Lights group, Create (Spot
+  light) and that section; a frame project has no cameras or objects to list.
+  **Lighting**: at the top what applies to the whole rig, Rig (the select, grouped
+  Built in and My rigs, reading Custom when the lights match none; Save rig…, Import
+  rig…, Manage in one row), Lights (Shadows, Rotate rig) and Environment light (HDRI,
+  Intensity, Rotation); under them the picked light alone, with its name as the
+  heading (On, Intensity, Azimuth, Elevation, Colour, Casts shadow and Softness; a
+  spot has Remove, Intensity, Colour, Position X, Y and Z, Aim X, Y and Z, Cone angle,
+  Penumbra, Casts shadow and Softness). There is no Add spot light: Create in the
+  Scene tab makes the spots. **Camera**: Projection (Perspective or Orthographic;
+  `view.projection`, P), Lens (greyed in Orthographic), Depth of field with Aperture
+  and Focus. **Render**: first what Output held (Image with Save image, Turntable with its format, size and Save turntable; in the Present workspace Reel and Image), then Tone (Tone mapping), Ambient occlusion (Model, Strength,
+  Radius), Developer with ?dev, and Reset look at the foot, which puts everything
+  back to the look the scene or project opened with, the background and ground
+  included (in the viewer, the published look; the view stays, and a visitor's
+  changes are never saved). The public viewer and review mode have the Lighting tab
+  alone, at the right after Material, with every light's rows, Add spot light, the
+  rig select and no Save, Import or Manage. Material is never in these panels.
 - **The environment background.** With Background on HDRI the picture is drawn
   apart from the scene, sharp, and blurred as a picture: **Bg blur** (0 to 1,
   `environment.blur`) is the sigma of a Gaussian, 0 the sharp picture, smooth
@@ -215,7 +231,28 @@ no separate touch density. An earlier draft of this spec had one, with
   (beginCapture, beginStills, renderForReadback), so no saved image, turntable
   or thumbnail holds them. A press (any pointer) within 28 px of a lamp that
   the subject's bounds do not hide picks that spot and drags it as hold-L does,
-  0.5 degrees a pixel, round its aim at its distance; the aim stays. A spot's
+  0.5 degrees a pixel, round its aim at its distance; the aim stays.
+  **Light handles** (src/sculpt/ui/LightHandles.ts) are drawn for the picked light
+  in Present, when it is on and L is not held, on their own 2D canvas like the
+  markers (no render pass, no shader, in no saved picture): a spot has three
+  arrows at its lamp along its own X, Y and Z (the Lighting tab's axes, turned by
+  Rotate rig; one seen end on is left out) and a ring with a cross at its aim; Key,
+  Fill and Rim have their marker, ringed. Each is a 44 px target (the arrow's
+  whole length). A press on one is the input shell's first call in Present, ahead
+  of the lamp and the view, whatever the pointer and with the camera locked: an
+  arrow moves the lamp along its axis only (the nearest point of the axis to the
+  pointer's ray), the ring moves the aim in the plane across the view, a marker
+  turns the light so that its direction from the model's centre is toward the pen
+  (the sphere the markers sit on; elevation held to -20..90 as hold-L holds it).
+  The one being dragged is orange, the rest `--bz-text`. A drag is one undo step
+  (StateCustom, with Ctrl+Z and Ctrl+Shift+Z answering in Present), the Lighting
+  tab follows about every 120 ms and after, and the look is stored as a slider
+  change is. A double-tap on a handle or a lamp does not set focus.
+  **Double-tap to focus** (Viewer.tapToFocus) is on in Present (it is off in
+  Sculpt, where two dabs are strokes): a double-tap or double-click on the model
+  sets the depth of field's focus point and turns it on, and the Camera tab's
+  focus row follows. Cameras keep place, target, lens and projection, not focus,
+  so the focus is the look's. A spot's
   shadow goes through the same tier (a map of 1024 on high and medium, none on
   low, where the Casts shadow row says so), softness, bias and blur samples as
   the others', and its map is drawn only when something it sees changes: the
@@ -226,12 +263,18 @@ no separate touch density. An earlier draft of this spec had one, with
   put as the view turns); under
   Fast frames a change waits for every other frame during a stroke or a move.
   **Cavity**, Sculpt's form shading, is a switch on the Material tab's Display
-  section with Strength and Radius under it. It darkens hollows only (a crease,
+  section with Strength, Radius and Softness under it (defaults 1, 8 px and 0.3). It darkens hollows only (a crease,
   a pore, an inner corner), found on the depth alone at two sizes (Radius
   and about 2.5 times it, the larger one lightly), and never a silhouette: a pixel beside an
   edge that stands out in front of it or falls away behind it reads nothing,
   nor does a smooth, flat or faceted surface. Radius is in pixels of the
-  working view, so a Present image of any size shows the same.
+  working view, so a Present image of any size shows the same. Softness
+  (0 to 1) softens the shading itself: the term is drawn to a target of its
+  own and blurred along each axis over a width that follows Softness and
+  Radius, each sample counted only where its depth is on the pixel's own
+  surface, so nothing spreads over an edge. At 0 the blur is skipped and the
+  shading is the unblurred term. A look saves Strength, Radius and Softness; one saved without Softness loads
+  with 0.
 - **Hotkey guide per workspace.** The guide (H) is drawn from the keymap for the
   workspace the page is in: Armature, Sculpt, Paint and Present each have a
   title ("Present hotkeys") and a table, and it redraws when the workspace
@@ -387,7 +430,7 @@ place, each only where the place has it.
 - Material panel
 - Tool panel
 - Reference panel
-- Lighting, Camera and Render panels (in Present)
+- Scene, Camera, Lighting and Render panels (in Present)
 - Move light
 - Hide interface
 
@@ -517,12 +560,14 @@ document itself scrolls, and there is no CSS switch to turn that off.
   Sculpt: left Scene, Model, Layers; right Tool, Material, Reference.
   Armature: left Armature; right Material, Reference (the page's own, the
   same as in Sculpt and Paint). Present from Sculpt:
-  left Lighting, Camera, Render; right Material, Output. The Present
-  workspace (owner): left Lighting, Camera, Render; right Frames, Project,
-  Material, Output. The viewer and review mode: right Material, Lighting,
+  left Scene, Camera, Lighting; right Material, Reference, Render (owner call,
+  2026-12-01; Render holds what Output did, at its top, and there is no Output
+  tab). The Present
+  workspace (owner): left Scene, Camera, Lighting; right Frames, Project,
+  Material, Render (the page has no Reference panel, so none there). The viewer and review mode: right Material, Lighting,
   nothing at the left. The View menu lists the panels in this order (in
   Sculpt, the set that is showing). One panel is open per side.
-- **Save image** has one button, in Present's Output panel. Publish, in the
+- **Save image** has one button, at the top of Present's Render panel. Publish, in the
   strip, stays Present's one orange main action. The
   bar along the bottom holds the turntable's play and Speed only. The
   viewer's and the published Present's transport shortens, evenly, while a
@@ -591,7 +636,7 @@ copy, an imported model, File > New scene, File > Open, Open recent and
 Create > New scene) ends it, except opening the project that is on the
 device already. A scene file or project does not carry an armature.
 
-**What a question about work in progress asks on (0.7.37).** Making or
+**What a question about work in progress asks on (0.7.38).** Making or
 opening another scene asks only when something would be lost. The scene is
 safe when it is its project's as saved with nothing edited since, or was
 written to a .bozz file with nothing edited since (the autosave records both:
@@ -601,7 +646,7 @@ upload's copy still waiting, and an armature no project holds are the work to
 lose. In Sculpt the same measure is File > New scene, Open and Open recent
 (edits since a save or an open, or an armature no project holds).
 
-**One project, one card (0.7.37).** A scene that is a library project is one
+**One project, one card (0.7.38).** A scene that is a library project is one
 card in the gallery whichever copies hold it (the autosave, the device's copy,
 the project), under the name the project has now. When the autosave has edits
 the project lacks, that card carries the In progress badge and the line
@@ -1295,7 +1340,7 @@ when it is left, `paint=1` as before).
   one a side), on the device (`bz.panels.sculpt`, `.paint`, `.present`).
   Entering opens what it last had and puts the other's away. First visit:
   Sculpt as it always began; Paint with Layers at the left and Tool at the
-  right; Present with Output at the right and nothing at the left. Present of
+  right; Present with Render at the right and nothing at the left. Present of
   a published project (the owner's Frames and Project tabs) is another page
   with its own memory in the page only; it does not share Present's.
 - **Tool.** Paint comes back to the paint tool it last had (kept on the

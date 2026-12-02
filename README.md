@@ -176,6 +176,7 @@ The size and strength keys, symmetry, the mask, undo and redo, subdivision and t
 | `G` | Cycle the ground |
 | `L`, held while dragging | Move the key light (in Present, the light picked with `1`, `2` or `3`) |
 | `1`, `2`, `3` in Present | Pick the key, fill or rim light for `L` |
+| Drag a light's handle in Present | Move the picked light; `Ctrl+Z` undoes it |
 
 ## Changelog
 
@@ -185,8 +186,20 @@ The size and strength keys, symmetry, the mask, undo and redo, subdivision and t
 - **Delete the armature.** Tap the armature's row in the Scene panel, then its trash can, or press Delete with the row marked. It asks first, and Undo brings it back as it was. The scene saves without it, and a reload has none.
 - **One project, one card, one name.** A scene saved to the library, the copy of it on this device and the project in the gallery are one card under the name it was saved with, and a rename in the library reaches the scene on this device. If you have edited it since the save, the card says the latest is on this device and opens that copy. The armature card says "the latest pose is on this device" only when it is true.
 - **Fewer questions about work in progress.** Making or opening another scene asks only when something would be lost: edits since the last save to the library or to a file, or an armature no project holds as it stands. A scene saved with nothing changed since asks nothing.
+
+### v0.7.37
+
+- The gallery's New scene choice now reads "Sculpt and paint, starting from a shape or a base mesh."
 - **The full Material panel in Present.** Present's Material tab has the same Surface section as Sculpt and Paint (the material, Albedo, Roughness, Metalness, Clear coat and Subsurface), so you can tune the material while you light and frame.
 - **The HDRI background in orthographic.** It is drawn through the lens you had before switching, looking the same way, so it looks as it does in perspective instead of a few blurry pixels of the picture spread over the view.
+- **Move a light by grabbing it in Present.** The picked light shows handles in the view. A spot has three arrows at its lamp, each moving the lamp along one axis, and a ring at its aim point that drags the aim; the cone follows as you drag. Key, Fill and Rim show their marker with a ring, and dragging it turns the light round the model, the marker following the pen. Each drag is one undo step (**Ctrl+Z** now works in Present), the Lighting tab follows, and a locked camera does not stop it. They are never in a saved image.
+- **Double-tap to focus in Present.** A double-tap (double-click with a mouse) on the model sets the depth of field's focus there, as in the viewer. It does nothing on a light's handle or lamp, and Sculpt still ignores it. A camera keeps its place and lens, not its focus, so the focus stays part of the look.
+- **No line along the edge of the shadow ground.** With the ground set to Shadow only, a spot light's shadow no longer shows a thin dark line where the shadow region meets the edge of the ground. The shadow ground is also about three quarters wider than before, and every light's shadow on it thins out smoothly over its outer part, so a long shadow dies away instead of stopping at a hard line. Shadows near the model are as they were.
+- **Softness for the cavity.** A new row under Radius, from 0 to 1, makes the cavity shading itself softer: smoother gradients across a crease and fewer speckles, while a crease still reads where it is. At 0 it looks as it did, so a saved look without it is unchanged. The shading is drawn to a small target of its own and blurred a little along each axis, never across the edge of a form, so no halo comes of it. Strength now starts at 1 (it was 0.9) and Softness at 0.3; a saved look keeps its own Strength and Radius.
+- **Present's panels.** At the left, Scene, Camera and Lighting; at the right, Material, Reference and Render (the Present workspace for a project: Frames, Project, Material, Render). Output is gone: Render starts with Save image, the turntable and the reel, then Tone and Ambient occlusion.
+- **A Scene tab in Present.** It lists the lights (Key, Fill, Rim and any spot lights, each with an eye) and the cameras; a tap on a light picks it, the same pick as the keys 1 to 5. Objects show greyed. Create there makes a spot light or a camera, and Delete takes a picked spot light or camera out; undo brings it back.
+- **Lighting shows one light.** The Lighting tab keeps the rig, shadows and environment at the top and shows the rows of the picked light under its name. Add spot light is gone from it (Create does it).
+- **Background and ground move to the Scene tab** in Present. Render keeps Tone and Ambient occlusion.
 
 ### v0.7.36
 

@@ -93,19 +93,19 @@ export const suites = {
     await go(page, 'Present');
     const firstPresentMs = Date.now() - t0;
     const firstPresent = grew(c0, await counters(page));
-    t.eq(await openIds(page), 'output', 'Present, the first time: Output at the right and nothing at the left');
+    t.eq(await openIds(page), 'render', 'Present, the first time: Render at the right and nothing at the left');
     await page.screenshot({ path: `${SHOTS}/present-first.png` });
     asks.push(await asking(page));
 
     // Lighting is opened here; Sculpt comes back as it was; Present reopens Lighting.
     await setPanel(page, 'lighting', true);
-    t.eq(await openIds(page), 'lighting,output', 'Present: Lighting opened, Output still at the right');
+    t.eq(await openIds(page), 'lighting,render', 'Present: Lighting opened, Render still at the right');
     await page.screenshot({ path: `${SHOTS}/present-lighting.png` });
     await go(page, 'Sculpt');
     t.eq(await openIds(page), 'scene,sculpt', 'back in Sculpt with its own panels (Lighting is put away)');
     asks.push(await asking(page));
     await go(page, 'Present');
-    t.eq(await openIds(page), 'lighting,output', 'Present reopens Lighting (and Output) as it was left');
+    t.eq(await openIds(page), 'lighting,render', 'Present reopens Lighting (and Render) as it was left');
     await setPanel(page, 'camera', true);
     await setPanel(page, 'material', true);
     t.eq(await openIds(page), 'camera,material', 'Camera and Material took their sides over');

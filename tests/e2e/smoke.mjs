@@ -859,7 +859,7 @@ const sliderRow = (page, panel, label, nth = 0) =>
   page.evaluate(
     ([name0, caption, k]) => {
       // The look's rows are in Lighting or Camera; the panel is opened if another is up.
-      const name = name0 === 'Render' ? (['Focus', 'Aperture', 'Lens'].includes(caption) ? 'Camera' : ['Strength', 'Radius', 'Bg blur', 'Bg brightness'].includes(caption) ? 'Render' : 'Lighting') : name0;
+      const name = name0 === 'Render' ? (['Focus', 'Aperture', 'Lens'].includes(caption) ? 'Camera' : ['Bg blur', 'Bg brightness'].includes(caption) ? 'Scene' : ['Strength', 'Radius'].includes(caption) ? 'Render' : 'Lighting') : name0;
       const p = [...document.querySelectorAll('.panel')].find((el) => el.dataset.panel === name);
       if (name0 === 'Render' && p?.classList.contains('panel--collapsed')) p.querySelector('.panel__handle').click();
       const row = p && [...p.querySelectorAll('label.compact')].filter((r) => r.firstElementChild?.textContent === caption)[k];
@@ -907,7 +907,7 @@ const doubleTap = async (dev, at) => {
 
 /** The defaults the ranges suite and the AO suite expect (Viewer's DEFAULT_AO / DEFAULT_CAVITY, Environment's). */
 const AO_DEFAULT = { intensity: 1, radius: 0.3, radiusCm: 2 };
-const CAVITY_DEFAULT = { strength: 0.9, radius: 8, strengthMax: 2, radiusMin: 2, radiusMax: 12 };
+const CAVITY_DEFAULT = { strength: 1, radius: 8, softness: 0.3, strengthMax: 2, radiusMin: 2, radiusMax: 12 };
 /** The environment's intensity is in slider units: 1 is ENV_SCALE to the renderer (Environment). */
 const HDRI_DEFAULT = 1;
 const ENV_SCALE = 0.2;
@@ -3943,7 +3943,7 @@ export const suites = {
         const { session } = window.__sculpt;
         const panel = document.querySelector('.panel--scene');
         return {
-          rows: [...panel.querySelectorAll('.outliner__row')].map((r) => r.querySelector('.outliner__name')?.textContent ?? '(renaming)').join(','),
+          rows: [...panel.querySelectorAll('.outliner__row')].filter((r) => !r.closest('[hidden]')).map((r) => r.querySelector('.outliner__name')?.textContent ?? '(renaming)').join(','),
           active: session.activeName(),
           selected: session.getSelectedMeshes().map((m) => session.getMeshName(m)).sort().join(','),
           row: panel.querySelector('.outliner__row--active .outliner__name')?.textContent ?? null,
@@ -4115,7 +4115,8 @@ export const suites = {
     const layout = await page.evaluate(() => {
       const panel = document.querySelector('.panel--scene');
       // The empty scene's Create choices are the panel's other face, shown in place of these.
-      const order = [...panel.querySelector('.panel__body').children].map((c) => c.classList[0]).filter((c) => c !== 'outliner__empty');
+      // Present's own groups (lights, background) are in the panel but hidden in Sculpt.
+      const order = [...panel.querySelector('.panel__body').children].filter((c) => !c.hidden).map((c) => c.classList[0]).filter((c) => c !== 'outliner__empty');
       const probe = document.createElement('span');
       document.body.appendChild(probe);
       const rust = (v) => {
@@ -4255,7 +4256,7 @@ export const suites = {
         return {
           n: session.getMeshes().length,
           active: !!session.getMesh(),
-          rows: document.querySelectorAll('.panel--scene .outliner__row').length,
+          rows: [...document.querySelectorAll('.panel--scene .outliner__row')].filter((r) => !r.closest('[hidden]')).length,
           stats: document.querySelector('.bz-details [data-fact="name"]')?.textContent ?? '',
         };
       });
@@ -5858,7 +5859,7 @@ export const suites = {
     const dev = await devices(page);
     const empty = await emptySpot(page);
     t.ok(await openPanel(page, 'Render'), 'the Render panel opens');
-    const intensity = () => sliderRow(page, 'Render', 'Intensity');
+    const intensity = () => sliderRow(page, 'Render', 'Intensity', 1);
     let row = await intensity();
     t.ok(row && row.min === 0 && row.max === 5 && row.thumb === 3, `the key's Intensity runs 0..5 and sits at 3 (${row?.min}..${row?.max}, ${row?.thumb})`);
 
@@ -5941,7 +5942,7 @@ export const suites = {
     t.eq((await keyLight(page)).intensity, 4, 'and Enter applies what was typed');
     const viaKey = await page.evaluate(() => {
       const p = [...document.querySelectorAll('.panel')].find((el) => el.dataset.panel === 'Lighting');
-      const input = [...p.querySelectorAll('label.compact')].find((r) => r.firstElementChild?.textContent === 'Intensity').querySelector('input');
+      const input = [...p.querySelectorAll('label.compact')].filter((r) => r.firstElementChild?.textContent === 'Intensity')[1].querySelector('input');
       input.focus();
       input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
       const f = document.querySelector('.slider-field');
@@ -6251,7 +6252,7 @@ export const suites = {
   async sliderRanges(page, base, t) {
     await openSculpt(page, base, '&q=low');
     t.ok(await openPanel(page, 'Render'), 'the Render panel opens');
-    const light = await sliderRow(page, 'Render', 'Intensity');
+    const light = await sliderRow(page, 'Render', 'Intensity', 1);
     t.ok(light.min === 0 && light.max === 5 && light.step === 0.1, `a light's Intensity runs 0..5 (${light.min}..${light.max})`);
     const fresh = await page.evaluate(() => window.__bozzetto.environment.getState().intensity);
     await page.evaluate(() => {
@@ -6261,7 +6262,7 @@ export const suites = {
       sel.dispatchEvent(new Event('change'));
     });
     await page.waitForFunction(() => !!window.__bozzetto.scene.environment, null, { timeout: 30_000 });
-    const hdri = await sliderRow(page, 'Render', 'Intensity', 1);
+    const hdri = await sliderRow(page, 'Render', 'Intensity', 0);
     t.ok(
       hdri.shown && hdri.min === 0 && hdri.max === 2 && hdri.step === 0.01 && hdri.thumb === fresh && fresh === HDRI_DEFAULT,
       `the HDRI's Intensity runs 0..2 in hundredths, and a new environment starts at ${HDRI_DEFAULT} (${hdri.min}..${hdri.max} by ${hdri.step}, at ${hdri.thumb})`,
@@ -6296,8 +6297,8 @@ export const suites = {
       window.dispatchEvent(new CustomEvent('bozzetto:look-restored'));
     });
     const lit = await page.evaluate(() => ({ key: window.__bozzetto.lighting.state().find((l) => l.id === 'key').intensity, env: window.__bozzetto.scene.environmentIntensity }));
-    const keyRow = await sliderRow(page, 'Render', 'Intensity', 0);
-    const envRow = await sliderRow(page, 'Render', 'Intensity', 1);
+    const keyRow = await sliderRow(page, 'Render', 'Intensity', 1);
+    const envRow = await sliderRow(page, 'Render', 'Intensity', 0);
     t.ok(
       lit.key === 7 && Math.abs(lit.env - 2.6 * ENV_SCALE) < 1e-12,
       `a saved look past the new travel renders as saved (key ${lit.key}, HDRI ${lit.env}, 2.6 on the slider's scale)`,
@@ -6346,7 +6347,7 @@ export const suites = {
       }, value);
     let s = await state();
     t.ok(
-      !s.ao.enabled && s.cav.strength === CAVITY_DEFAULT.strength && s.cav.radius === CAVITY_DEFAULT.radius && (await model()) === 'cavity',
+      !s.ao.enabled && s.cav.strength === CAVITY_DEFAULT.strength && s.cav.radius === CAVITY_DEFAULT.radius && s.cav.softness === CAVITY_DEFAULT.softness && (await model()) === 'cavity',
       `sculpt mode starts on the cavity at its defaults (${s.cav.strength}, ${s.cav.radius} px)`,
     );
     t.ok(s.ao.intensity === AO_DEFAULT.intensity && s.ao.radiusCm === AO_DEFAULT.radiusCm, `GTAO waits at strength ${s.ao.intensity}, radius ${s.ao.radiusCm} cm`);
@@ -6524,9 +6525,15 @@ export const suites = {
       const dev = await devices(owner);
       await owner.keyboard.press('3'); // Standard clay
       const [cx, cy] = await screenOf(owner, 'Sphere');
+      // Where it was left covers the middle of the view at this size: put it clear to the right of the sphere.
+      const grab = await title();
+      await owner.mouse.move(...grab);
+      await owner.mouse.down();
+      await owner.mouse.move(grab[0] + 240, grab[1], { steps: 5 });
+      await owner.mouse.up();
       const path = line([cx - 70, cy], [cx + 70, cy + 10]);
       const ends = [await probe(owner, path[0]), await probe(owner, path[path.length - 1])];
-      t.ok(ends.every((p) => p.canvas && p.hit), 'the test stroke runs over the sphere, clear of the window');
+      t.ok(ends.every((p) => p.canvas && p.hit), `the test stroke runs over the sphere, clear of the window (${JSON.stringify(ends)}, window ${showRect((await publishState(owner)).rect)}, sphere ${cx},${cy})`);
       const sum = await meshSum(owner);
       const strokes = await strokeCount(owner);
       await dev.penDrag(path);
@@ -7221,10 +7228,10 @@ export const suites = {
       sel.dispatchEvent(new Event('change'));
     });
     await page.waitForFunction(() => !!window.__bozzetto.scene.environment, null, { timeout: 30_000 });
-    const intensity = await sliderRow(page, 'Render', 'Intensity', 1);
+    const intensity = await sliderRow(page, 'Render', 'Intensity', 0);
     const plate = await sliderRow(page, 'Render', 'Bg brightness');
     const order = await page.evaluate(() => {
-      const p = [...document.querySelectorAll('.panel')].find((el) => el.dataset.panel === 'Render');
+      const p = [...document.querySelectorAll('.panel')].find((el) => el.dataset.panel === 'Scene');
       const row = [...p.querySelectorAll('label.compact')].find((r) => r.firstElementChild?.textContent === 'Bg brightness');
       return row?.previousElementSibling?.firstElementChild?.textContent ?? null;
     });
@@ -7234,7 +7241,7 @@ export const suites = {
       page.evaluate(
         ([c, k, v]) => {
           // Intensity is the HDRI's, in Lighting; Bg brightness is in Render.
-          const p = [...document.querySelectorAll('.panel')].find((el) => el.dataset.panel === (c === 'Intensity' ? 'Lighting' : 'Render'));
+          const p = [...document.querySelectorAll('.panel')].find((el) => el.dataset.panel === (c === 'Intensity' ? 'Lighting' : 'Scene'));
           const input = [...p.querySelectorAll('label.compact')].filter((r) => r.firstElementChild?.textContent === c)[k].querySelector('input');
           input.value = String(v);
           input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -7244,7 +7251,7 @@ export const suites = {
     await slide('Bg brightness', 0, 1.5);
     e = await env();
     t.ok(e.plate === 1.5 && e.light === HDRI_DEFAULT * ENV_SCALE, `the plate brightens on its own slider, the light as it was (${showEnv(e)})`);
-    await slide('Intensity', 1, 0.5);
+    await slide('Intensity', 0, 0.5);
     e = await env();
     t.ok(e.light === 0.5 * ENV_SCALE && e.plate === 1.5, `and the light dims on Intensity, the plate as it was (${showEnv(e)})`);
 
@@ -7292,7 +7299,7 @@ export const suites = {
       );
     }
     const shown = {
-      intensity: await sliderRow(page, 'Render', 'Intensity', 1),
+      intensity: await sliderRow(page, 'Render', 'Intensity', 0),
       plate: await sliderRow(page, 'Render', 'Bg brightness'),
     };
     t.ok(Math.abs(shown.intensity.thumb - 2) < 1e-9 && shown.intensity.readout === '8.50' && shown.plate.thumb === 1.7, `the panel shows the converted values (Intensity pinned at 2 reading ${shown.intensity.readout}, plate ${shown.plate.thumb})`);

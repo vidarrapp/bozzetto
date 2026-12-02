@@ -333,6 +333,9 @@ export class MaterialControls {
         unit: ' px',
       }),
     );
+    host.appendChild(
+      compactRange('Softness', 0, 1, 0.05, cav.softness, (v) => this.viewer.setSculptAO({ softness: v }), { limits: FRACTION }),
+    );
   }
 
   /** Re-sync controls that hotkeys can change (material mode, matcap, shading, wireframe). */

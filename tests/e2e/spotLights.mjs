@@ -469,22 +469,39 @@ export const suites = {
     t.eq(await page.evaluate(() => window.__bozzetto.scene.children.filter((o) => o.isSpotLight).length), 0, 'and its light is out of the scene');
     t.eq(await page.evaluate(() => window.__bozzetto.lamps.shownIds().length), 0, 'and its lamp with it');
 
-    // --- the Lighting tab ------------------------------------------------------------------------------------
-    const addBtn = await page.evaluate(() => !![...document.querySelectorAll('.panel--lighting button')].find((b) => b.textContent === 'Add spot light'));
-    t.ok(addBtn, 'the Lighting tab has "Add spot light"');
-    await btn('Add spot light');
+    // --- the Lighting tab and the Scene tab's Create -------------------------------------------------------
+    // (Present's Lighting tab has no Add spot light any more: Create in the Scene tab makes the spots, and the
+    // Lighting tab shows the rows of the picked light only.)
+    t.ok(await page.evaluate(() => ![...document.querySelectorAll('.panel--lighting button')].some((b) => b.textContent === 'Add spot light')), 'the Lighting tab has no "Add spot light" in Present');
+    await tapTab(page, 'panel--scene');
+    const create = async (what) => {
+      await page.evaluate(() => document.querySelector('.panel--scene .outliner__btn').click());
+      await page.waitForFunction(() => !document.querySelector('[data-role=present-create-menu]').hidden, null, { timeout: 5000 });
+      await page.evaluate((r) => document.querySelector(`[data-role=present-create-menu] [data-role=${r}]`).click(), what);
+    };
+    await create('create-spot');
+    await page.waitForFunction(() => window.__bozzetto.lighting.hasSpot('spot1'), null, { timeout: 5000 });
+    await tapTab(page, 'panel--lighting');
     await page.waitForSelector('.panel--lighting .light[data-light="spot1"]', { timeout: 5000 });
     const rows = await page.evaluate(() =>
       [...document.querySelectorAll('.panel--lighting .light[data-light="spot1"] label span:first-child, .panel--lighting .light[data-light="spot1"] label.checkbox > span')].map((e) => e.textContent),
     );
-    t.eq(rows.join('|'), 'Spot 1|Intensity|Colour|Position X|Position Y|Position Z|Aim X|Aim Y|Aim Z|Cone angle|Penumbra|Casts shadow|Softness', 'a spot section has its rows');
+    t.eq(rows.join('|'), 'On|Intensity|Colour|Position X|Position Y|Position Z|Aim X|Aim Y|Aim Z|Cone angle|Penumbra|Casts shadow|Softness', 'a spot has its rows, under its name');
     await page.screenshot({ path: `${SHOTS}/spotlights-tab.png` });
-    await btn('Add spot light');
-    await page.waitForSelector('.panel--lighting .light[data-light="spot2"]', { timeout: 5000 });
-    t.ok(await page.evaluate(() => ![...document.querySelectorAll('.panel--lighting button')].some((b) => b.textContent === 'Add spot light')), 'with two spots there is no Add button');
-    await page.evaluate(() => document.querySelector('.panel--lighting .light[data-light="spot1"] [data-role=spot-remove]').click());
-    await page.waitForFunction(() => !document.querySelector('.panel--lighting .light[data-light="spot1"]'), null, { timeout: 5000 });
-    t.ok(await page.evaluate(() => window.__bozzetto.lighting.spotCount() === 1 && window.__bozzetto.lighting.hasSpot('spot2')), 'Remove takes that spot out and leaves the other');
+    await tapTab(page, 'panel--scene');
+    await create('create-spot');
+    await page.waitForFunction(() => window.__bozzetto.lighting.hasSpot('spot2'), null, { timeout: 5000 });
+    await page.evaluate(() => document.querySelector('.panel--scene .outliner__btn').click());
+    await page.waitForFunction(() => !document.querySelector('[data-role=present-create-menu]').hidden, null, { timeout: 5000 });
+    t.ok(await page.evaluate(() => document.querySelector('[data-role=present-create-menu] [data-role=create-spot]').disabled), 'with two spots, Spot light in Create is greyed');
+    await page.evaluate(() => document.querySelector('.panel--scene .outliner__btn').click());
+    // Delete takes the picked spot (spot 2, the one just made), and undo brings it back.
+    await page.keyboard.press('Delete');
+    await page.waitForFunction(() => !window.__bozzetto.lighting.hasSpot('spot2'), null, { timeout: 5000 });
+    t.ok(await page.evaluate(() => window.__bozzetto.lighting.spotCount() === 1 && window.__bozzetto.lighting.hasSpot('spot1')), 'Delete takes the picked spot out and leaves the other');
+    await page.evaluate(() => window.__sculpt.session.undo());
+    t.ok(await page.evaluate(() => window.__bozzetto.lighting.hasSpot('spot2')), 'and undo brings it back');
+    await page.evaluate(() => window.__bozzetto.lighting.removeSpot('spot2'));
 
     t.eq(errors.join('\n'), '', 'no page errors');
   },

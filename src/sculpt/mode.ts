@@ -53,6 +53,9 @@ import { ModelsView } from '../library/TileViews';
 import { MeasureOverlay } from './ui/MeasureOverlay';
 import { LightMarkers } from './ui/LightMarkers';
 import type { AnyLightId } from '../viewer/Lighting';
+import { LIGHT_NAMES, LIGHT_ORDER, LIGHT_PICK_EVENT, LIGHTS_CHANGED_EVENT, announceLightsChanged, isSpotId, pickedLight, setPickedLight } from '../ui/presentLights';
+import { LightHandles } from './ui/LightHandles';
+import type { LightPose } from '../viewer/Lighting';
 import { BrushSliders } from './ui/BrushSliders';
 import { ScenePanel } from './ui/ScenePanel';
 import { ScaleBanner, sceneSubjects } from './ui/SetScale';
@@ -1029,10 +1032,12 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
   let measureOverlay: MeasureOverlay | null = null;
   // Present's light markers (LightMarkers): while L moves a light, and for a moment after 1, 2 or 3 picks one.
   let lightMarkers: LightMarkers | null = null;
-  // Which light Present's L moves: Key when Present is entered, 1, 2 and 3 pick (Present only).
-  const LIGHT_ORDER: AnyLightId[] = ['key', 'fill', 'rim', 'spot1', 'spot2'];
-  const LIGHT_NAMES: Record<AnyLightId, string> = { key: 'Key', fill: 'Fill', rim: 'Rim', spot1: 'Spot 1', spot2: 'Spot 2' };
-  let presentLight: AnyLightId = 'key';
+  // Which light Present's L moves: Key when Present is entered; the keys 1 to 5 and a tap on a Scene row or a lamp pick (Present only).
+  // The pick itself is kept in ui/presentLights, where the Lighting tab and the Scene tab read it.
+  // The handles of the picked light (LightHandles): arrows and an aim ring on a spot, the marker of Key, Fill and Rim.
+  let lightHandles: LightHandles | null = null;
+  let handleSyncAt = 0;
+  const HANDLE_SYNC_MS = 120;
   /** The light an off-light note was made for, so a drag says it once. */
   let offNoted: AnyLightId | null = null;
   /** Whether a light of the rig is there to pick: the three directional ones always, a spot once it is added. */
@@ -1040,7 +1045,10 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
   const lightOn = (id: AnyLightId): boolean =>
     id === 'spot1' || id === 'spot2' ? !!lighting.spotState().find((sp) => sp.id === id)?.enabled : !!lighting.state().find((l) => l.id === id)?.enabled;
   /** The picked spot's lamp is orange. */
-  const pickedLamp = (): void => viewer.lamps.setPicked(presentLight === 'spot1' || presentLight === 'spot2' ? presentLight : null);
+  const pickedLamp = (): void => {
+    const id = pickedLight();
+    viewer.lamps.setPicked(isSpotId(id) ? id : null);
+  };
   let lightNote: { clear(): void } | null = null;
   const sayLight = (text: string): void => {
     lightNote?.clear();
@@ -1048,6 +1056,34 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
     note.done(text);
     lightNote = note;
   };
+  /**
+   * Pick a light for Present: what L moves, what the Lighting tab shows the rows of, what is drawn as picked (the
+   * lamp and the marker) and what the Scene tab marks. The keys 1 to 5, a tap on a Scene row and a tap on a lamp all
+   * come here (PresentMode.pickLight). `say` puts the light's name on the status line.
+   */
+  const selectLight = (id: AnyLightId, say: boolean): boolean => {
+    if (!presenting) return false;
+    if (!lightExists(id)) {
+      if (say) sayLight(`No ${LIGHT_NAMES[id]} light. Add one with Create in the Scene tab.`);
+      return false;
+    }
+    // A camera picked in the Scene tab would take Delete from the light.
+    session.cameras.select(null);
+    setPickedLight(id);
+    pickedLamp();
+    const on = lightOn(id);
+    offNoted = on ? null : id;
+    if (say) sayLight(on ? `${LIGHT_NAMES[id]} light` : `${LIGHT_NAMES[id]} is off`);
+    lightMarkers?.flash();
+    return true;
+  };
+  // A pick made elsewhere (a spot taken out, the Lighting tab) moves the lamp too; a change of the lights is kept with the look.
+  window.addEventListener(LIGHT_PICK_EVENT, pickedLamp);
+  const followLights = (): void => {
+    pickedLamp();
+    scheduleLookStore();
+  };
+  window.addEventListener(LIGHTS_CHANGED_EVENT, followLights);
   const followTick = (): void => {
     input.flushHover();
     measureOverlay?.tick();
@@ -1075,6 +1111,7 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
     followTick();
     // After the rig has followed the camera: the markers draw from where the lights are now.
     lightMarkers?.tick();
+    lightHandles?.tick();
   };
 
   /**
@@ -1377,9 +1414,12 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
     // Sideways swings the key light around the model, up/down raises it
     // (Lighting.nudgeKey, which Armature mode's hold-L drag shares).
     moveKeyLight: (deltaAzimuth, deltaElevation) => {
-      let id: AnyLightId = presenting ? presentLight : 'key';
+      let id: AnyLightId = presenting ? pickedLight() : 'key';
       // A spot that was removed after it was picked: the key moves instead.
-      if (!lightExists(id)) id = presentLight = 'key';
+      if (!lightExists(id)) {
+        id = 'key';
+        setPickedLight('key');
+      }
       // A light that is off still turns (the Lighting tab shows its angles); the note says why the view does not change.
       if (presenting && offNoted !== id && !lightOn(id)) {
         offNoted = id;
@@ -1397,26 +1437,25 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
     },
     pickLight: (index) => {
       const id = LIGHT_ORDER[index];
-      if (!id || !presenting) return;
-      if (!lightExists(id)) {
-        sayLight(`No ${LIGHT_NAMES[id]} light. Add one in the Lighting tab.`);
-        return;
-      }
-      presentLight = id;
-      pickedLamp();
-      const on = lightOn(id);
-      offNoted = on ? null : id;
-      sayLight(on ? `${LIGHT_NAMES[id]} light` : `${LIGHT_NAMES[id]} is off`);
-      lightMarkers?.flash();
+      if (id) present?.pickLight(id);
     },
+    // Delete or Backspace on the picked spot light: it goes, and undo brings it back.
+    deletePickedSpot: () => {
+      const id = pickedLight();
+      if (!presenting || !isSpotId(id) || !lighting.hasSpot(id)) return false;
+      lighting.removeSpot(id);
+      setPickedLight('key');
+      announceLightsChanged();
+      return true;
+    },
+    handlePress: (x, y) => lightHandles?.press(x, y) ?? false,
+    handleMove: (x, y) => lightHandles?.move(x, y),
+    handleRelease: () => lightHandles?.release(),
     lampAt: (x, y) => {
       if (!presenting) return false;
       const hit = viewer.lamps.hit(x, y, viewer.camera, viewer.captureCanvas.getBoundingClientRect(), viewer.subjectBoundsNow(), lighting);
       if (!hit) return false;
-      presentLight = hit;
-      pickedLamp();
-      offNoted = lightOn(hit) ? null : hit;
-      lightMarkers?.flash();
+      selectLight(hit, false);
       return true;
     },
     orbitY: (deltaDeg) => turntable(deltaDeg),
@@ -1565,9 +1604,12 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
     exitTransform();
     input.presenting = true;
     presenting = true;
-    presentLight = 'key';
+    setPickedLight('key');
     pickedLamp();
     viewer.lamps.setWanted(true);
+    // Present does no sculpting, so a double-tap sets the focus here, but never on a light's handle or lamp.
+    viewer.tapToFocus = true;
+    viewer.tapFocusVeto = (x, y) => !!lightHandles?.handleAt(x, y) || !!viewer.lamps.hit(x, y, viewer.camera, viewer.captureCanvas.getBoundingClientRect(), viewer.subjectBoundsNow(), lighting);
     offNoted = null;
     cursor.hide();
     syncHighlights();
@@ -1579,9 +1621,11 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
     });
     // The panels Present had open last time (what Sculpt or Paint had is put away, and comes back).
     studio.panels?.go('present');
+    scenePanel?.setPresenting(true);
     window.dispatchEvent(new CustomEvent('bozzetto:present', { detail: { active: true } }));
     return () => {
       document.body.classList.remove('presenting');
+      scenePanel?.setPresenting(false);
       viewer.materials.batch(() => {
         viewer.materials.setPresenting(false);
         viewer.materials.setSculptMaskTint(was.maskTint);
@@ -1593,6 +1637,8 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
       input.presenting = false;
       presenting = false;
       viewer.lamps.setWanted(false);
+      viewer.tapToFocus = false;
+      viewer.tapFocusVeto = null;
       chrome.set(was.chrome);
       if (was.select) input.enterSelect();
       else if (was.gizmo) enterTransform(was.gizmo);
@@ -1635,6 +1681,9 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
   session.measure.onPersist = () => persist.markDirty();
   // Cameras: kept with the scene; looking through one (or back) puts the panels and the pictures tied to it right.
   session.cameras.onPersist = () => persist.markDirty();
+  // A spot light made or taken out in Present is a step of the history, as a camera is; an undo tells the panels.
+  lighting.history = (undo, redo) => session.getStateManager().pushStateCustom(undo, redo);
+  lighting.onSpotsChange = () => announceLightsChanged();
   session.cameras.onUse = () => {
     referenceView.refresh();
     window.dispatchEvent(new CustomEvent('bozzetto:look-restored'));
@@ -1656,7 +1705,38 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
     else input.exitMeasure();
   };
   measureOverlay = new MeasureOverlay(viewer, session, input.measureTool, () => input.isMeasuring());
-  lightMarkers = new LightMarkers(viewer, { presenting: () => presenting, moving: () => input.isMovingLight(), picked: () => presentLight });
+  lightMarkers = new LightMarkers(viewer, { presenting: () => presenting, moving: () => input.isMovingLight(), picked: () => pickedLight() });
+  lightHandles = new LightHandles(viewer, {
+    presenting: () => presenting,
+    moving: () => input.isMovingLight(),
+    picked: () => pickedLight(),
+    usable: (id) => lightExists(id) && lightOn(id),
+    live: () => {
+      // The sliders follow, a few times a second while the light is dragged.
+      const now = performance.now();
+      if (now - handleSyncAt < HANDLE_SYNC_MS) return;
+      handleSyncAt = now;
+      window.dispatchEvent(new Event(CONTROLS_REFRESH_EVENT));
+    },
+    commit: (id, before, after) => {
+      // One undo step, put back and kept as a slider change is: the sliders follow and the look is stored.
+      const set = (pose: LightPose): void => {
+        viewer.lighting.setLightPose(id, pose);
+        window.dispatchEvent(new CustomEvent('bozzetto:look-restored'));
+        clearTimeout(lookTimer);
+        lookTimer = window.setTimeout(() => void storeLook(), 400);
+      };
+      session.getStateManager().pushStateCustom(
+        () => set(before),
+        () => set(after),
+        false,
+      );
+      clearTimeout(lookTimer);
+      lookTimer = window.setTimeout(() => void storeLook(), 400);
+      window.dispatchEvent(new CustomEvent('bozzetto:look-restored'));
+      sliders?.refreshHistory();
+    },
+  });
   chrome.onChange = studio.chromeChanged;
   sliders = new BrushSliders(input, studio.edge, {
     isSolo: () => session.isSolo(),
@@ -2098,6 +2178,7 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
       // A locked camera does not turn: the person is told, as for any try to move it.
       turnBlocked: () => viewer.refuseMove(),
       enter: () => enterPresent(),
+      pickLight: (id) => selectLight(id, true),
       turn: (deg) => {
         // About the visible scene's vertical axis, as the arrow keys turn
         // about the object's: never the stroke pivot.
@@ -2135,6 +2216,9 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
     refreshReadout();
   };
   scenePanel.onSolo = (on) => setSolo(on);
+  // Present's Scene tab: the lights, picked by the one function the keys 1 to 5 use.
+  scenePanel.bindBackground(viewer);
+  scenePanel.bindLights({ lighting: () => lighting, pick: (id) => void present?.pickLight(id) });
   // The Model panel's Merge (under Remesh) is the Edit menu's, and greys
   // out with it until two objects are selected.
   scenePanel.onRefresh = () => {
@@ -2248,7 +2332,7 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
     failNotice(why.kind === 'group' ? 'Pick a layer to work on.' : `The layer "${why.name}" is hidden or at 0%. Show the layer to sculpt on it.`);
   };
   // Lighting, Camera and Render are Present's tabs: built here, shown only while presenting (shell.css).
-  const lookPanels = new LookPanels(viewer, { owner: 'sculpt', side: 'left', tabs: ['lighting', 'camera', 'render'], rigLibrary: true });
+  const lookPanels = new LookPanels(viewer, { owner: 'sculpt', side: 'left', tabs: ['lighting', 'camera', 'render'], rigLibrary: true, oneLight: true, outputSections: () => present?.outputEl ?? null });
   modelPanel.onGroupColors = (on) => setGroupColors(on);
   // Symmetry decides whether a measurement can be mirrored: the Measure list follows the switch.
   {
@@ -2435,11 +2519,14 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
    */
   const storeLook = (): Promise<void> => saveSculptLook(viewer.getLook());
   let lookTimer = 0;
-  const onLookInput = (e: Event): void => {
-    if (!(e.target as HTMLElement | null)?.closest?.('.panel')) return;
+  const scheduleLookStore = (): void => {
     clearTimeout(lookTimer);
     clearTimeout(lightSyncTimer);
     lookTimer = window.setTimeout(() => void storeLook(), 400);
+  };
+  const onLookInput = (e: Event): void => {
+    if (!(e.target as HTMLElement | null)?.closest?.('.panel')) return;
+    scheduleLookStore();
   };
   const onLookHide = (e: Event): void => {
     if (e.type === 'pagehide' || document.visibilityState === 'hidden') void storeLook();
@@ -2560,6 +2647,7 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
     tablet: Tablet,
     library,
     gizmo, // transform modes, for the console and the tests
+    lightHandles: () => lightHandles, // Present's light handles, for the tests
     present, // Present mode, its turntable and Save image
     /** The table of tools and the bars' order, for the console and the tests. */
     tools: { registry: TOOLS, bars: toolBars, sanitizeOrder },
@@ -3068,6 +3156,10 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
     input.paintMode = false;
     document.body.classList.remove('paint-ws');
     lookPanels.dispose();
+    window.removeEventListener(LIGHT_PICK_EVENT, pickedLamp);
+    window.removeEventListener(LIGHTS_CHANGED_EVENT, followLights);
+    lighting.history = null;
+    lighting.onSpotsChange = null;
     scenePanel?.dispose();
     scaleBanner.dispose();
     publishWindow?.dispose();
@@ -3104,6 +3196,8 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
     measureOverlay = null;
     lightMarkers?.dispose();
     lightMarkers = null;
+    lightHandles?.dispose();
+    lightHandles = null;
     session.measure.onPersist = null;
     session.cameras.onPersist = null;
     session.cameras.onUse = null;

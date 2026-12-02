@@ -83,9 +83,10 @@ const GAP = 16;
 export const SHELL_LAYOUT_EVENT = 'bozzetto:shell-layout';
 
 /** The tabs, left to right on each side: the panel's variant class gives its place. */
-// Lighting is at the left in Present and at the right in the public viewer, where it follows Material.
-const LEFT_ORDER = ['panel--scene', 'panel--model', 'panel--layers', 'panel--armature', 'panel--lighting', 'panel--camera', 'panel--render'];
-const RIGHT_ORDER = ['panel--frames', 'panel--project', 'panel--sculpt', 'panel--material', 'panel--reference', 'panel--lighting', 'panel--output'];
+// Present has Scene, Camera and Lighting at the left, and Material, Reference and Render at the right. The public
+// viewer has Lighting at the right, where it follows Material.
+const LEFT_ORDER = ['panel--scene', 'panel--model', 'panel--layers', 'panel--armature', 'panel--camera', 'panel--lighting'];
+const RIGHT_ORDER = ['panel--frames', 'panel--project', 'panel--sculpt', 'panel--material', 'panel--reference', 'panel--lighting', 'panel--render'];
 
 function tabsOf(order: string[], side: 'left' | 'right'): HTMLElement[] {
   const out: HTMLElement[] = [];

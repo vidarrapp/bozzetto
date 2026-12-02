@@ -35,6 +35,9 @@ export const SPOT_LABELS: Record<SpotId, string> = { spot1: 'Spot 1', spot2: 'Sp
 /** A point in the scene in centimetres, from the subject's floor centre (x across, y up, z toward the front). */
 export type Point3 = [number, number, number];
 
+/** Where a light is, as the handles read and put it back. */
+export type LightPose = { azimuth: number; elevation: number } | { position: Point3; aim: Point3 | null };
+
 /**
  * A spot light. Position and aim are in centimetres from the subject's
  * floor centre; no aim means the subject's centre, wherever it grows to.
@@ -474,20 +477,49 @@ export class Lighting {
     return { enabled: true, intensity: 3, color: '#fff3e6', position, aim: null, angle: 30, penumbra: 0.3, castShadow: true, softness: DEFAULT_SOFTNESS };
   }
 
+  /**
+   * Where an add or a remove of a spot is put as one step of an undo history, when a page has one (Sculpt's).
+   * The steps put the spot back or take it out and then call onSpotsChange.
+   */
+  history: ((undo: () => void, redo: () => void) => void) | null = null;
+  /** The list of spots changed under an undo or a redo: the panels read it again. */
+  onSpotsChange: (() => void) | null = null;
+
+  private putSpot(id: SpotId, conf: SpotConfig | null): void {
+    this.spotConf[id] = conf ? { ...conf, position: [...conf.position], aim: conf.aim ? [...conf.aim] : null } : null;
+    this.refresh();
+    this.onSpotsChange?.();
+  }
+
   /** Add a spot in the first free place; null when there are two already. */
   addSpot(): SpotId | null {
     const id = SPOT_IDS.find((i) => !this.spotConf[i]);
     if (!id) return null;
-    this.spotConf[id] = this.newSpot(SPOT_IDS.indexOf(id));
+    const made = this.newSpot(SPOT_IDS.indexOf(id));
+    this.spotConf[id] = made;
     this.refresh();
+    // Redo brings back the spot as it stood when it was undone, edits and all.
+    let last = made;
+    this.history?.(
+      () => {
+        last = this.spotConf[id] ?? last;
+        this.putSpot(id, null);
+      },
+      () => this.putSpot(id, last),
+    );
     return id;
   }
 
   /** Take a spot out: its light and its shadow go with it, and no pass is drawn for it again. */
   removeSpot(id: SpotId): void {
-    if (!this.spotConf[id]) return;
+    const was = this.spotConf[id];
+    if (!was) return;
     this.spotConf[id] = null;
     this.refresh();
+    this.history?.(
+      () => this.putSpot(id, was),
+      () => this.putSpot(id, null),
+    );
   }
 
   /** The spots a rig or a record names, each held to its limits; any it does not name are taken out. Call refresh after. */
@@ -853,6 +885,51 @@ export class Lighting {
     if (az < -180) az += 360;
     const el = Math.max(-20, Math.min(90, light.elevation + deltaElevation));
     this.setAngles(id, az, el);
+  }
+
+  /** A light's place as the handles move it: a directional light's angles, or a spot's position and aim, for one undo step. */
+  lightPose(id: AnyLightId): LightPose | null {
+    if (id === 'spot1' || id === 'spot2') {
+      const c = this.spotConf[id];
+      return c ? { position: [...c.position], aim: c.aim ? [...c.aim] : null } : null;
+    }
+    return { azimuth: this.config[id].azimuth, elevation: this.config[id].elevation };
+  }
+
+  setLightPose(id: AnyLightId, pose: LightPose): void {
+    if ('position' in pose) {
+      if (id === 'spot1' || id === 'spot2') this.setSpot(id, { position: [...pose.position], aim: pose.aim ? [...pose.aim] : null });
+      return;
+    }
+    if (id !== 'spot1' && id !== 'spot2') this.setAngles(id, pose.azimuth, pose.elevation);
+  }
+
+  private readonly worldScratch = new Vector3();
+  private readonly turnScratch = new Quaternion();
+
+  /**
+   * Turn a directional light to come from a direction in the world (from the
+   * subject toward the light, the rig's turn included): what dragging its
+   * marker does. The elevation is held where hold-L holds it.
+   */
+  aimLightFromWorld(id: LightId, worldDir: Vector3): void {
+    this.rig.updateMatrixWorld(true);
+    const local = this.worldScratch.copy(worldDir).normalize().applyQuaternion(this.turnScratch.copy(this.rig.quaternion).invert());
+    const az = MathUtils.radToDeg(Math.atan2(local.x, local.z));
+    const el = Math.max(-20, Math.min(90, MathUtils.radToDeg(Math.asin(Math.max(-1, Math.min(1, local.y))))));
+    this.setAngles(id, az, el);
+  }
+
+  /** Put a spot's lamp and/or its aim at world points (the rig slider's turn undone, measured from the floor centre). */
+  placeSpotFromWorld(id: SpotId, position: Vector3 | null, aim: Vector3 | null): void {
+    if (!this.spotConf[id]) return;
+    const fc = this.floorCentre(this.spotFloor);
+    const q = this.turnScratch.setFromAxisAngle(UP_AXIS, -MathUtils.degToRad(this.rigRotationDeg));
+    const local = (w: Vector3): Point3 => {
+      const v = this.worldScratch.copy(w).sub(fc).applyQuaternion(q);
+      return [v.x, v.y, v.z];
+    };
+    this.setSpot(id, { ...(position ? { position: local(position) } : {}), ...(aim ? { aim: local(aim) } : {}) });
   }
 
   private readonly markScratch = new Vector3();
