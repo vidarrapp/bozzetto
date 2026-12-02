@@ -61,6 +61,14 @@ const armatureRec = async (page) => {
   const r = await read(page, 'scene', 'currentArmature');
   return r ? { name: r.name, project: r.project ?? null, synced: r.synced === true, posed: Object.keys(r.state?.pose ?? {}).length } : null;
 };
+/** The kept armature goes in the background (the store is shared with the autosave's big writes): wait for it. */
+const armatureGone = async (page) => {
+  for (let i = 0; i < 60; i++) {
+    if ((await armatureRec(page)) === null) return true;
+    await page.waitForTimeout(500);
+  }
+  return false;
+};
 const status = (page) => read(page, 'scene', 'currentStatus');
 /** Write fields into the kept armature record (a library project it is, say) from a page that does not hold it. */
 const patchArmature = (page, patch) =>
@@ -342,6 +350,8 @@ export const suites = {
       q.on('pageerror', (e) => errors.push(String(e)));
       await q.goto(`${base}/`, { waitUntil: 'domcontentloaded' });
       await q.evaluate(() => new Promise((ok) => { const r = indexedDB.deleteDatabase('bozzetto-sculpt'); r.onsuccess = r.onerror = r.onblocked = () => ok(null); }));
+      const logs = [];
+      q.on('console', (m) => { if (m.type() === 'warning' || m.type() === 'error') logs.push(m.text().slice(0, 200)); });
       await openSculpt(q, base);
       await goKey(q, 'Armature');
       await q.evaluate(() => {
@@ -374,7 +384,7 @@ export const suites = {
       await q.click('.bz-ask-yes');
       await q.waitForFunction(() => !document.querySelector('.panel--scene [data-role="armature-row"]') && !window.__armature, null, { timeout: 10_000 });
       t.ok(!(await hasRow(q)) && !(await q.evaluate(() => !!window.__armature)), 'deleted, the row and the loaded armature are gone');
-      t.eq(await armatureRec(q), null, "and so is the device's record of it");
+      t.ok(await armatureGone(q), "and so is the device's record of it");
       t.ok(!(await q.evaluate(() => !!window.__bozzetto.scene.getObjectByName('armature')?.visible)), 'the mannequin is no longer drawn');
       t.eq(await q.evaluate(() => document.querySelector('.panel--scene.panel--scene-empty') === null), true, 'the scene still has its objects');
       const shelfAfter = await q.evaluate(() => new Promise((ok) => { const r = indexedDB.open('bozzetto-sculpt'); r.onsuccess = () => { const g = r.result.transaction('library').objectStore('library').count(); g.onsuccess = () => { r.result.close(); ok(g.result); }; }; }));
@@ -392,8 +402,8 @@ export const suites = {
       const hist = () => q.evaluate(() => { const m = window.__sculpt.session.getStateManager(); return { undos: m._undos.length, redos: m._redos.length, at: m._curUndoIndex, arm: !!window.__armature, row: !!document.querySelector('.panel--scene [data-role="armature-row"]') }; });
       const before = await hist();
       await q.evaluate(() => window.__sculpt.session.getStateManager().redo());
-      await q.waitForFunction(() => !document.querySelector('.panel--scene [data-role="armature-row"]') && !window.__armature, null, { timeout: 10_000 }).catch(async () => t.ok(false, `Redo did not take it out (${show(before)} then ${show(await hist())}; slot ${await q.evaluate(() => { const a = window.__sculpt.armature; const was = !!document.querySelector('.panel--scene [data-role="armature-row"]'); window.__sculpt.scenePanel.refresh(); return JSON.stringify({ present: a.present(), pending: a.pending(), rowBefore: was, rowAfterRefresh: !!document.querySelector('.panel--scene [data-role="armature-row"]') }); })})`));
-      t.eq(await armatureRec(q), null, 'Redo takes it out again, record and all');
+      await q.waitForFunction(() => !document.querySelector('.panel--scene [data-role="armature-row"]') && !window.__armature, null, { timeout: 10_000 }).catch(async () => t.ok(false, `Redo did not take it out (${show(before)} then ${show(await hist())}; console ${show(logs.slice(-4))}; slot ${await q.evaluate(() => { const a = window.__sculpt.armature; const was = !!document.querySelector('.panel--scene [data-role="armature-row"]'); window.__sculpt.scenePanel.refresh(); return JSON.stringify({ present: a.present(), pending: a.pending(), rowBefore: was, rowAfterRefresh: !!document.querySelector('.panel--scene [data-role="armature-row"]') }); })})`));
+      t.ok(await armatureGone(q), 'Redo takes it out again, record and all');
       await q.evaluate(() => window.__sculpt.session.getStateManager().undo());
       await q.waitForFunction(() => !!window.__armature && !!document.querySelector('.panel--scene [data-role="armature-row"]'), null, { timeout: 60_000 });
       // The Delete key, with the row marked.
@@ -425,7 +435,7 @@ export const suites = {
       await q.click('.bz-ask-yes');
       await q.waitForFunction(() => !window.__armature, null, { timeout: 10_000 }).catch(() => undefined);
       await q.waitForTimeout(500);
-      t.ok(!(await q.evaluate(() => !!window.__armature)) && (await armatureRec(q)) === null && !(await hasRow(q)), 'File > New scene: the new scene has no armature, loaded or kept');
+      t.ok(!(await q.evaluate(() => !!window.__armature)) && (await armatureGone(q)) && !(await hasRow(q)), 'File > New scene: the new scene has no armature, loaded or kept');
       // Create > New scene, from the gallery.
       await openSculpt(q, base);
       await goKey(q, 'Armature');

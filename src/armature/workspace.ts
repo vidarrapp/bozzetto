@@ -108,6 +108,8 @@ export function armatureWorkspace(page: ArmaturePage): ArmatureSlot {
   const none: Workspace['panels'] = { left: [], right: [] };
   const panels = (): Workspace['panels'] => mount?.workspace.panels ?? none;
 
+  /** The device's record being cleared by a remove: the one thing a restore waits for. */
+  let clearing: Promise<void> = Promise.resolve();
   let quietTimer = 0;
   let waiting = false;
   const showNotice = (): void => {
@@ -229,12 +231,15 @@ export function armatureWorkspace(page: ArmaturePage): ArmatureSlot {
       loading = null;
       waiting = false;
       handArmature(null);
-      await clearArmature();
+      // The store is the autosave's too, and a write of the scene in it can take seconds: the page does
+      // not wait for the record to go. A restore (Undo) waits for it, so it cannot delete what it puts back.
+      clearing = clearArmature();
       host.studio.refresh();
       page.changed();
       return file;
     },
     restore: async (file) => {
+      await clearing;
       if (loading) await loading.catch(() => undefined);
       if (mount) {
         wanted = false;

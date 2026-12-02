@@ -481,7 +481,10 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
       () => {
         void armatureSlot?.restore(file).then(() => scenePanel?.refresh());
       },
-      () => void dropArmature(),
+      () =>
+        void dropArmature()
+          .catch((err) => console.warn('armature: Redo of Delete failed', err))
+          .finally(() => scenePanel?.refresh()),
     );
   };
   viewer.setShadowSubject(() => {
