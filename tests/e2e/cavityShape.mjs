@@ -182,12 +182,23 @@ const pair = async (page, opts = {}) => {
 };
 
 /**
- * How rough the darkening is: the steepest step between neighbouring pixels of (off - on) along the
- * picture's middle column, as a share of its peak; and the darkening (in levels) of each pixel of that column.
+ * How rough the darkening is: the steepest step between neighbouring pixels of (off - on) along one
+ * column (the one where the darkening is greatest, unless `col` is given), as a share of its peak; and
+ * the darkening (in levels) of each pixel of that column.
  */
-const roughness = (off, on) => {
+const roughness = (off, on, col) => {
   const { width: w, height: h } = off;
-  const x = w >> 1;
+  let x = col;
+  if (x === undefined) {
+    let best = -1;
+    for (let i = 0; i < off.lum.length; i++) {
+      const d = off.lum[i] - on.lum[i];
+      if (d > best) {
+        best = d;
+        x = i % w;
+      }
+    }
+  }
   const profile = [];
   for (let y = 0; y < h; y++) profile.push(Math.max(0, off.lum[y * w + x] - on.lum[y * w + x]));
   let peak = 0;
@@ -196,7 +207,7 @@ const roughness = (off, on) => {
     peak = Math.max(peak, profile[y]);
     if (y) step = Math.max(step, Math.abs(profile[y] - profile[y - 1]));
   }
-  return { rough: peak > 0 ? step / peak : Infinity, peak, profile };
+  return { rough: peak > 0 ? step / peak : Infinity, peak, profile, col: x };
 };
 
 const setup = async (page, base) => {
@@ -235,7 +246,7 @@ export const suites = {
     await frames(page);
     const flat = await shot(page, { strength: 0 });
     const hard = roughness(flat, await shot(page, { strength: 1, softness: 0 }));
-    const soft = roughness(flat, await shot(page, { strength: 1, softness: 1 }));
+    const soft = roughness(flat, await shot(page, { strength: 1, softness: 1 }), hard.col);
     t.ok(hard.peak >= 8 && soft.peak >= 3 && soft.rough < hard.rough * 0.8, `Softness 1 steps less from pixel to pixel across a groove (steepest step ${(soft.rough * 100).toFixed(0)}% of the peak, against ${(hard.rough * 100).toFixed(0)}% at 0; peaks ${soft.peak} and ${hard.peak} levels)`);
     const mid = hard.profile.indexOf(hard.peak);
     const around = (p, lo, hi) => {
