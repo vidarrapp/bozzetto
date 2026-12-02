@@ -180,8 +180,9 @@ The size and strength keys, symmetry, the mask, undo and redo, subdivision and t
 
 ## Changelog
 
-### Unreleased
+### v0.7.38
 
+- **New scene stays new after a reload.** A reload right after File > New scene could bring the scene before back. It no longer does.
 - **A new scene starts without the last scene's armature.** A template's copy, another project, a device copy, an imported model, File > New scene, File > Open and Create > New scene all start with no armature. Opening the same project again keeps its own. Armatures saved to the library are never touched.
 - **Delete the armature.** Tap the armature's row in the Scene panel, then its trash can, or press Delete with the row marked. It asks first, and Undo brings it back as it was. The scene saves without it, and a reload has none.
 - **One project, one card, one name.** A scene saved to the library, the copy of it on this device and the project in the gallery are one card under the name it was saved with, and a rename in the library reaches the scene on this device. If you have edited it since the save, the card says the latest is on this device and opens that copy. The armature card says "the latest pose is on this device" only when it is true.
