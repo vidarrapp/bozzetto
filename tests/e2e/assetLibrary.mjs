@@ -1351,7 +1351,6 @@ export const suites = {
     t.eq(JSON.stringify(panelCaps.map((c) => c.id)), '["vr01"]', "the Material panel's picker lists only the scene's matcap");
     t.eq(JSON.stringify(await thumbsLoad(page, 'materials')), '[]', 'every matcap tile shows its picture');
     t.eq(await page.evaluate(() => [...document.querySelectorAll('.lib-body[data-tab="materials"] .lib-group__head')].map((h) => h.textContent).join()), 'Clays and casts,Metals,Matcaps', 'in the groups Clays and casts, Metals and Matcaps');
-    t.eq(await page.evaluate(() => document.querySelector('.lib-body[data-tab="materials"] [data-role="library-tail"]').textContent), 'Lit shows the materials again (Material tab).', 'and the line about Lit');
     await page.evaluate(() => window.__sculpt.viewer.setMaterial('lit'));
     await tapAsset(page, 'materials', 'vr04');
     await wait(page, 300);

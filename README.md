@@ -182,6 +182,10 @@ The size and strength keys, symmetry, the mask, undo and redo, subdivision and t
 
 ### Unreleased
 
+- **A lit ball of the material at the top of the Material tab.** The active material, as a small sphere under a three-point light, in Sculpt, Paint, Armature (the mannequin's) and Present. It follows the sliders as you drag (a few times a second), and it shows clear coat and subsurface as the view does. The tab with the Display section alone has none.
+- **Scene materials in the asset library are lit balls.** Under **Scene** each material shows the same kind of picture the library's presets have, drawn again a moment after a material changes, with the colour swatch standing in until it is ready.
+- **Saved light rigs have a picture.** **Save rig…** keeps a ball lit by those lights with the rig, and the library's Lighting tab shows it under **Scene**. A rig saved before this gets its picture the first time the tab shows it.
+- The library's Materials tab no longer ends with the line about Lit.
 - The gallery's New scene choice now reads "Sculpt and paint, starting from a shape or a base mesh."
 - **The full Material panel in Present.** Present's Material tab has the same Surface section as Sculpt and Paint (the material, Albedo, Roughness, Metalness, Clear coat and Subsurface), so you can tune the material while you light and frame.
 - **The HDRI background in orthographic.** It is drawn through the lens you had before switching, looking the same way, so it looks as it does in perspective instead of a few blurry pixels of the picture spread over the view.
