@@ -246,13 +246,16 @@ export const suites = {
       t.eq(await armatureRec(p), null, 'and the device keeps no armature for it: the one from the scene before is gone');
 
       // --- 2. unsaved work is asked about ----------------------------------------------------------------------------
+      const tplState = await p.evaluate(() => JSON.stringify({ objects: window.__sculpt.session.getMeshes().length, search: location.search }));
       await p.evaluate(() => {
         window.__sculpt.session.addPrimitive('torus');
+        window.__sculpt.persist.markDirty();
         return window.__sculpt.persist.flush();
       });
       await p.waitForTimeout(300);
+      const tplState2 = await p.evaluate(() => { const x = window.__sculpt.persist; return JSON.stringify({ dirty: x.dirty, disabled: x.disabled, saving: x.saving, failures: x.failures, objects: window.__sculpt.session.getMeshes().length, store: localStorage.getItem('bozzetto-device-choice') }); });
       list = await gallery(p, base, TEMPLATE);
-      t.ok(list.some((c) => c.kind === 'progress'), 'a scene never saved has its In progress card');
+      t.ok(list.some((c) => c.kind === 'progress'), `a scene never saved has its In progress card (${show(await status(p))}; ${list.map((c) => `${c.kind}:${c.title}`).join(' | ')}; ${tplState}; ${tplState2})`);
       const words2 = await openCard(p, `${TEMPLATE} a.card__thumb`, false);
       t.ok(/Your work in progress will be replaced\./.test(words2 ?? ''), `and says the work in progress would be replaced (${words2})`);
       t.ok(/\/$|\/\?/.test(p.url()) && !/sculpt=1/.test(p.url()), 'Cancel stays in the gallery');
@@ -291,6 +294,7 @@ export const suites = {
       // Edited since its save: one card, saying the latest is on this device, and opening that copy.
       await p.evaluate(() => {
         window.__sculpt.session.addPrimitive('cube');
+        window.__sculpt.persist.markDirty();
         return window.__sculpt.persist.flush();
       });
       await p.waitForTimeout(300);
@@ -414,7 +418,8 @@ export const suites = {
       await q.waitForFunction(() => !document.querySelector('.panel--scene [data-role="armature-row"]'), null, { timeout: 10_000 });
       t.ok(!(await hasRow(q)), 'the Delete key, with the row marked, takes it too (and not the object)');
       t.ok((await scene(q)).objects >= 1, 'the objects stay');
-      // A reload has none.
+      // A reload has none (once the record has gone: it clears behind any scene write in the store).
+      await armatureGone(q);
       await q.evaluate(() => window.__sculpt.persist.flush());
       await openSculpt(q, base);
       await q.waitForTimeout(3000);
