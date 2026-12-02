@@ -267,7 +267,12 @@ export const suites = {
     // --- a press away from a handle is the view's, as ever --------------------------------------------------
     {
       const cam = await camera(page);
-      await drag(page, [980, 700], [820, 640], 8);
+      // A point on the view itself, clear of Present's panels (which share the right side).
+      const at = await page.evaluate(() =>
+        [[980, 700], [640, 740], [560, 700], [640, 160]].find(([x, y]) => document.elementFromPoint(x, y)?.tagName === 'CANVAS') ?? null,
+      );
+      t.ok(!!at, `a free place on the view to drag from (${at})`);
+      await drag(page, at ?? [640, 740], [(at?.[0] ?? 640) - 160, (at?.[1] ?? 740) - 60], 8);
       await frames(page, 3);
       t.ok((await camera(page)) !== cam, 'a drag that misses every handle still orbits');
     }

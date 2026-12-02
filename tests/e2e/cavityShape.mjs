@@ -30,7 +30,7 @@ export const prepare = (page) =>
     let Mesh = null;
     v.scene.traverse((o) => {
       if (!o.isMesh) return;
-      if (!Mesh && o.material?.type !== 'ShadowMaterial') Mesh = o;
+      if (!Mesh && !String(o.material?.type).startsWith('Shadow')) Mesh = o;
     });
     const sample = Mesh;
     if (!sample) throw new Error(`no surface mesh to copy the material of`);
