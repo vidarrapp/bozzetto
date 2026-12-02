@@ -190,7 +190,10 @@ const viewMiddle = async (page) => {
       const v = window.__bozzetto;
       const r = v.renderer.domElement.getBoundingClientRect();
       const at = [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)];
-      return { at, hex: await v.samplePixel(at[0], at[1]) };
+      const hex = await v.samplePixel(at[0], at[1]);
+      // A read right after another comes out lighter: the frame is still easing in.
+      const next = await v.frameSampler();
+      return { at, hex, alt: next(at[0], at[1]) };
     });
   const seen = [];
   for (let i = 0; i < 16; i++) {
@@ -199,12 +202,7 @@ const viewMiddle = async (page) => {
     if (last.length === 3 && last.every((s) => near(s.hex, last[0].hex, 2))) break;
     await page.waitForTimeout(500);
   }
-  // A pick reads one frame, and a read straight after another one comes out
-  // lighter than the first after a pause (the frame is still easing in). Either is a
-  // frame the pick may legitimately get: `alt` is where the reads go on to.
-  const last = seen[seen.length - 1];
-  for (let i = 0; i < 3; i++) last.alt = (await read()).hex;
-  return last;
+  return seen[seen.length - 1];
 };
 
 const near = (a, b, tol = 8) => {
@@ -385,7 +383,7 @@ export const suites = {
     const keyBefore = (await keyLight(page)).color;
     let drag = await pickDrag(page, keyAt, sphere.at, keyColourNot, keyBefore);
     t.ok(drag.sampling, "dragging the key light's swatch out starts a pick, with its stand-in cursor");
-    t.ok(nearFrame(drag.seen, sphere), `over the sphere the key light already takes the colour the frame shows there (${drag.seen}, frame ${sphere.hex}, was ${keyBefore})`);
+    t.ok(nearFrame(drag.seen, sphere), `over the sphere the key light already takes the colour the frame shows there (${drag.seen}, frame ${sphere.hex}/${sphere.alt}, was ${keyBefore})`);
     const key = (await keyLight(page)).color;
     t.ok(nearFrame(key, sphere) && /^#[0-9a-f]{6}$/.test(key), `and keeps it on the release, as #rrggbb (${key})`);
     const after = await page.evaluate(() => ({

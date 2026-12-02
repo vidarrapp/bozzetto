@@ -290,9 +290,10 @@ export const suites = {
       await shot(`${tag}-0-shown`);
       // A busy page may not have styled the chrome yet, and a change before the first style is no transition: let two frames pass.
       await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-      await page.click('.bz-strip__hide');
-      // A busy headless page may not tick the clock for a while: park the slide half way instead of racing it.
+      // A busy headless page may not tick the clock for a while (a heavy frame can run the whole 200ms between two calls):
+      // press the button and park the slide half way in the same turn instead of racing it.
       const parked = await page.evaluate(() => {
+        document.querySelector('.bz-strip__hide').click();
         const slides = document.getAnimations().filter((a) => a.transitionProperty === 'transform');
         for (const a of slides) {
           a.pause();
