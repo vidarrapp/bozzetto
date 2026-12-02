@@ -24,6 +24,7 @@ import {
 } from './Panel';
 import { rigAssets } from '../library/assets';
 import { askText, askWindow, tellWindow } from './askWindow';
+import { makeRigThumb } from './rigThumbs';
 import { downloadBlob } from './download';
 import {
   RIGS_CHANGED_EVENT,
@@ -333,7 +334,8 @@ class LightingPanel extends LookPanel {
       if (!replace) return;
     }
     const kept = saveRig(clean, this.viewer.lighting.rigValues());
-    if (!kept) await this.notKept();
+    if (kept) void makeRigThumb(this.viewer, kept);
+    else await this.notKept();
   }
 
   private notKept(): Promise<void> {
@@ -363,7 +365,9 @@ class LightingPanel extends LookPanel {
     }
     this.viewer.lighting.applyRig(parsed.value.rig);
     name = cleanRigName(name);
-    if (!saveRig(name, parsed.value.rig)) await this.notKept();
+    const imported = saveRig(name, parsed.value.rig);
+    if (imported) void makeRigThumb(this.viewer, imported);
+    else await this.notKept();
     this.rebuildLightControls();
     this.syncRig();
   }

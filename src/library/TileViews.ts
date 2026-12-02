@@ -1,7 +1,10 @@
 import { CONTROLS_REFRESH_EVENT } from '../ui/Panel';
-import { RIGS_CHANGED_EVENT, myRigs } from '../ui/rigLibrary';
+import { RIGS_CHANGED_EVENT, myRigs, rigThumb } from '../ui/rigLibrary';
+import { ensureRigThumbs } from '../ui/rigThumbs';
 import type { PrimitiveKind } from '../sculpt/bridge/SculptSession';
 import type { Viewer } from '../viewer/Viewer';
+import type { PreviewMaterial } from '../viewer/MaterialPreview';
+import { bakePicture, cachedPicture } from '../ui/materialPictures';
 import { ENVIRONMENT_ASSETS, MATCAP_ASSETS, MATERIAL_PRESETS, matcapThumbUrl, rigAssets, type MaterialPreset } from './assets';
 import { modelGroups, type ModelAsset } from './modelAssets';
 import type { LibraryContext, LibraryView } from './AssetLibrary';
@@ -20,8 +23,10 @@ interface TileItem {
   /** A second, smaller line (a base mesh's style). */
   note?: string;
   thumb?: string;
-  /** A plain colour swatch in place of a picture (a scene's material). */
+  /** A plain colour swatch in place of a picture (a scene's material), shown until its lit sphere is drawn. */
   swatch?: string;
+  /** A scene material's values: its tile is a lit sphere of them (drawn after the tile is shown; the swatch stands in). */
+  material?: PreviewMaterial;
   title?: string;
   /** On the Scene side: a heading above this item and the ones after it, until another comes. */
   section?: string;
@@ -31,7 +36,7 @@ interface TileItem {
 
 /** The scene's materials, as the Scene panel's select lists them (the library's own list, read where the panel reads it). */
 export interface SceneMaterialsHost {
-  list(): { id: string; name: string; albedo: string; roughness: number; metalness: number; clearcoat?: number; subsurface?: number }[];
+  list(): { id: string; name: string; albedo: string; roughness: number; metalness: number; clearcoat?: number; clearcoatRoughness?: number; subsurface?: number; subsurfaceColor?: string }[];
   /** The id the active object uses, or null with no object active. */
   active(): string | null;
   /** Assigns a material to the active object, as choosing it in the Scene panel does. */
@@ -59,6 +64,8 @@ interface Tile {
 
 /** How often the marks are read again while the tab shows: the panels, the keys and a restored look change what is in use without telling the window. */
 const PAINT_MS = 500;
+/** How long a scene material's values hold still before its picture is drawn again. */
+const PICTURE_SETTLE_MS = 250;
 
 abstract class TileView implements LibraryView {
   protected ctx!: LibraryContext;
@@ -97,6 +104,10 @@ abstract class TileView implements LibraryView {
   protected onMount(): (() => void) | null {
     return null;
   }
+  /** The viewer whose previewer draws the tiles' lit spheres (a tab that has scene materials names it). */
+  protected pictureViewer(): Viewer | null {
+    return null;
+  }
 
   private off: (() => void) | null = null;
   private watched = '';
@@ -112,6 +123,7 @@ abstract class TileView implements LibraryView {
     root.className = `lib-pics lib-pics--${this.tab}`;
     root.dataset.pics = this.tab;
     this.root = root;
+    this.pictureViewer()?.preview.hold(this);
     for (const g of this.groups()) {
       const box = document.createElement('section');
       box.className = 'lib-group';
@@ -177,6 +189,7 @@ abstract class TileView implements LibraryView {
       sw.className = 'lib-tile__swatch';
       sw.style.background = item.swatch;
       el.appendChild(sw);
+      if (item.material) this.picture(item, el, sw);
     } else if (item.thumb) {
       const img = document.createElement('img');
       img.src = item.thumb;
@@ -202,6 +215,52 @@ abstract class TileView implements LibraryView {
     el.addEventListener('click', () => this.use(item, el));
     el.addEventListener('contextmenu', (e) => e.preventDefault());
     return { item, el, group };
+  }
+
+  /** The last picture shown for each scene material (by id): it stands in while the new one is drawn. */
+  private readonly lastPicture = new Map<string, string>();
+  private readonly pictureTimers = new Map<string, number>();
+
+  /**
+   * A scene material's lit sphere in place of its swatch. A picture already drawn for these values is shown
+   * at once; otherwise the material's last picture (or the swatch) stays until the values have held still
+   * for a moment (a slider is being dragged) and the new one has been drawn. Drawn one per frame by the
+   * previewer, so a scene of many materials does not stall the window.
+   */
+  private picture(item: TileItem, el: HTMLElement, swatch: HTMLElement): void {
+    const m = item.material;
+    const viewer = this.pictureViewer();
+    if (!m || !viewer) return;
+    const show = (url: string): void => {
+      let img = el.querySelector<HTMLImageElement>('img[data-lit]');
+      if (!img) {
+        img = document.createElement('img');
+        img.dataset.lit = '1';
+        img.alt = '';
+        img.draggable = false;
+        el.insertBefore(img, el.firstChild);
+      }
+      img.src = url;
+      swatch.hidden = true;
+      this.lastPicture.set(item.id, url);
+    };
+    const have = cachedPicture(m);
+    if (have) {
+      show(have);
+      return;
+    }
+    const before = this.lastPicture.get(item.id);
+    if (before) show(before);
+    window.clearTimeout(this.pictureTimers.get(item.id));
+    this.pictureTimers.set(
+      item.id,
+      window.setTimeout(() => {
+        this.pictureTimers.delete(item.id);
+        void bakePicture(viewer, m).then((url) => {
+          if (url && this.root) show(url);
+        });
+      }, before ? PICTURE_SETTLE_MS : 0),
+    );
   }
 
   refresh(): void {
@@ -301,8 +360,12 @@ abstract class TileView implements LibraryView {
 
   dispose(): void {
     window.clearInterval(this.timer);
+    for (const t of this.pictureTimers.values()) window.clearTimeout(t);
+    this.pictureTimers.clear();
+    this.lastPicture.clear();
     this.off?.();
     this.off = null;
+    this.pictureViewer()?.preview.unhold(this);
     this.root?.remove();
     this.root = null;
     this.tiles.length = 0;
@@ -454,7 +517,7 @@ export class MaterialsView extends TileView {
     const using = mats.sceneMatcapIndex();
     const caps = mats.sceneMatcaps();
     return [
-      ...(this.scene?.list() ?? []).map((m) => ({ id: m.id, label: m.name, swatch: m.albedo, title: m.name })),
+      ...(this.scene?.list() ?? []).map((m) => ({ id: m.id, label: m.name, swatch: m.albedo, material: m, title: m.name })),
       ...caps.map((c, i) => ({
         id: SCENE_MATCAP + c.id,
         label: c.label,
@@ -494,8 +557,8 @@ export class MaterialsView extends TileView {
     return now.split('|').includes(t.item.id);
   }
 
-  protected override tail(): string {
-    return 'Lit shows the materials again (Material tab).';
+  protected override pictureViewer(): Viewer {
+    return this.host.viewer;
   }
 
   protected inUse(): string | null {
@@ -567,7 +630,9 @@ export class LightingView extends TileView {
   }
 
   protected override mine(): TileItem[] {
-    return myRigs().map((r) => ({ id: MINE_PREFIX + r.id, label: r.name }));
+    // A rig saved before there were pictures is drawn now; its tile shows the picture when it is kept.
+    ensureRigThumbs(this.host.viewer);
+    return myRigs().map((r) => ({ id: MINE_PREFIX + r.id, label: r.name, thumb: rigThumb(r.id) ?? undefined }));
   }
 
   protected override mineEmpty(): string {

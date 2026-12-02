@@ -458,6 +458,11 @@ export class Lighting {
     return this.subjectBox.isEmpty() ? this.subjectRadius * 2 : Math.max(this.subjectBox.max.y - this.subjectBox.min.y, 1e-3);
   }
 
+  /** Where a spot with no aim of its own looks: the subject's centre, in centimetres from its floor centre. */
+  subjectCentre(): Point3 {
+    return this.spotCentre();
+  }
+
   /** How many spots there are. */
   spotCount(): number {
     return SPOT_IDS.filter((id) => this.spotConf[id]).length;

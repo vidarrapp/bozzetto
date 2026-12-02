@@ -2429,6 +2429,24 @@ body.presenting .measure-overlay {
   accent-color: var(--accent);
 }
 
+/* The Material tab's picture of the material: a lit sphere, centred above the sections. A picture only. */
+.mat-preview {
+  display: flex;
+  justify-content: center;
+  padding: 4px 0 8px;
+}
+
+.mat-preview[hidden] {
+  display: none;
+}
+
+.mat-preview__ball {
+  display: block;
+  width: 112px;
+  height: 112px;
+  pointer-events: none;
+}
+
 /* Small readout lines inside the sculpt panels and the Publish window
    (the autosave note etc.). */
 .sculpt-panel__hint {

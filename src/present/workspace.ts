@@ -323,7 +323,7 @@ export async function mountWorkspace(opts: WorkspaceOptions): Promise<Viewer | n
     }
     const output = new OutputPanel(view, { timelapse: timelapse(), title: () => projectPanel.values.title.trim() || id || 'Bozzetto' });
     // Mode, shading and wireframe sit in this tab, not in Render (the Render panel is built without them).
-    const material = new MaterialPanel(view, { sculpting: false });
+    const material = new MaterialPanel(view, { sculpting: false, preview: true });
     current = { parts, output, material, banner: null };
     // The frame moves: the transport has the viewer's hook, so this rides on it.
     const frameHook = view.onFrame;
