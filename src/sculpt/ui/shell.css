@@ -2456,6 +2456,7 @@ body.presenting .ref-chrome {
   color: var(--bz-text);
   cursor: grab;
   touch-action: none;
+  z-index: 2;
 }
 
 .ref-frame__rotate .fi {

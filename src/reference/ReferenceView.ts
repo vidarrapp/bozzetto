@@ -48,6 +48,9 @@ export const FRAME_ACTIONS = [
 
 /** The round knob outside a picture's top right corner that turns it; its name, as the row's buttons have theirs. */
 export const ROTATE_NAME = 'Rotate';
+/** The knob's centre stands this far out from the picture's top right corner on both axes, and its row keeps this far clear of the centre. */
+const KNOB_OUT = 36;
+const KNOB_CLEAR = 26;
 /** A turn within this many degrees of a quarter turn lands on it. */
 const SNAP_DEG = 4;
 /** Two fingers must twist this far before the picture turns, so a plain pinch does not wobble it. */
@@ -467,9 +470,12 @@ export class ReferenceView {
       // Outside the picture when that is free, else inside its edge (over the picture), still the whole row.
       const barW = FRAME_ACTIONS.length * BAR_BTN + BAR_GAP + OPACITY_W;
       const barLeft = Math.min(Math.max(tb.left, EDGE), Math.max(EDGE, v.w - barW - EDGE));
+      // This picture's own knob is something the row must not cover.
+      const kc = turned(b.width / 2 + KNOB_OUT, -b.height / 2 - KNOB_OUT, rot);
+      const knobBox: Rect = { l: b.left + b.width / 2 + kc.x - KNOB_CLEAR, t: b.top + b.height / 2 + kc.y - KNOB_CLEAR, r: b.left + b.width / 2 + kc.x + KNOB_CLEAR, b: b.top + b.height / 2 + kc.y + KNOB_CLEAR };
       const barBox = this.freest(
         [tb.top - BAR_BTN - EDGE, tb.top + EDGE, tb.top + tb.height - EDGE - BAR_BTN, tb.top + (tb.height - BAR_BTN) / 2].map((top) => ({ l: barLeft, t: top, r: barLeft + barW, b: top + BAR_BTN })),
-        obstacles,
+        [...obstacles, knobBox],
         v,
       );
       // The frame's own border (1px) is outside the box its children are placed in.
