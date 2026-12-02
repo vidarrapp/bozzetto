@@ -142,15 +142,16 @@ no separate touch density. An earlier draft of this spec had one, with
   Present and in the Present workspace (Frames and Project come before Material
   there); Sculpt and Armature have none of Camera, Lighting and Render.
   **Scene** in Present is Sculpt's Scene panel for lights and cameras only. A
-  Lights group lists Key, Fill and Rim and the spot lights, each with an eye (on or
+  Lights group lists Key, Fill and Rim and the local lights (spots and points, in list order), each with an eye (on or
   off, as the Lighting tab's On switch). A tap on a light row picks it: it is the
-  light L moves, the one the keys 1 to 5 pick (the same function,
+  light L moves, the one the keys 1 to 9 pick (the same function,
   `present.pickLight(id)`; the event `bozzetto:present-light` tells followers), the
   one drawn as picked in the view, and the one the Lighting tab shows. The Cameras
   group is Sculpt's (Working view, a row for each camera, the padlock; a tap looks
   through it). Objects, calipers and the armature stay in view greyed and do not
-  answer a tap. **Create** there offers Spot light and Camera only; Spot light is
-  greyed, with its reason, once there are two. Delete or Backspace on a picked spot
+  answer a tap. **Create** there offers Spot light, Point light and Camera; both lights are
+  greyed once there are eight local lights (the total, spots and points together), with
+  the title "The most is 8 spot and point lights together. Take one out to add another.". Delete or Backspace on a picked spot or point
   light or camera takes it out, and undo brings it back (Key, Fill and Rim only turn
   off). Under the list is **Background and ground** (Background, Bg colour or Bg
   blur and Bg brightness, Ground, the surface rows, Pedestal width; Floor offset is
@@ -163,15 +164,20 @@ no separate touch density. An earlier draft of this spec had one, with
   Intensity, Rotation); under them the picked light alone, with its name as the
   heading (On, Intensity, Azimuth, Elevation, Colour, Casts shadow and Softness; a
   spot has Remove, Intensity, Colour, Position X, Y and Z, Aim X, Y and Z, Cone angle,
-  Penumbra, Casts shadow and Softness). There is no Add spot light: Create in the
-  Scene tab makes the spots. **Camera**: Projection (Perspective or Orthographic;
+  Penumbra, Casts shadow and Softness; a point has Remove, Intensity, Colour, Position X, Y and Z,
+  Range (0 is no limit), Casts shadow and Softness). Casts shadow is greyed, with
+  "Shadows are on for as many lights as this device draws at once. Turn one off to use it here.",
+  when the lights that cast already take the device's budget of shadow maps (Key, Fill and Rim
+  one each, a spot one, a point six; 12 on high, 9 on medium; low draws no local light shadow). A
+  light over the budget keeps its saved box and casts nothing. There is no Add spot light:
+  Create in the Scene tab makes the lights. **Camera**: Projection (Perspective or Orthographic;
   `view.projection`, P), Lens (greyed in Orthographic), Depth of field with Aperture
   and Focus. **Render**: first what Output held (Image with Save image, Turntable with its format, size and Save turntable; in the Present workspace Reel and Image), then Tone (Tone mapping), Ambient occlusion (Model, Strength,
   Radius), Developer with ?dev, and Reset look at the foot, which puts everything
   back to the look the scene or project opened with, the background and ground
   included (in the viewer, the published look; the view stays, and a visitor's
   changes are never saved). The public viewer and review mode have the Lighting tab
-  alone, at the right after Material, with every light's rows, Add spot light, the
+  alone, at the right after Material, with every light's rows, Add spot light and Add point light, the
   rig select and no Save, Import or Manage. Material is never in these panels.
 - **The environment background.** With Background on HDRI the picture is drawn
   apart from the scene, sharp, and blurred as a picture: **Bg blur** (0 to 1,
@@ -208,10 +214,11 @@ no separate touch density. An earlier draft of this spec had one, with
   The light turns by movement made since the press (or since L went down, for a
   hovering mouse): the first event only sets the reference, so a finger or Pencil
   that lands away from the last pointer position does not make the light jump.
-  **In Present** the keys 1 to 5 (keymap actions `present.light1` to `5`,
+  **In Present** the keys 1 to 9 (keymap actions `present.light1` to `9`,
   group Lighting, rebindable) pick which light L and Move light turn: Key, Fill,
-  Rim, Spot 1 and Spot 2, as the Lighting tab lists them; Key when Present is
-  entered. 4 or 5 with no such spot says "No Spot 1 light. Add one in the
+  Rim, then the spot and point lights in the order of the Scene tab's list (4 is the
+  first, up to 9); Key when Present is
+  entered. A key with no such light says "No Spot 1 light. Add one in the
   Lighting tab." and picks nothing. A pick says
   "Key light", "Fill light" or "Rim light" on the status line, or "Fill is off"
   for a light that is off (it still turns, the tab shows its angles). While L is
@@ -221,11 +228,11 @@ no separate touch density. An earlier draft of this spec had one, with
   it): a disc with a short line toward the subject, in the direction the light
   comes from, the same size on screen at any zoom; the picked one orange
   (`--bz-orange`), the others `--bz-text-hint`. Sculpt and Paint show no markers.
-  **Spot lights** are drawn in the scene instead (src/viewer/SpotLamps.ts), in
+  **Spot and point lights** are drawn in the scene instead (src/viewer/SpotLamps.ts), in
   Present only and all the time: a lamp (a short shade, 9 cm long, 4 cm across
   at the front) at the spot's position pointing along its aim, and the outline
   of its cone out to the aim (the cone's circle and eight spokes), in real
-  units. They are drawn into the wire overlay's target, so the model hides them
+  units; a point is a small round bulb (3.5 cm radius) with no cone. They are drawn into the wire overlay's target, so the model hides them
   where it is in front and GTAO never reads them; the picked one is orange, the
   others grey. The Viewer hides the group for every capture and readback
   (beginCapture, beginStills, renderForReadback), so no saved image, turntable

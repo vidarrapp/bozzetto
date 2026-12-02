@@ -385,7 +385,7 @@ export const suites = {
       L.addSpot();
       L.setSpot('spot2', { position: [11, 22, 33], aim: [1, 2, 3], angle: 20, penumbra: 0.7, intensity: 2.5, color: '#88ccff', softness: 7 });
     });
-    t.eq(await page.evaluate(() => window.__bozzetto.lighting.canAddSpot()), false, 'two spots are the most');
+    t.eq(await page.evaluate(() => window.__bozzetto.lighting.canAddSpot()), true, 'two spots are no longer the most (the total is eight, spots and points together)');
     await page.evaluate(() => window.__bozzetto.lighting.setEnabled('key', true));
     const btn = (name) => page.evaluate((n) => [...document.querySelectorAll('.panel--lighting button')].find((b) => b.textContent === n)?.click(), name);
     page.once('dialog', (dlg) => dlg.accept('Two spots'));

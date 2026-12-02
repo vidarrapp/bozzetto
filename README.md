@@ -182,6 +182,7 @@ The size and strength keys, symmetry, the mask, undo and redo, subdivision and t
 
 ### Unreleased
 
+- **Point lights, and any number of lights.** Create in Present's Scene tab now offers **Spot light**, **Point light** and Camera. A point light shines all round from where it is, with Intensity, Colour, Position, a Range (0 is no limit) and Casts shadow (off to start with) and Softness; it is drawn as a small round lamp in Present, with the three arrows as its handle, and never in a saved picture. Spots and points are one list of up to eight lights, named Spot 1, Point 1 and so on; **4** to **9** pick them in list order. Scenes and rigs saved with Spot 1 and Spot 2 load as they were. Because each shadow costs a map (a spot one, a point six), a device draws shadows for a limited number of lights at once: past it the Casts shadow row is greyed with the reason, and the lights that come first (Key, Fill, Rim, then the list) keep theirs.
 - The gallery's New scene choice now reads "Sculpt and paint, starting from a shape or a base mesh."
 - **The full Material panel in Present.** Present's Material tab has the same Surface section as Sculpt and Paint (the material, Albedo, Roughness, Metalness, Clear coat and Subsurface), so you can tune the material while you light and frame.
 - **The HDRI background in orthographic.** It is drawn through the lens you had before switching, looking the same way, so it looks as it does in perspective instead of a few blurry pixels of the picture spread over the view.

@@ -61,6 +61,7 @@ import { suites as presentEdges } from './presentEdges.mjs';
 import { suites as presentLights } from './presentLights.mjs';
 import { suites as presentScene } from './presentScene.mjs';
 import { suites as spotLights } from './spotLights.mjs';
+import { suites as pointLights } from './pointLights.mjs';
 import { suites as lightGizmo } from './lightGizmo.mjs';
 import { suites as spotLine } from './spotLine.mjs';
 import { suites as guidePerWorkspace } from './guidePerWorkspace.mjs';
@@ -124,6 +125,7 @@ const suites = {
   ...presentLights,
   ...presentScene,
   ...spotLights,
+  ...pointLights,
   ...lightGizmo,
   ...spotLine,
   ...guidePerWorkspace,

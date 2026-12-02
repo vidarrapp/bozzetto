@@ -1383,7 +1383,7 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
     pickLight: (index) => {
       const id = lightOrder(lighting)[index];
       if (id) present?.pickLight(id);
-      else if (presenting && index > 2) sayLight(`No light ${index + 1}. Add one with Create in the Scene tab.`);
+      else if (index > 2) present?.pickLight(`spot${index - 2}`);
     },
     // Delete or Backspace on the picked spot light: it goes, and undo brings it back.
     deletePickedSpot: () => {
