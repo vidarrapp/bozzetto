@@ -182,6 +182,8 @@ The size and strength keys, symmetry, the mask, undo and redo, subdivision and t
 
 ### Unreleased
 
+- **Image size, frame rate and frames for Present's output.** The Render tab's Image section has a Size choice (Window, Window 2x, 1920 or 3840 on the long side) and the strip's Image readout follows it. The Turntable section has Frame rate, Speed and Frames rows: type the number of frames and the speed changes to fit, or move the speed and the frames follow. The line under them says how long the clip is, how many frames, and its size. The choices are remembered.
+
 - The gallery's New scene choice now reads "Sculpt and paint, starting from a shape or a base mesh."
 - **The full Material panel in Present.** Present's Material tab has the same Surface section as Sculpt and Paint (the material, Albedo, Roughness, Metalness, Clear coat and Subsurface), so you can tune the material while you light and frame.
 - **The HDRI background in orthographic.** It is drawn through the lens you had before switching, looking the same way, so it looks as it does in perspective instead of a few blurry pixels of the picture spread over the view.

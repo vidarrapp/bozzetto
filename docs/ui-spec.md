@@ -166,7 +166,7 @@ no separate touch density. An earlier draft of this spec had one, with
   Penumbra, Casts shadow and Softness). There is no Add spot light: Create in the
   Scene tab makes the spots. **Camera**: Projection (Perspective or Orthographic;
   `view.projection`, P), Lens (greyed in Orthographic), Depth of field with Aperture
-  and Focus. **Render**: first what Output held (Image with Save image, Turntable with its format, size and Save turntable; in the Present workspace Reel and Image), then Tone (Tone mapping), Ambient occlusion (Model, Strength,
+  and Focus. **Render**: first what Output held (Image with its Size and Save image, Turntable with Format, Size, Frame rate, Speed, Frames and Save turntable; in the Present workspace Reel and Image), then Tone (Tone mapping), Ambient occlusion (Model, Strength,
   Radius), Developer with ?dev, and Reset look at the foot, which puts everything
   back to the look the scene or project opened with, the background and ground
   included (in the viewer, the published look; the view stays, and a visitor's
@@ -522,7 +522,7 @@ document itself scrolls, and there is no CSS switch to turn that off.
 - Right: Publish, a quiet button, then the signed-in account's @handle menu, then the hide-interface icon.
 - It is the one band that runs edge to edge.
 - In Present from Sculpt the readout is `Image W × H` (the size in pixels of
-  the picture Save image writes: the window at its saving ratio) and
+  the picture Save image writes at the Size chosen in the Image section: the window at its saving ratio by default) and
   `Lens N mm` (`Lens Orthographic` while the projection is orthographic),
   values in Martian Mono, both following the Camera tab live.
   A step of the path that cannot be pressed is dim and says why in its title
@@ -567,7 +567,7 @@ document itself scrolls, and there is no CSS switch to turn that off.
   Material, Render (the page has no Reference panel, so none there). The viewer and review mode: right Material, Lighting,
   nothing at the left. The View menu lists the panels in this order (in
   Sculpt, the set that is showing). One panel is open per side.
-- **Save image** has one button, at the top of Present's Render panel. Publish, in the
+- **Save image** has a Size select above it (Window, Window 2x, 1920 long side, 3840 long side; a size the renderer cannot draw is dim, with the reason), at the top of Present's Render panel. The Turntable section is Format, Size (Window 1x, 2x, or 1920 long side for MP4 where the encoder takes it), Frame rate (12, 15, 24, 25, 30, 60; a GIF stops at 30), Speed (the same value as the bar's), Frames (one full turn: typing it sets the speed, held to 2 to 60 degrees a second), then the line "One full turn: 30 seconds, 900 frames, 1180 x 820." and Save turntable. The choices are remembered. Publish, in the
   strip, stays Present's one orange main action. The
   bar along the bottom holds the turntable's play and Speed only. The
   viewer's and the published Present's transport shortens, evenly, while a

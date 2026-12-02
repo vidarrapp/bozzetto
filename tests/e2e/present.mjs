@@ -491,7 +491,7 @@ export const suites = {
 };
 
 /** An MP4's duration, track size, frame count and codec, from its boxes. */
-function mp4Info(buf) {
+export function mp4Info(buf) {
   const boxes = (start, end) => {
     const out = [];
     for (let o = start; o + 8 <= end; ) {
