@@ -353,6 +353,7 @@ export const suites = {
       await setPanel(q, 'scene', true);
       await q.waitForFunction(() => !!document.querySelector('.panel--scene [data-role="armature-row"]'), null, { timeout: 30_000 });
       const posed = await q.evaluate(() => JSON.stringify(window.__armature.state()));
+      const posedCount = (await armatureRec(q))?.posed;
       const callsBefore = fake.calls.length;
       const shelfBefore = await q.evaluate(() => new Promise((ok) => { const r = indexedDB.open('bozzetto-sculpt'); r.onsuccess = () => { const g = r.result.transaction('library').objectStore('library').count(); g.onsuccess = () => { r.result.close(); ok(g.result); }; }; }));
       t.ok(!(await q.evaluate(() => !!document.querySelector('.panel--scene [data-role="armature-delete"]'))), 'the armature row has no trash can until it is marked');
@@ -386,10 +387,12 @@ export const suites = {
       await q.waitForFunction(() => !!window.__armature && !!document.querySelector('.panel--scene [data-role="armature-row"]'), null, { timeout: 60_000 });
       await armatureUp(q).catch(() => undefined);
       t.eq(await q.evaluate(() => JSON.stringify(window.__armature.state())), posed, 'Undo brings the armature back, posed as it was');
-      t.eq((await armatureRec(q))?.posed, 1, 'and the device keeps it again');
+      t.eq((await armatureRec(q))?.posed, posedCount, 'and the device keeps it again');
       // Redo takes it out again.
+      const hist = () => q.evaluate(() => { const m = window.__sculpt.session.getStateManager(); return { undos: m._undos.length, redos: m._redos.length, at: m._curUndoIndex, arm: !!window.__armature, row: !!document.querySelector('.panel--scene [data-role="armature-row"]') }; });
+      const before = await hist();
       await q.evaluate(() => window.__sculpt.session.getStateManager().redo());
-      await q.waitForFunction(() => !document.querySelector('.panel--scene [data-role="armature-row"]') && !window.__armature, null, { timeout: 10_000 });
+      await q.waitForFunction(() => !document.querySelector('.panel--scene [data-role="armature-row"]') && !window.__armature, null, { timeout: 10_000 }).catch(async () => t.ok(false, `Redo did not take it out (${show(before)} then ${show(await hist())})`));
       t.eq(await armatureRec(q), null, 'Redo takes it out again, record and all');
       await q.evaluate(() => window.__sculpt.session.getStateManager().undo());
       await q.waitForFunction(() => !!window.__armature && !!document.querySelector('.panel--scene [data-role="armature-row"]'), null, { timeout: 60_000 });
