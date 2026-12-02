@@ -37,6 +37,8 @@ i[class^=fi-ss-]:before,i[class*=" fi-ss-"]:before,span[class^=fi-ss-]:before,sp
 .fi-ss-raindrops:before{content:"\fafc"}
 .fi-ss-redo:before{content:"\fb1b"}
 .fi-ss-reflect-horizontal:before{content:"\fb23"}
+.fi-ss-rotate-right:before{content:"\fb5b"}
+.fi-ss-rotate-square:before{content:"\fb5c"}
 .fi-ss-ruler-combined:before{content:"\fb67"}
 .fi-ss-scalpel:before{content:"\fb8b"}
 .fi-ss-screwdriver:before{content:"\fb9a"}

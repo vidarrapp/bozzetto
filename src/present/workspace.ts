@@ -32,8 +32,10 @@ import type { PathStep, Workspace } from '../sculpt/ui/TitleStrip';
 import { layoutShell } from '../sculpt/ui/shellLayout';
 import type { ScaleBanner } from '../sculpt/ui/SetScale';
 import { ProjectPanel } from './ProjectPanel';
-import { OutputPanel } from './OutputPanel';
+import { OutputSections } from './OutputPanel';
 import { FramesPanel } from './FramesPanel';
+import { SceneLightsPanel } from './SceneLightsPanel';
+import { isSpotId, pickedLight, setPickedLight } from '../ui/presentLights';
 import { mountScaleBanner } from './setScale';
 import {
   FramesSource,
@@ -54,7 +56,7 @@ import { originOf } from '../ui/origin';
  * folding the Create page and the owner's frame editor into it). It is the
  * page's viewer and Render panel under Sculpt's shell - the title strip,
  * folder tabs and panels (sculpt/ui) - with Frames and Project at the
- * left, Render and Output at the right, and the transport at the foot.
+ * left, Material and Render at the right, and the transport at the foot.
  *
  * Two ways in. `/?tl=<id>&present=1` (open.ts) is a published project, for
  * the owner only; `/create/` (create/main.ts) is a project that is not on
@@ -105,7 +107,7 @@ interface Saved {
 /** What a view held up for the sequence has: taken down and put up again as the sequence changes. */
 interface Mounted {
   parts: ViewerParts;
-  output: OutputPanel;
+  output: OutputSections;
   /** The right-hand Material tab: how the model is drawn. */
   material: MaterialPanel;
   banner: ScaleBanner<string> | null;
@@ -260,7 +262,7 @@ export async function mountWorkspace(opts: WorkspaceOptions): Promise<Viewer | n
     banner?.dispose();
     output.dispose();
     material.dispose();
-    if (rightOpen === 'material') rightOpen = null;
+    if (rightOpen === 'material' || rightOpen === 'render') rightOpen = null;
     parts.dispose();
     current = null;
     // The console's handle on the view goes with it; the next view sets its own.
@@ -283,7 +285,8 @@ export async function mountWorkspace(opts: WorkspaceOptions): Promise<Viewer | n
 
   /** The look the project opened with: what Reset look in Render goes back to, through every remount of the view. */
   let openedLook: LookState | null = null;
-  const LOOK_IDS = ['lighting', 'camera', 'render'];
+  // The look panels at the left (Render is at the right, with Material, and comes back as Material does).
+  const LOOK_IDS = ['lighting', 'camera'];
   const mountView = async (): Promise<void> => {
     const old = current;
     const v0 = old?.parts.viewer ?? null;
@@ -293,6 +296,7 @@ export async function mountWorkspace(opts: WorkspaceOptions): Promise<Viewer | n
     const wasOpen = rightOpen;
     const leftWasOpen = leftOpen;
     const materialWasOpen = wasOpen === 'material';
+    let renderWasOpen = wasOpen === 'render';
     takeDown();
     source.entries = items;
     if (items.length === 0) {
@@ -311,7 +315,7 @@ export async function mountWorkspace(opts: WorkspaceOptions): Promise<Viewer | n
     source.setManifest(manifest);
     const parts = await mountViewerParts(viewport, manifest, source, opts.onStatus, {
       shell: true,
-      look: { owner: 'viewer', side: 'left', tabs: ['lighting', 'camera', 'render'], rigLibrary: true },
+      look: { owner: 'viewer', side: 'left', tabs: ['lighting', 'camera', 'render'], rigLibrary: true, oneLight: true, outputSections: () => current?.output.el ?? null },
       openedLook: openedLook ?? undefined,
       preserveDrawingBuffer: true,
     });
@@ -321,7 +325,7 @@ export async function mountWorkspace(opts: WorkspaceOptions): Promise<Viewer | n
       await view.applyLook(look);
       parts.panel?.refreshControls();
     }
-    const output = new OutputPanel(view, { timelapse: timelapse(), title: () => projectPanel.values.title.trim() || id || 'Bozzetto' });
+    const output = new OutputSections(view, { timelapse: timelapse(), title: () => projectPanel.values.title.trim() || id || 'Bozzetto' });
     // Mode, shading and wireframe sit in this tab, not in Render (the Render panel is built without them).
     const material = new MaterialPanel(view, { sculpting: false, preview: true });
     current = { parts, output, material, banner: null };
@@ -333,11 +337,12 @@ export async function mountWorkspace(opts: WorkspaceOptions): Promise<Viewer | n
       refreshReadout(n);
     };
     projectPanel.refreshFrames();
-    // Output stands open as drawn, the first time; after that, as it was left.
-    // Frames and Project share this edge with Output: a first view leaves the one open as it is.
-    if (leftWasOpen && LOOK_IDS.includes(leftWasOpen)) window.dispatchEvent(new CustomEvent('bozzetto:panel-set', { detail: { id: leftWasOpen, open: true } }));
-    if (wasOpen === 'output' || (!old && !wasOpen)) output.setCollapsed(false);
+    // Frames and Project share this edge with Render: a first view leaves the one open as it is.
+    if (leftWasOpen && (LOOK_IDS.includes(leftWasOpen) || leftWasOpen === 'scene')) window.dispatchEvent(new CustomEvent('bozzetto:panel-set', { detail: { id: leftWasOpen, open: true } }));
+    // Render (with what Output held at its top) stands open as drawn, the first time; after that, as it was left.
+    if (wasOpen === 'render' || (!old && !wasOpen)) renderWasOpen = true;
     if (materialWasOpen) material.setCollapsed(false);
+    if (renderWasOpen) window.dispatchEvent(new CustomEvent('bozzetto:panel-set', { detail: { id: 'render', open: true } }));
     // A project from before real units: the Set scale offer (owner tool).
     if (id) {
       current.banner = mountScaleBanner(view, id, projectPanel.values.title.trim() || title0, () => {
@@ -396,6 +401,23 @@ export async function mountWorkspace(opts: WorkspaceOptions): Promise<Viewer | n
     refreshReadout();
     void rebuild();
   };
+
+  // Scene, at the left: the lights, and Create for a spot light. The view is put up again as the frames change.
+  new SceneLightsPanel(() => viewer()?.lighting ?? null, viewer);
+  // Delete or Backspace on a picked spot light takes it out.
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Delete' && e.key !== 'Backspace') return;
+    if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || document.body.classList.contains('has-modal')) return;
+    const t = e.target as HTMLElement | null;
+    if (t?.closest?.('input, textarea, select, [contenteditable="true"]')) return;
+    const lighting = viewer()?.lighting;
+    const id = pickedLight();
+    if (!lighting || !isSpotId(id) || !lighting.hasSpot(id)) return;
+    lighting.removeSpot(id);
+    setPickedLight('key');
+    window.dispatchEvent(new Event('bozzetto:lights-changed'));
+    e.preventDefault();
+  });
 
   projectPanel = new ProjectPanel(
     {
@@ -665,20 +687,20 @@ export async function mountWorkspace(opts: WorkspaceOptions): Promise<Viewer | n
       },
     },
     panels: [
-      ['lighting', 'Lighting'],
+      ['scene', 'Scene'],
       ['camera', 'Camera'],
-      ['render', 'Render'],
+      ['lighting', 'Lighting'],
       ['frames', 'Frames'],
       ['project', 'Project'],
       ['material', 'Material'],
-      ['output', 'Output'],
+      ['render', 'Render'],
     ],
     hideInterface: () => chrome.set(true),
     workspace: workspaceNow,
   });
-  // Material, Render and Output are the view's: with no frames there is no view to have them.
+  // Material and Render are the view's: with no frames there is no view to have them.
   for (const item of viewItems) {
-    if (!('separator' in item) && (item.label === 'Shadows' || ['Lighting panel', 'Camera panel', 'Render panel', 'Material panel', 'Output panel'].includes(String(item.label)))) item.enabled = () => !!current;
+    if (!('separator' in item) && (item.label === 'Shadows' || ['Scene panel', 'Lighting panel', 'Camera panel', 'Render panel', 'Material panel'].includes(String(item.label)))) item.enabled = () => !!current;
   }
   new TopMenu('View', viewItems, 'file-menu--view', strip.menus, true);
   new TopMenu('Help', helpMenuItems(), 'file-menu--help', strip.menus, true);
@@ -687,7 +709,7 @@ export async function mountWorkspace(opts: WorkspaceOptions): Promise<Viewer | n
 
   // --- up --------------------------------------------------------------------------------
   framesPanel.setItems(items);
-  // Frames at the left for Create and when asked; Project otherwise. Output stands open at the right once there is a view.
+  // Frames at the left for Create and when asked; Project otherwise. Render stands open at the right once there is a view.
   (opts.tab === 'project' || (project && opts.tab !== 'frames') ? projectPanel : framesPanel).setCollapsed(false);
   await rebuild();
 

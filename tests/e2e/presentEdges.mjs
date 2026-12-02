@@ -86,17 +86,17 @@ export const suites = {
       const chip = document.querySelector('.publish-window__chip');
       return {
         saves: saves.length,
-        home: saves[0]?.closest('.panel--output') ? 'output' : saves[0]?.className,
+        home: saves[0]?.closest('.panel--render') ? 'render' : saves[0]?.className,
         orange,
         inBar: !!document.querySelector('.present-bar .present-bar__save, .present-bar [class*="save"]'),
         publishBg: chip ? getComputedStyle(chip).backgroundColor : null,
       };
     });
-    t.ok(act.saves === 1 && act.home === 'output' && !act.inBar, `one Save image, in the Output panel, none in the bar (${JSON.stringify(act)})`);
+    t.ok(act.saves === 1 && act.home === 'render' && !act.inBar, `one Save image, in the Render panel, none in the bar (${JSON.stringify(act)})`);
     // Publish, in the strip, is Present's one orange action where it is offered; Save image is a plain button.
     t.ok(act.orange.every((o) => o.startsWith('Publish')) && act.orange.length <= 1, `nothing but Publish is orange in Present, and Save image is a plain button (${act.orange})`);
     await page.screenshot({ path: `${SHOTS}/present-output.png` });
-    const [download] = await Promise.all([page.waitForEvent('download', { timeout: 180_000 }), page.click('.panel--output .present-out__save', { timeout: 240_000 })]);
+    const [download] = await Promise.all([page.waitForEvent('download', { timeout: 180_000 }), page.click('.panel--render .present-out__save', { timeout: 240_000 })]);
     t.eq(download.suggestedFilename(), 'Sculpt.png', 'Save image still saves the picture');
   },
 

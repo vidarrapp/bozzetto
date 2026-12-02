@@ -70,6 +70,8 @@ export interface InputShellHooks {
   frameAll(): void;
   /** Delete: the selected objects go (the Scene panel asks first). */
   deleteSelected(): void;
+  /** Delete or Backspace in Present: the picked spot light goes (false when the pick is not a spot). */
+  deletePickedSpot(): boolean;
   /** Ctrl+m: a mirrored copy of the object across its symmetry axis. */
   mirrorSelected(): void;
   /** Ctrl+j: the selected objects become one, through voxel space. */
@@ -2616,6 +2618,10 @@ export class InputShell {
     // A camera whose row was the last thing tapped: Delete takes it, and not an object.
     if ((e.key === 'Delete' || e.key === 'Backspace') && !e.ctrlKey && !e.metaKey && !e.altKey && !this.held && s.cameras.selected) {
       s.cameras.removeSelected();
+      return this.claim(e);
+    }
+    // Present, a spot light picked in the Scene tab or by its key: Delete takes it, and undo brings it back.
+    if ((e.key === 'Delete' || e.key === 'Backspace') && !e.ctrlKey && !e.metaKey && !e.altKey && !this.held && this.presenting && this.hooks.deletePickedSpot()) {
       return this.claim(e);
     }
 

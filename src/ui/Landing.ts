@@ -44,6 +44,7 @@ import { apiJson } from '../net/origin';
 import { pageNav } from './pageNav';
 import { DEVICE_ONLY_NOTE } from './deviceOnly';
 import { importObj, inProject, startArmature, startSculpt } from './startWork';
+import { replaceText, workAtRisk } from './workAtRisk';
 import { signInButton } from './signIn';
 import { failNotice } from '../sculpt/ui/statusToast';
 import { openAfterAsking } from './openToken';
@@ -127,23 +128,32 @@ export async function renderLanding(app: HTMLElement): Promise<void> {
   // Then work in progress: the sculpt autosave lives in this browser, so it
   // is not a project the API knows about, but it is the thing most worth
   // getting back to. An armature in progress sits beside it.
-  const inProgress = await sculptCard();
+  //
+  // A scene that is a project (saved to the library, or opened from it) is one thing on this page,
+  // whichever copies hold it: the autosave on this device, the device's own copy of the project, the
+  // project on the server. Its card is the project's, under the name it was saved with; when the
+  // autosave has edits the project lacks, the card opens the autosave (the newer of the two) and
+  // says so. The autosave gets a card of its own only when no project's card stands for it.
+  const savesHere = admin || signIn.expired || (signIn.accounts === true && !!signIn.me && !signIn.suspended);
+  const listed = new Set(projects.map((p) => p.id));
+  const live = await liveScene(projects);
+  const inProgress = live.alone ? await sculptCard() : null;
   if (inProgress) grid.appendChild(inProgress);
   // Saved to the library from its card, for whoever saves to a server here:
   // the owner, or anyone signed in with accounts on (docs/accounts.md §7).
-  const savesHere = admin || signIn.expired || (signIn.accounts === true && !!signIn.me && !signIn.suspended);
-  const armatureInProgress = await armatureCard({ uploads: savesHere, accounts: signIn.accounts === true, expired: signIn.expired });
+  const armatureInProgress = await armatureCard({ uploads: savesHere, accounts: signIn.accounts === true, expired: signIn.expired, titles: live.titles });
   if (armatureInProgress) grid.appendChild(armatureInProgress);
 
   // Then the shelf: scenes explicitly saved on this device, newest first.
   // They sit before the published projects because they are yours and
   // one tap from being opened. A device copy of a scene the list already
   // shows is left out: the project's own card stands for it.
-  const listed = new Set(projects.map((p) => p.id));
-  // What opening a scene would replace: the sculpt in progress.
-  const workHere = inProgress !== null;
-  const libraryOpts = { owner, listed, expired: signIn.expired, accounts: signIn.accounts === true, signedIn: !!signIn.me };
-  for (const c of await libraryCards(() => void renderLanding(app), workHere, libraryOpts)) {
+  // What opening a scene would replace: work in progress that exists nowhere else.
+  const risk = await workAtRisk();
+  const riskKeepingArmature = await workAtRisk(true);
+  const asking = (projectId?: string): string | null => replaceText(projectId && live.project?.id === projectId ? riskKeepingArmature : risk, true);
+  const libraryOpts = { owner, listed, expired: signIn.expired, accounts: signIn.accounts === true, signedIn: !!signIn.me, live, asking };
+  for (const c of await libraryCards(() => void renderLanding(app), libraryOpts)) {
     grid.appendChild(c);
   }
 
@@ -151,11 +161,11 @@ export async function renderLanding(app: HTMLElement): Promise<void> {
   // the library kept on the server - and after them the models and
   // timelapses.
   for (const p of projects.filter((p) => p.mode === 'scene')) {
-    grid.appendChild(sceneCard(p, { owner, hasUnsavedWork: workHere }));
+    grid.appendChild(sceneCard(p, { owner, ask: asking(p.id), live }));
   }
   // Armatures: a template opens in Armature mode as a copy, the owner's
   // own as itself. The viewer does not play them.
-  const armatureHere = armatureInProgress !== null;
+  const armatureHere = (await import('../armature/persist').then((m) => m.armatureSafe()).catch(() => null)) === false;
   for (const p of projects.filter((p) => p.mode === 'armature')) {
     grid.appendChild(armatureProjectCard(p, { owner, hasUnsavedWork: armatureHere }));
   }
@@ -262,7 +272,7 @@ function openCreateChooser(savesTo: string | null, owner: boolean): void {
  * from or was last saved to, else a new one; for a guest, the .armature
  * file the mode's Save writes.
  */
-async function armatureCard(opts: { uploads: boolean; accounts: boolean; expired: boolean }): Promise<HTMLElement | null> {
+async function armatureCard(opts: { uploads: boolean; accounts: boolean; expired: boolean; titles: Map<string, string> }): Promise<HTMLElement | null> {
   let file: Awaited<ReturnType<typeof import('../armature/persist').loadArmature>>;
   try {
     const store = await import('../armature/persist');
@@ -290,11 +300,15 @@ async function armatureCard(opts: { uploads: boolean; accounts: boolean; expired
       <span class="card__meta"></span>
       <span class="card__note"></span>
     </div>`;
-  card.querySelector<HTMLElement>('.card__title')!.textContent = rec.name && rec.name !== 'Armature' ? rec.name : rec.savedAt ? defaultSceneName(new Date(rec.savedAt)) : 'Your armature';
+  // A saved armature is called what its project is called now, not what the autosave last heard.
+  const named = (): string | null => (rec.project ? (opts.titles.get(rec.project.id) ?? rec.project.title) : null);
+  card.querySelector<HTMLElement>('.card__title')!.textContent =
+    named() ?? (rec.name && rec.name !== 'Armature' ? rec.name : rec.savedAt ? defaultSceneName(new Date(rec.savedAt)) : 'Your armature');
   const note = card.querySelector<HTMLElement>('.card__note')!;
   const where = (): string => (opts.accounts && rec.project?.scope !== 'admin' ? 'My projects' : 'Projects');
+  // "Latest on this device" is said only when it is true: the record has edits its project lacks.
   const paintNote = (): void => {
-    note.textContent = rec.project ? `In ${where()} as "${rec.project.title}"; the latest pose is on this device.` : DEVICE_ONLY_NOTE;
+    note.textContent = rec.project ? `In ${where()} as "${named()}"${rec.synced ? '.' : '; the latest pose is on this device.'}` : DEVICE_ONLY_NOTE;
   };
   paintNote();
   const meta = card.querySelector<HTMLElement>('.card__meta')!;
@@ -319,9 +333,10 @@ async function armatureCard(opts: { uploads: boolean; accounts: boolean; expired
         b.textContent = text;
       });
       rec.project = link;
-      // The autosave learns its project, so the mode saves back to it too.
+      rec.synced = true;
+      // The autosave learns its project, so the mode saves back to it too: it is the project's as saved.
       const now = await store.loadArmature();
-      if (now) await store.saveArmature({ ...now, project: link });
+      if (now) await store.saveArmature({ ...now, project: link, synced: true });
       paintNote();
       b.textContent = `Saved to ${where()}`;
     })()
@@ -347,6 +362,55 @@ async function armatureCard(opts: { uploads: boolean; accounts: boolean; expired
   });
   card.querySelector<HTMLElement>('.card__body')!.appendChild(b);
   return card;
+}
+
+/** What the page knows of the scene in progress on this device, and how it stands to the projects shown (see renderLanding). */
+interface Live {
+  /** The autosave's own status; null when the device keeps none. */
+  status: Awaited<ReturnType<typeof import('../sculpt/bridge/ScenePersist').loadSceneStatus>>;
+  /** The project a card on this page stands for the autosave of; null when it has none (it is its own card). */
+  project: { id: string; title: string } | null;
+  /** The autosave has edits that project does not: the project's card opens the autosave, the newer of the two. */
+  newer: boolean;
+  /** No project's card stands for the autosave, so it gets a card of its own. */
+  alone: boolean;
+  /** The current name of each project this page names, by id: the server's, or the device copy's. */
+  titles: Map<string, string>;
+}
+
+const NO_LIVE: Live = { status: null, project: null, newer: false, alone: true, titles: new Map() };
+
+/** The note on a project's card whose newest copy is the autosave. */
+const newerNote = (where: string): string => `Latest on this device: edited since it was saved to ${where}.`;
+
+/**
+ * Relate the autosave to the cards. One project has one card whichever copies hold it: the server's
+ * (for the owner's list), else this device's own copy of it. The autosave stands in a project's card
+ * when it is linked to that project and no failed upload's copy is waiting (that has its own card).
+ * Titles come from the project, never from the autosave's link, which is only as new as its last save:
+ * a project renamed since (here or elsewhere) is called what it is called now.
+ */
+async function liveScene(projects: ProjectSummary[]): Promise<Live> {
+  try {
+    const store = await import('../sculpt/bridge/ScenePersist');
+    const lib = await import('../sculpt/bridge/SceneLibrary');
+    const entries = await lib.listLibrary().catch(() => []);
+    const titles = new Map<string, string>();
+    for (const e of entries) if (e.projectId) titles.set(e.projectId, e.name);
+    for (const p of projects) if (p.title) titles.set(p.id, p.title);
+    if (!(await store.hasSavedScene())) return { ...NO_LIVE, titles };
+    const status = await store.loadSceneStatus();
+    const link = status?.project;
+    // A template is nobody's project card: the owner editing one as itself keeps the autosave's card.
+    const card =
+      !!link &&
+      !status.unsent &&
+      (projects.some((p) => p.id === link.id && p.mode === 'scene' && !p.template) || entries.some((e) => e.projectId === link.id && !e.unsent));
+    if (!status || !link || !card) return { status, project: null, newer: false, alone: true, titles };
+    return { status, project: { id: link.id, title: titles.get(link.id) ?? link.title }, newer: !status.synced, alone: false, titles };
+  } catch {
+    return NO_LIVE;
+  }
 }
 
 /**
@@ -455,8 +519,16 @@ function takeDeletedNotice(): boolean {
  */
 async function libraryCards(
   onChange: () => void,
-  hasUnsavedWork: boolean,
-  opts: { owner: boolean; listed: Set<string>; expired: boolean; accounts: boolean; signedIn: boolean },
+  opts: {
+    owner: boolean;
+    listed: Set<string>;
+    expired: boolean;
+    accounts: boolean;
+    signedIn: boolean;
+    live: Live;
+    /** What opening a scene would replace, in words, or null when nothing would be lost (a project's id: its own armature stays). */
+    asking: (projectId?: string) => string | null;
+  },
 ): Promise<HTMLElement[]> {
   let lib: typeof import('../sculpt/bridge/SceneLibrary');
   let entries: Awaited<ReturnType<typeof import('../sculpt/bridge/SceneLibrary').listLibrary>>;
@@ -519,8 +591,18 @@ async function libraryCards(
       badge.textContent = `In ${place()}`;
       thumb.href = `/?sculpt=1&project=${encodeURIComponent(projectId)}${scope === 'admin' ? '&scope=admin' : ''}`;
     };
+    // The autosave holds edits this project lacks: the card is the project's, and it opens that newer copy.
+    const newer = !!e.projectId && opts.live.newer && opts.live.project?.id === e.projectId;
     if (inProjects) {
       markInProjects(e.projectId!);
+      if (newer) {
+        thumb.href = '/?sculpt=1';
+        badge.textContent = 'In progress';
+        const note = document.createElement('span');
+        note.className = 'card__note';
+        note.textContent = newerNote(place());
+        body.appendChild(note);
+      }
     } else {
       badge.textContent = e.unsent ? 'Not uploaded' : 'Saved';
       thumb.href = `/?sculpt=1&lib=${encodeURIComponent(e.id)}`;
@@ -595,13 +677,8 @@ async function libraryCards(
     // otherwise asks again: a link to the same address can come from
     // anywhere (ui/openToken).
     thumb.addEventListener('click', (ev) => {
-      openAfterAsking(
-        ev,
-        thumb,
-        hasUnsavedWork
-          ? { title: `Open "${e.name}"?`, text: 'Your work in progress will be replaced.', yes: 'Replace', danger: true }
-          : null,
-      );
+      const words = newer && inProjects ? null : opts.asking(e.projectId);
+      openAfterAsking(ev, thumb, words ? { title: `Open "${e.name}"?`, text: words, yes: 'Replace', danger: true } : null);
     });
 
     const title = card.querySelector<HTMLElement>('.card__title')!;
@@ -611,7 +688,10 @@ async function libraryCards(
       `${objects} · ${e.tris.toLocaleString('en-US')} tris · ${mb(e.bytes)} · ${ago(e.savedAt)}`;
 
     // Rename in place, the way the Scene panel renames an object.
-    editableTitle(title, e.name, (name) => lib.renameLibraryScene(key, name));
+    editableTitle(title, e.name, async (name) => {
+      await lib.renameLibraryScene(key, name);
+      if (e.projectId) await lib.renameLinkedWork(e.projectId, name);
+    });
 
     card.querySelector<HTMLButtonElement>('.card__trash')!.addEventListener('click', () => {
       void askWindow({
@@ -687,7 +767,7 @@ const sceneHref = (p: ProjectSummary): string =>
  * For the owner it carries what the device shelf's cards do - rename,
  * delete - and who may see it.
  */
-function sceneCard(p: ProjectSummary, opts: { owner: boolean; hasUnsavedWork: boolean }): HTMLElement {
+function sceneCard(p: ProjectSummary, opts: { owner: boolean; ask: string | null; live: Live }): HTMLElement {
   const card = div('card card--library card--scene');
   card.dataset.project = p.id;
   card.innerHTML = `
@@ -703,9 +783,17 @@ function sceneCard(p: ProjectSummary, opts: { owner: boolean; hasUnsavedWork: bo
   const badges = card.querySelector<HTMLElement>('.card__badges')!;
   // Made public, the owner's scene becomes a template (visibilityToggle),
   // and from then on opens as a copy: the link follows the badges.
+  // The autosave holds edits this project lacks: this card is the project, and opens that newer copy.
+  // Made a template it opens as a copy, and the autosave is no longer what the card stands for.
+  const isNewer = (): boolean => !p.template && opts.live.newer && opts.live.project?.id === p.id;
+  const newerLine = document.createElement('span');
+  newerLine.className = 'card__note';
+  newerLine.textContent = newerNote(opts.owner ? 'Projects' : 'My projects');
   const paintBadges = (): void => {
-    thumb.href = sceneHref(p);
-    setBadges(badges, ['Scene', ...kindBadges(p)]);
+    thumb.href = isNewer() ? '/?sculpt=1' : sceneHref(p);
+    setBadges(badges, ['Scene', ...kindBadges(p), ...(isNewer() ? ['In progress'] : [])]);
+    if (isNewer()) card.querySelector<HTMLElement>('.card__body')!.appendChild(newerLine);
+    else newerLine.remove();
   };
   paintBadges();
   const title = card.querySelector<HTMLElement>('.card__title')!;
@@ -719,9 +807,7 @@ function sceneCard(p: ProjectSummary, opts: { owner: boolean; hasUnsavedWork: bo
     openAfterAsking(
       ev,
       thumb,
-      opts.hasUnsavedWork
-        ? { title: `Open ${what}?`, text: 'Your work in progress will be replaced.', yes: 'Replace', danger: true }
-        : null,
+      opts.ask && !isNewer() ? { title: `Open ${what}?`, text: opts.ask, yes: 'Replace', danger: true } : null,
     );
   });
   if (!opts.owner) return card;
@@ -734,6 +820,7 @@ function sceneCard(p: ProjectSummary, opts: { owner: boolean; hasUnsavedWork: bo
     // The device copy goes by the same name, for the day it is all there is.
     const lib = await import('../sculpt/bridge/SceneLibrary');
     await lib.renameLibraryScene(p.id, row.title).catch(() => undefined);
+    await lib.renameLinkedWork(p.id, row.title);
   });
   card.querySelector<HTMLElement>('.card__body')!.appendChild(visibilityToggle(p, paintBadges));
   const trash = document.createElement('button');

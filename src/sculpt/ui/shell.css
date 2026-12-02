@@ -1348,8 +1348,8 @@ body.bz-shell.armature-ws:not(.presenting) :is(.panel--scene, .panel--model, .pa
    brush ring, and the Scene, Model and Tool panels with
    their tabs (display, so their tabs leave no gap in the row). Material
    stays as a right-hand tab (its Surface section goes, its Display stays);
-   Output remains beside it as a right-hand tab, and Lighting, Camera and Render stand at the left. The Output tab and panel exist in
-   Present only. */
+   Reference and Render stand beside it as right-hand tabs (Render holds what Output did, at its top), and Scene, Camera and Lighting
+   at the left. */
 body.presenting .sculpt-toolbar__brushes,
 body.presenting .sculpt-sliders,
 body.presenting .bz-edge,
@@ -1360,11 +1360,11 @@ body.presenting .sculpt-cursor {
   opacity: 0;
 }
 
-body.bz-shell.presenting .panel:not(.panel--lighting):not(.panel--camera):not(.panel--render):not(.panel--output):not(.panel--material) {
+body.bz-shell.presenting .panel:not(.panel--lighting):not(.panel--camera):not(.panel--render):not(.panel--reference):not(.panel--material):not(.panel--scene) {
   visibility: hidden !important;
 }
 
-body.bz-shell.presenting .panel:not(.panel--lighting):not(.panel--camera):not(.panel--render):not(.panel--output):not(.panel--material) > .panel__handle {
+body.bz-shell.presenting .panel:not(.panel--lighting):not(.panel--camera):not(.panel--render):not(.panel--reference):not(.panel--material):not(.panel--scene) > .panel__handle {
   display: none;
 }
 
@@ -1373,16 +1373,9 @@ body.bz-shell:not(.presenting):not(.bz-frames):not(.bz-viewer) :is(.panel--light
   display: none;
 }
 
-body.bz-shell:not(.presenting):not(.bz-frames) .panel--output {
-  display: none;
-}
-
-body.bz-shell .panel--output {
-  z-index: 15;
-}
-
-/* The Output panel: the Image and Turntable sections' controls. */
-body.bz-shell .panel--output .section + .section {
+/* What Output held, at the top of the Render tab (owner, 2026-12-01): the Image and Turntable sections' controls. */
+body.bz-shell .present-output .section + .section,
+body.bz-shell .present-output + .section {
   margin-top: 16px;
 }
 
@@ -1704,7 +1697,7 @@ body.bz-shell .bz-stagefields[hidden] {
 }
 
 /* The reel's lines under Output. */
-body.bz-shell .panel--output .reel {
+body.bz-shell .present-output .reel {
   margin: 0;
   padding: 0;
   border: 0;
@@ -1733,7 +1726,7 @@ body.bz-shell .reel-running progress {
   margin: 0;
 }
 
-body.bz-shell .panel--output .reel-record {
+body.bz-shell .present-output .reel-record {
   width: auto;
   margin-top: 4px;
 }
@@ -2448,6 +2441,59 @@ body.presenting .ref-chrome {
 .ref-frame__corner--sw::after { left: 17px; bottom: 17px; }
 .ref-frame__corner--se::after { right: 17px; bottom: 17px; }
 
+/* The knob that turns the picture: round, outside the top right corner so the corner keeps its resize (the
+   two hit circles touch and do not overlap). It turns with the frame; its name is turned back level. Orange
+   while it is being dragged, by colour alone. */
+.ref-frame__rotate {
+  position: absolute;
+  right: -58px;
+  top: -58px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: var(--bz-text);
+  cursor: grab;
+  touch-action: none;
+  z-index: 2;
+}
+
+.ref-frame__rotate .fi {
+  font-size: 18px;
+  line-height: 1;
+  pointer-events: none;
+  filter: drop-shadow(var(--bz-view-shade));
+}
+
+.ref-frame__rotate--on {
+  color: var(--bz-orange);
+  cursor: grabbing;
+}
+
+@media (hover: hover) {
+  .ref-frame__rotate:hover {
+    background: rgba(255, 255, 255, 0.14);
+  }
+}
+
+.ref-frame__rotate:hover::after,
+.ref-frame__rotate.ref-frame__btn--tip::after {
+  content: attr(data-tip);
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  transform: translateX(-50%) rotate(calc(-1 * var(--ref-turn, 0deg)));
+  margin-top: 4px;
+  padding: 4px 8px;
+  background: var(--bz-panel-fill);
+  color: var(--bz-text);
+  font: 400 12px/16px var(--bz-font);
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 2;
+}
+
 .ref-frame__bar {
   position: absolute;
   display: flex;
@@ -3014,4 +3060,48 @@ body.bz-shell .panel__libbtn::before {
 body.bz-shell .panel__libbtn:focus-visible {
   outline: var(--bz-focus);
   outline-offset: 2px;
+}
+
+/* Present's Scene tab: lights and cameras are what it is for. The objects, the calipers and the armature are shown, greyed
+   and out of reach; what changes an object (the material, the floor, Solo) is not offered; the Lights group rows are
+   the camera rows' kind. */
+.outliner__lights {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.outliner__lights[hidden] {
+  display: none;
+}
+
+body.presenting .panel--present-scene .outliner__row:not(.outliner__row--camera):not(.outliner__row--light),
+body.presenting .panel--present-scene .outliner__calipers {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+body.presenting .panel--present-scene .outliner__material,
+body.presenting .panel--present-scene .outliner__solo {
+  display: none;
+}
+
+.outliner__row--light .outliner__name {
+  flex: 1 1 auto;
+}
+
+.outliner__row--light.outliner__row--hidden .outliner__name {
+  opacity: 0.5;
+}
+
+/* Create's rows in Present: Spot light greyed, with its reason beside it, once there are two. */
+.outliner__menu--present .outliner__menu-action:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.outliner__menu--present .outliner__menu-aside {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--bz-text-3);
 }

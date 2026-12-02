@@ -167,6 +167,10 @@ export type ArmatureMount = (() => void) & {
   suspend(opts?: SuspendOptions): void;
   resume(): void;
   isSuspended(): boolean;
+  /** The armature as the device keeps it: what Delete keeps for its Undo. */
+  record(): ArmatureFile;
+  /** Dispose the mount and write nothing more of it (Delete): the caller clears the device's record. */
+  discard(): void;
   /** The posed figure as world-space triangles, for Remesh to a figure. */
   bake(): { positions: Float32Array; indices: Uint32Array };
   /** The figure's mesh in the scene, for a press that may land on it. */
@@ -1726,7 +1730,10 @@ export async function mountArmatureMode(viewer: Viewer, host: ArmatureHost): Pro
   let edits = 0;
   let syncedAt = bootSynced ? 0 : -1;
   let saveTimer = 0;
+  /** The mount was thrown away with its armature (the Scene row's Delete): nothing of it is written again. */
+  let discarded = false;
   const flushSave = async (): Promise<void> => {
+    if (discarded) return;
     if (saveTimer) {
       clearTimeout(saveTimer);
       saveTimer = 0;
@@ -2871,6 +2878,13 @@ export async function mountArmatureMode(viewer: Viewer, host: ArmatureHost): Pro
   };
   return Object.assign(dispose, {
     workspace,
+    record: currentFile,
+    discard: () => {
+      discarded = true;
+      if (saveTimer) clearTimeout(saveTimer);
+      saveTimer = 0;
+      dispose();
+    },
     suspend,
     resume,
     isSuspended: () => suspended,

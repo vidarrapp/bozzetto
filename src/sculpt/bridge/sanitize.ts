@@ -450,7 +450,7 @@ export function sanitizeLook(v: unknown): Partial<LookState> | undefined {
         })
       : undefined,
     ao: section(defined({ enabled: bool(ao.enabled), intensity: num(ao.intensity, 0), radius: num(ao.radius, 0), radiusCm: num(ao.radiusCm, 0) })),
-    sculptAO: section(defined({ strength: num(sculptAO.strength, 0), radius: num(sculptAO.radius, 0) })),
+    sculptAO: section(defined({ strength: num(sculptAO.strength, 0), radius: num(sculptAO.radius, 0), softness: num(sculptAO.softness, 0, 1) })),
     presentation: section(
       defined({
         ground: oneOf(stage.ground, ['off', 'shadow', 'floor', 'pedestal'] as const),

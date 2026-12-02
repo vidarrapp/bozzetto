@@ -15,6 +15,18 @@ import { withLayersFlattened } from './layerGate';
 import { deviceStore } from '../../ui/deviceStorage';
 import { askText, askWindow } from '../../ui/askWindow';
 import { lengthText, type Measure } from '../bridge/measure';
+import { LightsGroup } from '../../ui/sceneLights';
+import { BackgroundGroundHost } from '../../ui/backgroundGround';
+import type { Viewer } from '../../viewer/Viewer';
+import { announceLightsChanged, setPickedLight } from '../../ui/presentLights';
+import type { AnyLightId, Lighting } from '../../viewer/Lighting';
+
+/** What Present's Scene tab needs of the page: the lights, and the one function that picks one. */
+export interface SceneLightsPort {
+  lighting(): Lighting | null;
+  /** The keys 1 to 5 go through the same function (PresentMode.pickLight). */
+  pick(id: AnyLightId): void;
+}
 
 /**
  * Scene outliner: the upper-left docked panel, and only the objects. Each
@@ -34,10 +46,24 @@ import { lengthText, type Measure } from '../bridge/measure';
  * trailing "New*" entry rather than a separate button. The selected
  * object's own material values, topology and mask are the Model panel's,
  * docked under this one; saving, exporting and capture live in the top row.
+ *
+ * In Present (setPresenting) the same panel is the place for lights and cameras only: a Lights group lists Key, Fill
+ * and Rim and the spot lights with an eye each, a tap on a row picks the light, and Create offers Spot light and
+ * Camera. The objects, the calipers and the armature stay in view, greyed, and answer no tap.
  */
 export class ScenePanel extends SidePanel {
   private readonly listEl: HTMLDivElement;
   private readonly addMenu: HTMLDivElement;
+  /** Present's Create menu: a spot light and a camera, and nothing else. */
+  private readonly presentMenu: HTMLDivElement;
+  private spotChoice?: HTMLButtonElement;
+  private spotNote?: HTMLSpanElement;
+  /** The Lights group, in Present only (bindLights). */
+  private lightsGroup: LightsGroup | null = null;
+  private lightsPort: SceneLightsPort | null = null;
+  /** Present's Background and ground section, under the scene list (bindBackground). */
+  private background: BackgroundGroundHost | null = null;
+  private presenting = false;
   /** The Create choices as the panel's own empty state (the same choices as the menu's, built by the same code). */
   private readonly emptyEl: HTMLDivElement;
   /** Every "Blockouts as" pill, in the menu and in the empty state: they show one setting. */
@@ -98,7 +124,7 @@ export class ScenePanel extends SidePanel {
   /** Any press outside the popup dismisses it, menu-style. */
   private readonly onDocPointerDown = (e: Event): void => {
     const t = e.target as Node;
-    if (this.addMenu.hidden || !this.addMenu.contains(t)) this.closeMenus();
+    if ((this.addMenu.hidden || !this.addMenu.contains(t)) && (this.presentMenu.hidden || !this.presentMenu.contains(t))) this.closeMenus();
   };
 
   constructor(
@@ -143,6 +169,11 @@ export class ScenePanel extends SidePanel {
     this.addMenu.hidden = true;
     this.buildCreateChoices(this.addMenu);
     document.body.appendChild(this.addMenu);
+    this.presentMenu = div('outliner__menu outliner__menu--create outliner__menu--present');
+    this.presentMenu.hidden = true;
+    this.presentMenu.dataset.role = 'present-create-menu';
+    this.buildPresentChoices(this.presentMenu);
+    document.body.appendChild(this.presentMenu);
     // The same choices are what an empty scene shows in the panel itself.
     this.emptyEl = div('outliner__empty');
     const line = div('outliner__empty-line');
@@ -152,7 +183,8 @@ export class ScenePanel extends SidePanel {
     this.emptyEl.append(line, choices);
     addBtn.addEventListener('click', (e) => {
       e.stopPropagation();
-      if (this.addMenu.hidden) this.openMenu(this.addMenu, addBtn);
+      const menu = this.presenting ? this.presentMenu : this.addMenu;
+      if (menu.hidden) this.openMenu(menu, addBtn);
       else this.closeMenus();
     });
     header.append(addBtn);
@@ -287,6 +319,100 @@ export class ScenePanel extends SidePanel {
     }
   }
 
+  /**
+   * Create in Present: the two things it can make, a spot light and a camera, as the same kind of row as Sculpt's
+   * Camera row. A spot greys out, with its reason beside it, once there are two.
+   */
+  private buildPresentChoices(into: HTMLElement): void {
+    const row = (role: string, label: string, icon: string | null, title: string, action: () => void): HTMLButtonElement => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'outliner__menu-action';
+      b.dataset.role = role;
+      b.title = title;
+      if (icon) {
+        const mark = document.createElement('i');
+        mark.className = `fi ${icon}`;
+        mark.setAttribute('aria-hidden', 'true');
+        b.appendChild(mark);
+      }
+      const name = document.createElement('span');
+      name.textContent = label;
+      b.appendChild(name);
+      b.addEventListener('click', () => {
+        if (b.disabled) return;
+        this.closeMenus();
+        action();
+      });
+      return b;
+    };
+    const spot = row('create-spot', 'Spot light', null, 'A cone of light, above and in front of the model', () => this.createSpot());
+    const note = document.createElement('span');
+    note.className = 'outliner__menu-aside';
+    note.dataset.role = 'create-spot-note';
+    spot.appendChild(note);
+    this.spotChoice = spot;
+    this.spotNote = note;
+    into.append(spot, row('create-camera', 'Camera', 'fi-ss-camera', 'Keep the view as a camera in the Scene panel', () => this.createCamera()));
+  }
+
+  /** Spot light is greyed, with its reason, when there are two. */
+  private paintPresentChoices(): void {
+    const full = !!this.lightsPort?.lighting() && !this.lightsPort.lighting()!.canAddSpot();
+    if (this.spotChoice) {
+      this.spotChoice.disabled = full;
+      this.spotChoice.classList.toggle('is-disabled', full);
+    }
+    if (this.spotNote) this.spotNote.textContent = full ? 'Two is the most' : '';
+  }
+
+  /** A spot light made and picked. Undo takes it out. */
+  createSpot(): void {
+    const lighting = this.lightsPort?.lighting();
+    if (!lighting || !lighting.canAddSpot()) return;
+    const id = lighting.addSpot();
+    if (!id) return;
+    announceLightsChanged();
+    this.lightsPort?.pick(id);
+  }
+
+  /** The page's lights, for the Lights group of Present's tab. */
+  bindLights(port: SceneLightsPort): void {
+    this.lightsPort = port;
+    this.lightsGroup?.dispose();
+    this.lightsGroup = new LightsGroup(
+      () => port.lighting(),
+      (id) => port.pick(id),
+    );
+    this.refresh();
+  }
+
+  /**
+   * The section Present's Render tab used to hold, Background and ground, which is this tab's in Present. The floor
+   * offset row here is Sculpt's own: the section does not show a second one.
+   */
+  bindBackground(viewer: Viewer): void {
+    this.background?.dispose();
+    this.background = new BackgroundGroundHost(() => viewer, true);
+    this.background.setShown(this.presenting);
+    this.body.insertBefore(this.background.el, this.emptyEl);
+  }
+
+  /**
+   * Present on or off: the tab holds the lights and the cameras, and the rest of the scene is put in view, greyed. What
+   * cannot be done there (a primitive, a material, the floor) is not offered.
+   */
+  setPresenting(on: boolean): void {
+    if (this.presenting === on) return;
+    this.presenting = on;
+    this.closeMenus();
+    this.root.classList.toggle('panel--present-scene', on);
+    this.background?.setShown(on);
+    // The pick starts at the key, whatever it was.
+    if (on) setPickedLight('key');
+    this.refresh();
+  }
+
   private primitiveTile(choice: ModelAsset): HTMLButtonElement {
     const kind = choice.id as PrimitiveKind;
     const tile = document.createElement('button');
@@ -414,6 +540,7 @@ export class ScenePanel extends SidePanel {
 
   private openMenu(menu: HTMLDivElement, anchor: HTMLElement): void {
     this.closeMenus();
+    if (menu === this.presentMenu) this.paintPresentChoices();
     const btn = anchor.getBoundingClientRect();
     const panel = this.root.getBoundingClientRect();
     menu.hidden = false;
@@ -436,6 +563,7 @@ export class ScenePanel extends SidePanel {
 
   private closeMenus(): void {
     this.addMenu.hidden = true;
+    this.presentMenu.hidden = true;
     document.removeEventListener('pointerdown', this.onDocPointerDown, true);
   }
 
@@ -581,6 +709,11 @@ export class ScenePanel extends SidePanel {
 
   /** Delete: every selected object (the active one when nothing else is), after asking. */
   async deleteSelected(): Promise<void> {
+    // The armature's row holds the mark: Delete is for it, and not for the object behind it.
+    if (this.armatureRow?.()?.selected) {
+      await this.deleteArmature();
+      return;
+    }
     // A copy: deleteMesh edits the selection list while this walks it.
     const selected = [...this.session.getSelectedMeshes()];
     const targets = selected.length > 0 ? selected : this.session.getMesh() ? [this.session.getMesh()!] : [];
@@ -598,6 +731,22 @@ export class ScenePanel extends SidePanel {
     });
     if (!yes) return;
     for (const m of targets) this.session.deleteMesh(m);
+    this.refresh();
+  }
+
+  /** The armature's trash can, or Delete with its row marked: the scene's armature goes, after asking. */
+  private async deleteArmature(): Promise<void> {
+    const row = this.armatureRow?.();
+    if (!row) return;
+    // Ctrl+z brings it back. The armatures kept in the library stay where they are.
+    const yes = await askWindow({
+      title: `Delete ${row.name}?`,
+      text: 'Undo brings it back. Armatures saved to your library are not touched.',
+      yes: 'Delete',
+      danger: true,
+    });
+    if (!yes) return;
+    await this.armatureActions?.remove();
     this.refresh();
   }
 
@@ -702,6 +851,7 @@ export class ScenePanel extends SidePanel {
    * so it takes the whole list.
    */
   step(dir: 1 | -1, extend: boolean): void {
+    if (this.presenting) return;
     // A name being edited keeps the keys: the shell leaves a text field's
     // keys alone, and a step from anywhere else would rebuild the rows,
     // the field with them, under it.
@@ -761,12 +911,12 @@ export class ScenePanel extends SidePanel {
    * The scene's armature, while its mannequin stands in the scene as it is posed and no figure has
    * been made from it: a row of its own, marked by the armature's icon, with an eye (shown as on in
    * the Armature workspace, where the mannequin always shows) and none of an object's other controls
-   * (no lock, material or delete; it takes no strokes). `name` is the mannequin's own, never the
+   * (no lock or material, and a trash can once the row is marked; it takes no strokes). `name` is the mannequin's own, never the
    * scene's. Null: no row.
    */
   armatureRow: (() => { name: string; shown: boolean; selected: boolean } | null) | null = null;
   /** What the armature's row does: the eye, and a tap on the row (it takes the selection's mark off the objects; a tap on an object gives it back). */
-  armatureActions: { toggle(): void; select(): void; deselect(): void } | null = null;
+  armatureActions: { toggle(): void; select(): void; deselect(): void; remove(): Promise<void> } | null = null;
 
   /** The rows the list shows, in its order (the objects, then the armature): what the asset library's Models Scene lists. */
   sceneRows(): { id: string; name: string; active: boolean }[] {
@@ -783,6 +933,7 @@ export class ScenePanel extends SidePanel {
 
   /** A tap on a row: the same as a click on it in the list. */
   selectRow(id: string): void {
+    if (this.presenting) return;
     if (id === 'armature') {
       this.armatureActions?.select();
       return;
@@ -807,7 +958,7 @@ export class ScenePanel extends SidePanel {
     if (this.renaming && !this.session.getMeshes().includes(this.renaming)) this.renaming = null;
     const armature = this.armatureRow?.() ?? null;
     // An empty scene shows the Create choices in the panel, where the list and its Create button go.
-    this.root.classList.toggle('panel--scene-empty', this.session.getMeshes().length === 0 && !armature && !this.armaturePending?.());
+    this.root.classList.toggle('panel--scene-empty', !this.presenting && this.session.getMeshes().length === 0 && !armature && !this.armaturePending?.());
     this.listEl.replaceChildren(
       ...this.session.getMeshes().map((mesh) => {
         const row = div('outliner__row');
@@ -877,7 +1028,7 @@ export class ScenePanel extends SidePanel {
       row.dataset.role = 'armature-row';
       if (armature.selected) row.classList.add('outliner__row--active');
       if (!armature.shown) row.classList.add('outliner__row--hidden');
-      row.title = 'The armature: its posed mannequin, which cannot be sculpted. Make a figure from it in the Armature tab or the Model tab.';
+      row.title = 'The armature: its posed mannequin, which cannot be sculpted. Make a figure from it in the Armature tab or the Model tab. Delete takes it out of the scene.';
       const eye = this.iconBtn(armature.shown ? 'fi-ss-eye' : 'fi-ss-eye-crossed', armature.shown ? 'Hide' : 'Show', () => this.armatureActions?.toggle());
       eye.dataset.role = 'armature-eye';
       const mark = document.createElement('i');
@@ -887,8 +1038,21 @@ export class ScenePanel extends SidePanel {
       name.className = 'outliner__name';
       name.textContent = armature.name;
       row.append(eye, mark, name);
+      // As an object's row, the trash can is on the row that is marked.
+      if (armature.selected) {
+        const del = this.iconBtn('fi-ss-trash', 'Delete armature', () => void this.deleteArmature());
+        del.classList.add('outliner__icon--danger');
+        del.dataset.role = 'armature-delete';
+        row.appendChild(del);
+      }
       row.addEventListener('click', () => this.armatureActions?.select());
       this.listEl.appendChild(row);
+    }
+    // The Lights group (Present's), then the cameras.
+    if (this.lightsGroup) {
+      this.lightsGroup.el.hidden = !this.presenting;
+      this.lightsGroup.refresh();
+      this.listEl.appendChild(this.lightsGroup.el);
     }
     this.listEl.appendChild(this.camEl);
     this.listEl.appendChild(this.calEl);
@@ -1158,6 +1322,9 @@ export class ScenePanel extends SidePanel {
   }
 
   override dispose(): void {
+    this.lightsGroup?.dispose();
+    this.background?.dispose();
+    this.presentMenu.remove();
     this.offMeasure();
     this.offCameras();
     clearInterval(this.floorTimer);

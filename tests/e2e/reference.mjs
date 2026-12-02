@@ -18,6 +18,7 @@
 //   file brings its own pictures, and one without them an empty board.
 // refNoUpload: Save to library sends the scene alone (the network is watched: no reference
 //   bytes, no references block), and a thumbnail has no backdrop in it.
+// refRotate: a picture turns (knob, twist, Rotate 90, drawn turned); see it below.
 // refBlend, refBlendEdges: the pictures are drawn in the viewer's own frame; see each below.
 // refPhone: at 390 wide the page loads and a picture can be put in the view without errors.
 // Each gets (page, base, t).
@@ -532,14 +533,14 @@ export const suites = {
     t.ok(grey.on && grey.bg === grey.hover && grey.off !== grey.hover && grey.pressed === 'true', `the tile in the view has the grey selected fill (${JSON.stringify(grey)})`);
     t.eq(grey.outline, 'none', 'and no orange outline');
 
-    // Arranging: an outline, corner marks and a row of five 44px buttons, named.
+    // Arranging: an outline, corner marks and a row of six 44px buttons, named, and a round knob that turns the picture.
     const arr = await page.evaluate(() => {
       const f = document.querySelector('.ref-frame');
       const btns = [...f.querySelectorAll('.ref-frame__btn')].map((b) => ({ name: b.getAttribute('aria-label'), title: b.title, w: b.getBoundingClientRect().width, h: b.getBoundingClientRect().height, icon: !!b.querySelector('.fi') }));
       const cs = getComputedStyle(f);
       return { corners: f.querySelectorAll('.ref-frame__corner').length, border: cs.borderTopWidth, btns };
     });
-    t.eq(arr.btns.map((b) => b.name).join(','), 'Lock,Fit,Flip,Greyscale,Remove from view', 'the row has Lock, Fit, Flip, Greyscale and Remove from view');
+    t.eq(arr.btns.map((b) => b.name).join(','), 'Lock,Fit,Flip,Rotate 90°,Greyscale,Remove from view', 'the row has Lock, Fit, Flip, Rotate 90°, Greyscale and Remove from view');
     t.ok(arr.btns.every((b) => b.w >= 44 && b.h >= 44 && b.icon && b.title === b.name), 'each is an icon, 44px, with its name');
     t.ok(arr.corners === 4 && arr.border === '1px', 'a thin outline and four corner marks');
     await shot(page, 'arranging');
@@ -1432,7 +1433,7 @@ export const suites = {
         p.evaluate(() => {
           const out = [];
           const want = [
-            ...['lock', 'fit', 'flip', 'grey', 'remove'].map((a) => `.ref-frame__btn--${a}`),
+            ...['lock', 'fit', 'flip', 'rotate90', 'grey', 'remove'].map((a) => `.ref-frame__btn--${a}`),
             '.ref-frame__opacity',
           ];
           for (const sel of want) {
@@ -1935,6 +1936,343 @@ export const suites = {
         await ctx.close();
       }
     }
+    t.ok(errors.length === 0, `no page errors${errors.length ? `: ${errors.join(' | ')}` : ''}`);
+  },
+
+  // refRotate: a picture in the view turns. The knob outside its top right corner turns it about its centre
+  // (the turn is stored in the place, the viewer draws it turned, with the model around it worked as before),
+  // snapping to quarter turns within 4 degrees and to 15 degree steps with Shift; a double tap on it sets it
+  // upright. Rotate 90 in the row turns a quarter each tap and the row stays level. Two fingers twist as they
+  // scale. A corner resize keeps the opposite corner. A press just outside a turned edge but inside the
+  // unturned box is not on the picture. A place without a turn is upright. Turning builds nothing.
+  async refRotate(page, base, t) {
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(String(e)));
+    await page.setViewportSize({ width: 1180, height: 820 });
+    await openForInput(page, base);
+    await page.evaluate(() => {
+      window.__sculpt.viewer.setAntialias('always');
+      window.__sculpt.viewer.setAO({ enabled: false });
+    });
+    const id = await page.evaluate(async () => {
+      const c = document.createElement('canvas');
+      c.width = 400;
+      c.height = 300;
+      const g = c.getContext('2d');
+      g.fillStyle = '#d02020';
+      g.fillRect(0, 0, 200, 300);
+      g.fillStyle = '#2040d0';
+      g.fillRect(200, 0, 200, 300);
+      const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
+      const { board } = window.__sculpt.reference;
+      const item = await board.add(blob, 'turn');
+      board.putInView(item.id, { x: 0.3, y: 0.05, w: 0.28 });
+      board.setLook(item.id, { blend: 'normal', opacity: 1 });
+      board.setArranging(true);
+      return item.id;
+    });
+    await page.waitForSelector('.ref-frame__rotate', { timeout: 10_000 });
+    await page.waitForTimeout(600);
+
+    const placeNow = () => page.evaluate((id) => window.__sculpt.reference.board.get(id).place, id);
+    const rotNow = async () => (await placeNow()).rotation ?? 0;
+    const pic = () =>
+      page.evaluate(() => {
+        const p = window.__sculpt.reference.view.picturesInView()[0];
+        return { left: p.left, top: p.top, width: p.width, height: p.height, rotation: p.rotation };
+      });
+    const turnPt = (p, lx, ly) => {
+      const a = (p.rotation * Math.PI) / 180;
+      return [p.left + p.width / 2 + Math.cos(a) * lx - Math.sin(a) * ly, p.top + p.height / 2 + Math.sin(a) * lx + Math.cos(a) * ly];
+    };
+    const centreOfEl = (sel) =>
+      page.evaluate((s) => {
+        const r = document.querySelector(s).getBoundingClientRect();
+        return [r.left + r.width / 2, r.top + r.height / 2];
+      }, sel);
+    const counters = () => page.evaluate(() => { const c = window.__bozzetto.counters; return c.nodeBuilds + c.programs + c.pipelines; });
+    const near = (a, b, tol) => Math.abs(a - b) <= tol;
+    /** Drag the knob so the pointer's angle about the picture's centre moves by this many degrees. */
+    const dragKnob = async (deg, { shift = false } = {}) => {
+      const p = await pic();
+      const c = [p.left + p.width / 2, p.top + p.height / 2];
+      const k = await centreOfEl('.ref-frame__rotate');
+      const r = Math.hypot(k[0] - c[0], k[1] - c[1]);
+      const a0 = Math.atan2(k[1] - c[1], k[0] - c[0]);
+      await page.mouse.move(k[0], k[1]);
+      await page.mouse.down();
+      if (shift) await page.keyboard.down('Shift');
+      for (let s = 1; s <= 8; s++) {
+        const a = a0 + ((deg * Math.PI) / 180) * (s / 8);
+        await page.mouse.move(c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r);
+      }
+      if (shift) await page.keyboard.up('Shift');
+      await page.mouse.up();
+      await page.waitForTimeout(120);
+    };
+
+    // The knob: named, a finger's size, outside the top right corner and clear of that corner's mark.
+    const knob = await page.evaluate(() => {
+      const k = document.querySelector('.ref-frame__rotate');
+      const ne = document.querySelector('.ref-frame__corner--ne');
+      const r = k.getBoundingClientRect();
+      const n = ne.getBoundingClientRect();
+      const f = document.querySelector('.ref-frame').getBoundingClientRect();
+      const d = Math.hypot(r.left + r.width / 2 - (n.left + n.width / 2), r.top + r.height / 2 - (n.top + n.height / 2));
+      return { name: k.getAttribute('aria-label'), title: k.title, w: r.width, h: r.height, icon: !!k.querySelector('.fi'), apart: d, outside: r.left + r.width / 2 > f.right && r.top + r.height / 2 < f.top };
+    });
+    t.ok(knob.name === 'Rotate' && knob.title === 'Rotate' && knob.icon, `the knob is named Rotate and has an icon (${JSON.stringify(knob)})`);
+    t.ok(knob.w >= 44 && knob.h >= 44 && knob.outside && knob.apart >= 44, `it is 44px, outside the top right corner and clear of the corner's own mark (${JSON.stringify(knob)})`);
+    t.eq(await rotNow(), 0, 'a picture starts upright');
+    const reach = await page.evaluate(() => {
+      const r = document.querySelector('.ref-frame__rotate').getBoundingClientRect();
+      const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return at?.closest('.ref-frame__rotate') ? '' : `${at?.className || at?.tagName}`;
+    });
+    t.eq(reach, '', 'a press on the knob reaches it (nothing stands over it)');
+    await shot(page, 'rotate-knob');
+
+    // Dragging the knob turns the picture, and nothing is built while it does.
+    const built0 = await counters();
+    await dragKnob(30);
+    const r30 = await rotNow();
+    t.ok(near(r30, 30, 1.5), `dragging the knob 30 degrees turns the picture 30 degrees (${r30})`);
+    t.ok((await page.evaluate(() => document.querySelector('.ref-frame').style.transform)).includes('rotate('), 'the outline and the corners turn with it');
+    let p = await pic();
+    const sampled = async (lx, ly) => {
+      const [x, y] = turnPt(p, lx, ly);
+      const c = await sample(page, x, y);
+      return c;
+    };
+    // The drawn picture is turned: its turned corners are the picture, the unturned box's corner is not.
+    const inset = 10;
+    const hw = p.width / 2;
+    const hh = p.height / 2;
+    t.ok(isRed(await sampled(-hw + inset, -hh + inset)), 'the turned top left corner of the drawn picture is the picture (red half)');
+    t.ok(isBlue(await sampled(hw - inset, -hh + inset)), 'and the turned top right corner is its blue half');
+    t.ok(isBlue(await sampled(hw - inset, hh - inset)) && isRed(await sampled(-hw + inset, hh - inset)), 'and the lower corners are as turned');
+    const corner = await sample(page, p.left + 4, p.top + 4);
+    t.ok(!isRed(corner) && !isBlue(corner), `the unturned box's corner is no longer the picture (${JSON.stringify(corner)})`);
+    // The turned edge is smooth: across it, from 4 px outside to 4 px inside, the colour passes through in-between values.
+    // The frame is read back once; the profile is taken along the edge's outward normal at three places on it.
+    const profiles = await page.evaluate(async ([p, hw, hh]) => {
+      const pick = await window.__sculpt.viewer.frameSampler();
+      const a = (p.rotation * Math.PI) / 180;
+      const turn = (lx, ly) => [p.left + p.width / 2 + Math.cos(a) * lx - Math.sin(a) * ly, p.top + p.height / 2 + Math.sin(a) * lx + Math.cos(a) * ly];
+      const nx = -Math.cos(a);
+      const ny = -Math.sin(a);
+      const out = [];
+      for (const f of [-0.4, 0, 0.4]) {
+        const [ex, ey] = turn(-hw, hh * f);
+        const row = [];
+        for (let k = 4; k >= -4; k--) {
+          const hex = pick(Math.floor(ex + nx * k) + 0.5, Math.floor(ey + ny * k) + 0.5);
+          row.push(hex ? parseInt(hex.slice(3, 5), 16) : -1); // green: the picture's red half has little, the model behind it (here its edge) and the background have much more or about the same as dark
+        }
+        out.push(row);
+      }
+      const c = window.__sculpt.viewer.captureCanvas;
+      return { out, buffer: [c.width, c.height], css: [c.clientWidth, c.clientHeight], dpr: window.devicePixelRatio };
+    }, [p, hw, hh]);
+    // A profile steps from the model or background to the picture's own green (about 32); a smooth edge has a value between them.
+    const smooth = (row) => {
+      const lo = Math.min(...row);
+      const hi = Math.max(...row);
+      return hi - lo > 60 && row.some((g) => g > lo + 20 && g < hi - 20);
+    };
+    t.ok(profiles.out.some(smooth), `a turned edge is smoothed, not stepped: green across the edge, outside to inside, ${JSON.stringify(profiles)}`);
+    await shot(page, 'rotate-30');
+
+    // The row of buttons stays level and clear of the turned picture.
+    const bar = await page.evaluate(() => {
+      const b = document.querySelector('.ref-frame__bar').getBoundingClientRect();
+      return { w: b.width, h: b.height, l: b.left, t: b.top, r: b.right, b: b.bottom };
+    });
+    t.ok(near(bar.w, 440, 2) && near(bar.h, 44, 2), `the row stays level (${bar.w} by ${bar.h})`);
+    p = await pic();
+    const corners = [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]].map(([x, y]) => turnPt(p, x, y));
+    const lowest = Math.max(...corners.map((c) => c[1]));
+    const highest = Math.min(...corners.map((c) => c[1]));
+    t.ok(bar.t >= lowest - 1 || bar.b <= highest + 1 || (await page.evaluate(() => document.querySelector('.ref-frame__bar').dataset.inside)) === 'true', 'and it stands outside the turned picture (or inside its edge when there is no room)');
+
+    // Snapping: within 4 degrees of a quarter turn it lands on it.
+    await dragKnob(58);
+    t.eq(await rotNow(), 90, `88 degrees lands on 90 (${await rotNow()})`);
+    await dragKnob(40, { shift: true });
+    t.eq(await rotNow(), 135, `with Shift the steps are 15 degrees: 130 gives 135 (${await rotNow()})`);
+    await dragKnob(-37);
+    t.ok(near(await rotNow(), 98, 1.5), `away from a quarter turn it is free (${await rotNow()})`);
+
+    // A single tap leaves it; a double tap sets it upright.
+    const k = await centreOfEl('.ref-frame__rotate');
+    const before = await rotNow();
+    await page.mouse.click(k[0], k[1]);
+    await page.waitForTimeout(700);
+    t.eq(await rotNow(), before, 'one tap on the knob leaves the turn alone');
+    await page.mouse.dblclick(k[0], k[1]);
+    await page.waitForTimeout(150);
+    t.eq(await rotNow(), 0, 'a double tap sets it back to 0');
+    t.ok(!(await placeNow()).rotation, 'and the place carries no turn');
+
+    // Rotate 90 in the row: a quarter clockwise each tap, after Flip.
+    const names = await page.evaluate(() => [...document.querySelectorAll('.ref-frame__btn')].map((b) => b.getAttribute('aria-label')).join(','));
+    t.eq(names, 'Lock,Fit,Flip,Rotate 90°,Greyscale,Remove from view', 'the row has Rotate 90° after Flip');
+    const q = () => page.evaluate(() => document.querySelector('.ref-frame__btn--rotate90').click());
+    const seen = [];
+    for (let n = 0; n < 4; n++) {
+      await q();
+      await page.waitForTimeout(80);
+      seen.push(await rotNow());
+    }
+    t.eq(seen.join(','), '90,180,270,0', 'Rotate 90° turns a quarter each tap and comes round to 0');
+    await q();
+    await page.waitForTimeout(150);
+    p = await pic();
+    // At a quarter turn the left half (red) is the top half.
+    const topHalf = await sample(page, ...turnPt(p, -p.width / 2 + 12, 0));
+    const bottomHalf = await sample(page, ...turnPt(p, p.width / 2 - 12, 0));
+    t.ok(isRed(topHalf) && isBlue(bottomHalf), `at 90 the picture's left half is drawn on top (${JSON.stringify([topHalf, bottomHalf])})`);
+    await shot(page, 'rotate-90');
+    await page.evaluate((id) => window.__sculpt.reference.view.setRotation(id, 0), id);
+
+    // Two fingers twist as they scale, about their middle.
+    const touch = (type, pid, x, y) =>
+      page.evaluate(([type, pid, x, y]) => {
+        const f = document.querySelector('.ref-frame');
+        f.dispatchEvent(new PointerEvent(type, { pointerId: pid, pointerType: 'touch', isPrimary: pid === 1, clientX: x, clientY: y, bubbles: true, cancelable: true, button: 0, buttons: type === 'pointerup' ? 0 : 1 }));
+      }, [type, pid, x, y]);
+    const twist = async (deg, scale) => {
+      const q0 = await pic();
+      const c = [q0.left + q0.width / 2, q0.top + q0.height / 2];
+      const d = 90;
+      await touch('pointerdown', 1, c[0] - d, c[1]);
+      await touch('pointerdown', 2, c[0] + d, c[1]);
+      for (let s = 1; s <= 6; s++) {
+        const a = ((deg * Math.PI) / 180) * (s / 6);
+        const e = d * (1 + (scale - 1) * (s / 6));
+        await touch('pointermove', 1, c[0] - Math.cos(a) * e, c[1] - Math.sin(a) * e);
+        await touch('pointermove', 2, c[0] + Math.cos(a) * e, c[1] + Math.sin(a) * e);
+      }
+      await touch('pointerup', 1, c[0], c[1]);
+      await touch('pointerup', 2, c[0], c[1]);
+      await page.waitForTimeout(100);
+      return { before: q0, after: await pic() };
+    };
+    const tw = await twist(35, 1.25);
+    t.ok(tw.after.rotation > 28 && tw.after.rotation < 36, `a twist of 35 degrees turns the picture (${tw.after.rotation})`);
+    t.ok(near(tw.after.width / tw.before.width, 1.25, 0.03), `while it scales (${tw.after.width / tw.before.width})`);
+    t.ok(near(tw.after.left + tw.after.width / 2, tw.before.left + tw.before.width / 2, 2), 'about the fingers middle (here the centre)');
+    await page.evaluate((id) => window.__sculpt.reference.view.setRotation(id, 0), id);
+    await page.waitForTimeout(100);
+    const tw2 = await twist(89, 1);
+    t.eq(tw2.after.rotation, 90, `a twist within a few degrees of a quarter turn lands on it (${tw2.after.rotation})`);
+    const pin = await twist(2, 1.1);
+    t.ok(near(pin.after.rotation, 90, 0.001), 'a plain pinch with a little wobble does not turn the picture');
+    t.eq(await counters(), built0, 'turning builds nothing: not by the knob, the quarter turns or a twist');
+
+    // Resizing a turned picture keeps the opposite corner where it was, in the turned frame.
+    await page.evaluate((id) => {
+      const { board, view } = window.__sculpt.reference;
+      view.setRotation(id, 30);
+    }, id);
+    await page.waitForTimeout(150);
+    p = await pic();
+    const nw0 = turnPt(p, -p.width / 2, -p.height / 2);
+    const se0 = await centreOfEl('.ref-frame__corner--se');
+    const a30 = (30 * Math.PI) / 180;
+    await page.mouse.move(se0[0], se0[1]);
+    await page.mouse.down();
+    for (let s = 1; s <= 6; s++) await page.mouse.move(se0[0] + Math.cos(a30) * 12 * s, se0[1] + Math.sin(a30) * 12 * s);
+    await page.mouse.up();
+    await page.waitForTimeout(120);
+    const p2 = await pic();
+    const nw1 = turnPt(p2, -p2.width / 2, -p2.height / 2);
+    t.ok(p2.width > p.width + 40 && p2.rotation === 30, `the corner drag sizes the turned picture (${p.width} to ${p2.width}) and keeps its turn`);
+    t.ok(near(nw0[0], nw1[0], 1.5) && near(nw0[1], nw1[1], 1.5), `the opposite corner stays put (${nw0.map(Math.round)} then ${nw1.map(Math.round)})`);
+
+    // A press inside the unturned box but outside the turned edge is not on the picture.
+    p = await pic();
+    const out = [p.left + 6, p.top + 6];
+    const inn = turnPt(p, 0, 0);
+    const hit = await page.evaluate(([o, i]) => ({ out: !!document.elementFromPoint(o[0], o[1])?.closest('.ref-frame'), inn: !!document.elementFromPoint(i[0], i[1])?.closest('.ref-frame') }), [out, inn]);
+    t.ok(!hit.out && hit.inn, `outside the turned edge (inside the unturned box) the press is not on the picture; inside it is (${JSON.stringify(hit)})`);
+    const placeBefore = await placeNow();
+    await page.mouse.move(out[0], out[1]);
+    await page.mouse.down();
+    await page.mouse.move(out[0] + 20, out[1] + 14, { steps: 4 });
+    await page.mouse.up();
+    await page.waitForTimeout(150);
+    t.eq(JSON.stringify(await placeNow()), JSON.stringify(placeBefore), 'and a drag from there leaves the picture where it was');
+    // The image under a point follows the turn (what Project reads).
+    const at = await page.evaluate(([i, o]) => {
+      const v = window.__sculpt.reference.view;
+      return { inn: !!v.imageAt(i[0], i[1]), out: !!v.imageAt(o[0], o[1]) };
+    }, [inn, out]);
+    t.ok(at.inn && !at.out, `the picture under a point is found by its turned shape (${JSON.stringify(at)})`);
+
+    // Fit fits the turned picture's bounds into the view and keeps the turn.
+    await page.evaluate(() => document.querySelector('.ref-frame__btn--fit').click());
+    await page.waitForTimeout(200);
+    const fitted = await page.evaluate(() => {
+      const f = document.querySelector('.ref-frame').getBoundingClientRect();
+      const v = window.__sculpt.viewer.captureCanvas.getBoundingClientRect();
+      return { l: f.left - v.left, r: v.right - f.right, t: f.top - v.top, b: v.bottom - f.bottom };
+    });
+    t.eq(await rotNow(), 30, 'Fit keeps the turn');
+    t.ok(fitted.l > -2 && fitted.r > -2 && fitted.t > -2 && fitted.b > -2 && (fitted.l < 3 || fitted.t < 3), `and the turned bounds fit the view, touching it on one side (${JSON.stringify(fitted)})`);
+    await page.evaluate((id) => {
+      const { board, view } = window.__sculpt.reference;
+      board.setPlace(id, { x: 0.3, y: 0.05, w: 0.28, rotation: 30 });
+    }, id);
+
+    // Multiply over the model, arranging off: the turn is drawn the same, unchanged mode.
+    await page.evaluate((id) => {
+      const { board } = window.__sculpt.reference;
+      board.setLook(id, { blend: 'multiply', opacity: 0.8 });
+      board.setPlace(id, { x: 0, y: 0, w: 0.5, rotation: 30 });
+      board.setArranging(false);
+    }, id);
+    await page.waitForTimeout(700);
+    await shot(page, 'rotate-multiply');
+    const mid = await sample(page, ...(await page.evaluate(() => { const r = window.__sculpt.viewer.captureCanvas.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })));
+    t.ok(mid.every((v) => v < 255), 'Multiply over the model still darkens it, turned');
+    await page.evaluate((id) => window.__sculpt.reference.board.setLook(id, { blend: 'normal', opacity: 1 }), id);
+
+    // Behind: drawn under the model, turned as well.
+    await page.evaluate((id) => {
+      const { board } = window.__sculpt.reference;
+      board.setLook(id, { blend: 'behind', opacity: 1 });
+      board.setPlace(id, { x: 0.3, y: 0.05, w: 0.28, rotation: 30 });
+    }, id);
+    await page.waitForTimeout(700);
+    p = await pic();
+    t.ok(isRed(await sample(page, ...turnPt(p, -p.width / 2 + 10, -p.height / 2 + 10))) && isBlue(await sample(page, ...turnPt(p, p.width / 2 - 10, -p.height / 2 + 10))), 'Behind draws the picture turned too');
+    const bc = await sample(page, p.left + 4, p.top + 4);
+    t.ok(!isRed(bc) && !isBlue(bc), 'and not in the unturned box corner');
+
+    // A place stored before turning existed (no rotation) stands upright.
+    await page.evaluate((id) => {
+      const { board } = window.__sculpt.reference;
+      board.setLook(id, { blend: 'normal' });
+      board.setPlace(id, { x: 0.3, y: 0.05, w: 0.28 });
+      board.setArranging(true);
+    }, id);
+    await page.waitForTimeout(400);
+    t.eq((await pic()).rotation, 0, 'a place without a turn loads upright');
+    t.eq(await page.evaluate(() => document.querySelector('.ref-frame').style.transform), '', 'with no turn on its frame');
+    await page.evaluate((id) => window.__sculpt.reference.board.setPlace(id, { x: 0.3, y: 0.05, w: 0.28, rotation: 450 }), id);
+    t.eq(await rotNow(), 90, 'a turn is held to 0..360 (450 is 90)');
+
+    // The row fits an iPad held upright.
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await page.waitForTimeout(500);
+    await page.evaluate((id) => window.__sculpt.reference.board.setPlace(id, { x: 0, y: 0, w: 0.5, rotation: 30 }), id);
+    await page.waitForTimeout(300);
+    const fit = await page.evaluate(() => {
+      const b = document.querySelector('.ref-frame__bar').getBoundingClientRect();
+      return { l: b.left, r: b.right, w: innerWidth };
+    });
+    t.ok(fit.l >= 0 && fit.r <= fit.w, `at 768 wide the row of six buttons and Opacity fits (${JSON.stringify(fit)})`);
     t.ok(errors.length === 0, `no page errors${errors.length ? `: ${errors.join(' | ')}` : ''}`);
   },
 };

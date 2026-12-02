@@ -20,6 +20,7 @@ import { suites as armatureControls } from './armatureControls.mjs';
 import { suites as armatureInPage } from './armatureInPage.mjs';
 import { suites as armatureScene } from './armatureScene.mjs';
 import { suites as newScene } from './newScene.mjs';
+import { suites as sceneState } from './sceneState.mjs';
 import { suites as matcapInScene } from './matcapInScene.mjs';
 import { suites as armatureHandles } from './armatureHandles.mjs';
 import { suites as armatureTap } from './armatureTap.mjs';
@@ -60,6 +61,7 @@ import { suites as polyGroups } from './polyGroups.mjs';
 import { suites as present } from './present.mjs';
 import { suites as presentEdges } from './presentEdges.mjs';
 import { suites as presentLights } from './presentLights.mjs';
+import { suites as presentScene } from './presentScene.mjs';
 import { suites as spotLights } from './spotLights.mjs';
 import { suites as lightGizmo } from './lightGizmo.mjs';
 import { suites as spotLine } from './spotLine.mjs';
@@ -103,6 +105,7 @@ const suites = {
   ...armatureInPage,
   ...armatureScene,
   ...newScene,
+  ...sceneState,
   ...matcapInScene,
   ...armatureHandles,
   ...armatureTap,
@@ -122,6 +125,7 @@ const suites = {
   ...present,
   ...presentEdges,
   ...presentLights,
+  ...presentScene,
   ...spotLights,
   ...lightGizmo,
   ...spotLine,

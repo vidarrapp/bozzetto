@@ -1,6 +1,6 @@
 import type { Viewer } from '../viewer/Viewer';
 import { deviceStore } from '../ui/deviceStorage';
-import { BEHIND, type Placement, type ReferenceBoard, type RefItem, type StoredCamera } from './board';
+import { BEHIND, cleanRotation, type Placement, type ReferenceBoard, type RefItem, type StoredCamera } from './board';
 import { compactRange } from '../ui/Panel';
 import { setSliderValue } from '../ui/sliderEntry';
 import { Vector3 } from 'three';
@@ -41,9 +41,50 @@ export const FRAME_ACTIONS = [
   { id: 'lock', name: 'Lock', icon: 'fi-ss-lock' },
   { id: 'fit', name: 'Fit', icon: 'fi-ss-expand' },
   { id: 'flip', name: 'Flip', icon: 'fi-ss-reflect-horizontal' },
+  { id: 'rotate90', name: 'Rotate 90°', icon: 'fi-ss-rotate-square' },
   { id: 'grey', name: 'Greyscale', icon: 'fi-ss-circle-half' },
   { id: 'remove', name: 'Remove from view', icon: 'fi-ss-cross-small' },
 ] as const;
+
+/** The round knob outside a picture's top right corner that turns it; its name, as the row's buttons have theirs. */
+export const ROTATE_NAME = 'Rotate';
+/** The knob's centre stands this far out from the picture's top right corner on both axes, and its row keeps this far clear of the centre. */
+const KNOB_OUT = 36;
+const KNOB_CLEAR = 26;
+/** A turn within this many degrees of a quarter turn lands on it. */
+const SNAP_DEG = 4;
+/** Two fingers must twist this far before the picture turns, so a plain pinch does not wobble it. */
+const TWIST_DEAD_DEG = 3;
+
+/** A point turned about the origin by degrees, clockwise on the screen (y runs down). */
+function turned(x: number, y: number, deg: number): { x: number; y: number } {
+  const a = (deg * Math.PI) / 180;
+  const c = Math.cos(a);
+  const s = Math.sin(a);
+  return { x: c * x - s * y, y: s * x + c * y };
+}
+
+/** An angle in degrees as the turn a picture is kept at: to a quarter turn within SNAP_DEG, to 15 degree steps with `fine` (Shift). */
+export function snapRotation(deg: number, fine = false): number {
+  const r = cleanRotation(deg);
+  if (fine) return cleanRotation(Math.round(r / 15) * 15);
+  const q = Math.round(r / 90) * 90;
+  return Math.abs(r - q) <= SNAP_DEG ? cleanRotation(q) : r;
+}
+
+/** The smallest turn from one angle to another, from -180 up to 180 degrees. */
+const angleBetween = (from: number, to: number): number => ((((to - from) % 360) + 540) % 360) - 180;
+
+/** The box a turned picture covers (the smallest upright box around it). */
+function turnedBounds(b: Box, rotation: number): Box {
+  if (!rotation) return b;
+  const a = (rotation * Math.PI) / 180;
+  const c = Math.abs(Math.cos(a));
+  const s = Math.abs(Math.sin(a));
+  const width = b.width * c + b.height * s;
+  const height = b.width * s + b.height * c;
+  return { left: b.left + b.width / 2 - width / 2, top: b.top + b.height / 2 - height / 2, width, height };
+}
 
 /** A picture's box in the view, in the view's own pixels. */
 interface Box {
@@ -217,11 +258,16 @@ export class ReferenceView {
     return { x: (-v.w / 2 + 16 + wpx / 2) / v.u, y: (-v.h / 2 + 60 + hpx / 2) / v.u, w: wpx / v.u };
   }
 
-  /** The picture filling the view, its aspect kept (Fit). */
+  /** The picture filling the view, its aspect kept (Fit); a turned picture's turned bounds fill it, and its turn stays. */
   fitPlace(item: RefItem): Placement {
     const v = this.viewRect();
-    const wpx = Math.min(v.w, v.h * (item.width / item.height));
-    return { x: 0, y: 0, w: wpx / v.u };
+    const rotation = item.place?.rotation ?? 0;
+    const a = (rotation * Math.PI) / 180;
+    const c = Math.abs(Math.cos(a));
+    const s = Math.abs(Math.sin(a));
+    const k = item.height / item.width;
+    const wpx = Math.min(v.w / (c + k * s), v.h / (s + k * c));
+    return { x: 0, y: 0, w: wpx / v.u, ...(rotation ? { rotation } : {}) };
   }
 
   private placeOf(item: RefItem): Placement {
@@ -237,11 +283,13 @@ export class ReferenceView {
    * The pictures in the view with where each stands on the page (client
    * pixels), the one drawn lowest first. What a projection tool starts from.
    */
-  picturesInView(): { item: RefItem; left: number; top: number; width: number; height: number }[] {
+  picturesInView(): { item: RefItem; left: number; top: number; width: number; height: number; rotation: number }[] {
     const r = this.layer.getBoundingClientRect();
     return this.visibleItems().map((item) => {
-      const b = this.boxOf(item, this.placeOf(item));
-      return { item, left: r.left + b.left, top: r.top + b.top, width: b.width, height: b.height };
+      const place = this.placeOf(item);
+      const b = this.boxOf(item, place);
+      // left, top, width and height are the picture's box before it is turned (it turns about the box's centre).
+      return { item, left: r.left + b.left, top: r.top + b.top, width: b.width, height: b.height, rotation: place.rotation ?? 0 };
     });
   }
 
@@ -255,8 +303,10 @@ export class ReferenceView {
     const all = this.picturesInView();
     for (let n = all.length - 1; n >= 0; n--) {
       const p = all[n];
-      let u = (clientX - p.left) / p.width;
-      const v = (clientY - p.top) / p.height;
+      // The point in the picture's own frame: turned back about the centre.
+      const l = turned(clientX - (p.left + p.width / 2), clientY - (p.top + p.height / 2), -p.rotation);
+      let u = l.x / p.width + 0.5;
+      const v = l.y / p.height + 0.5;
       if (u < 0 || u > 1 || v < 0 || v > 1) continue;
       if (p.item.mirror) u = 1 - u;
       const { item } = p;
@@ -345,7 +395,7 @@ export class ReferenceView {
     if (behind) {
       this.backdropActive = true;
       this.behindCanvas = canvases.get(behind.id) ?? null;
-      this.viewer.setBackdrop(this.behindCanvas, behind.opacity, this.backdropRect(behind));
+      this.viewer.setBackdrop(this.behindCanvas, behind.opacity, this.backdropRect(behind), this.turnOf(behind));
     } else if (this.backdropActive) {
       this.viewer.setBackdrop(null);
       this.backdropActive = false;
@@ -367,12 +417,18 @@ export class ReferenceView {
       const item = this.board.get(id);
       const canvas = this.overCanvases.get(id);
       if (!item || !canvas || !this.visibleItems().includes(item)) continue;
-      list.push({ canvas, opacity: item.opacity, mode: item.blend, rect: this.backdropRect(item) });
+      list.push({ canvas, opacity: item.opacity, mode: item.blend, rect: this.backdropRect(item), ...this.turnOf(item) });
     }
     this.viewer.setOverlays(list);
     this.blended = new Set(this.overIds.slice(-OVERLAY_SLOTS));
   }
   private blended = new Set<string>();
+
+  /** How a picture is turned, as the viewer draws it: degrees, and the view's aspect (it turns in pixels). */
+  private turnOf(item: RefItem): { rotation: number; aspect: number } {
+    const v = this.viewRect();
+    return { rotation: this.placeOf(item).rotation ?? 0, aspect: v.w / v.h };
+  }
 
   private backdropRect(item: RefItem): { x: number; y: number; w: number; h: number } {
     const v = this.viewRect();
@@ -396,31 +452,46 @@ export class ReferenceView {
     const v = this.viewRect();
     const obstacles = this.obstacles(cr);
     for (const item of items) {
-      const b = this.boxOf(item, this.placeOf(item));
+      const place = this.placeOf(item);
+      const b = this.boxOf(item, place);
+      const rot = place.rotation ?? 0;
+      // The row clears what the picture covers once turned.
+      const tb = turnedBounds(b, rot);
       const f = this.frames.get(item.id);
       if (!f) continue;
       f.el.style.left = `${b.left}px`;
       f.el.style.top = `${b.top}px`;
       f.el.style.width = `${b.width}px`;
       f.el.style.height = `${b.height}px`;
+      // The outline, the corner marks and the knob turn with the picture; the row stays level (below).
+      f.el.style.transform = rot ? `rotate(${rot}deg)` : '';
+      f.el.style.setProperty('--ref-turn', `${rot}deg`);
       // The row of tools goes where a finger can reach it: clear of the title strip, the tabs, an open panel, the tool bar and the transport.
       // Outside the picture when that is free, else inside its edge (over the picture), still the whole row.
       const barW = FRAME_ACTIONS.length * BAR_BTN + BAR_GAP + OPACITY_W;
-      const barLeft = Math.min(Math.max(b.left, EDGE), Math.max(EDGE, v.w - barW - EDGE));
+      const barLeft = Math.min(Math.max(tb.left, EDGE), Math.max(EDGE, v.w - barW - EDGE));
+      // This picture's own knob is something the row must not cover.
+      const kc = turned(b.width / 2 + KNOB_OUT, -b.height / 2 - KNOB_OUT, rot);
+      const knobBox: Rect = { l: b.left + b.width / 2 + kc.x - KNOB_CLEAR, t: b.top + b.height / 2 + kc.y - KNOB_CLEAR, r: b.left + b.width / 2 + kc.x + KNOB_CLEAR, b: b.top + b.height / 2 + kc.y + KNOB_CLEAR };
       const barBox = this.freest(
-        [b.top - BAR_BTN - EDGE, b.top + EDGE, b.top + b.height - EDGE - BAR_BTN, b.top + (b.height - BAR_BTN) / 2].map((top) => ({ l: barLeft, t: top, r: barLeft + barW, b: top + BAR_BTN })),
-        obstacles,
+        [tb.top - BAR_BTN - EDGE, tb.top + EDGE, tb.top + tb.height - EDGE - BAR_BTN, tb.top + (tb.height - BAR_BTN) / 2].map((top) => ({ l: barLeft, t: top, r: barLeft + barW, b: top + BAR_BTN })),
+        [...obstacles, knobBox],
         v,
       );
       // The frame's own border (1px) is outside the box its children are placed in.
-      f.bar.style.top = `${barBox.t - b.top - 1}px`;
-      f.bar.style.left = `${barBox.l - b.left - 1}px`;
-      f.bar.dataset.inside = barBox.t >= b.top ? 'true' : 'false';
+      // The row is a child of the turned frame, so it is turned back about its own middle and set where that middle lands.
+      const cx = b.left + b.width / 2;
+      const cy = b.top + b.height / 2;
+      const mid = turned(barBox.l + barW / 2 - cx, barBox.t + BAR_BTN / 2 - cy, -rot);
+      f.bar.style.top = `${cy + mid.y - BAR_BTN / 2 - b.top - 1}px`;
+      f.bar.style.left = `${cx + mid.x - barW / 2 - b.left - 1}px`;
+      f.bar.style.transform = rot ? `rotate(${-rot}deg)` : '';
+      f.bar.dataset.inside = barBox.t >= tb.top ? 'true' : 'false';
     }
     this.pushOverlays();
     if (this.backdropActive && this.behindCanvas) {
       const behind = [...items].reverse().find((i) => i.blend === BEHIND);
-      if (behind) this.viewer.setBackdrop(this.behindCanvas, behind.opacity, this.backdropRect(behind));
+      if (behind) this.viewer.setBackdrop(this.behindCanvas, behind.opacity, this.backdropRect(behind), this.turnOf(behind));
     }
   }
 
@@ -502,6 +573,15 @@ export class ReferenceView {
       k.dataset.corner = c;
       el.appendChild(k);
     }
+    // The knob that turns the picture: outside the top right corner, so that corner keeps its own resize.
+    const knob = document.createElement('div');
+    knob.className = 'ref-frame__rotate';
+    knob.dataset.tip = ROTATE_NAME;
+    knob.title = ROTATE_NAME;
+    knob.setAttribute('aria-label', ROTATE_NAME);
+    knob.innerHTML = '<i class="fi fi-ss-rotate-right" aria-hidden="true"></i>';
+    holdName(knob);
+    el.appendChild(knob);
     const bar = document.createElement('div');
     bar.className = 'ref-frame__bar';
     const buttons = new Map<string, HTMLButtonElement>();
@@ -541,6 +621,9 @@ export class ReferenceView {
       case 'flip':
         this.board.setLook(id, { mirror: !item.mirror });
         break;
+      case 'rotate90':
+        this.setRotation(id, (this.placeOf(item).rotation ?? 0) + 90);
+        break;
       case 'grey':
         this.board.setLook(id, { grey: !item.grey });
         break;
@@ -566,7 +649,14 @@ export class ReferenceView {
     const w = Math.min(MAX_W, Math.max(MIN_W, place.w));
     const x = Math.min(v.w / 2 / v.u, Math.max(-v.w / 2 / v.u, place.x));
     const y = Math.min(v.h / 2 / v.u, Math.max(-v.h / 2 / v.u, place.y));
-    this.board.setPlace(id, { x, y, w });
+    this.board.setPlace(id, { x, y, w, rotation: place.rotation });
+  }
+
+  /** Turn a picture about its centre to this many degrees clockwise (held to 0..360). */
+  setRotation(id: string, degrees: number): void {
+    const item = this.board.get(id);
+    if (!item) return;
+    this.board.setPlace(id, { ...this.placeOf(item), rotation: cleanRotation(degrees) });
   }
 
   dispose(): void {
@@ -593,7 +683,7 @@ function readShow(): boolean {
 }
 
 /** A long press on a button shows its name (hover does, with a mouse). */
-function holdName(btn: HTMLButtonElement): void {
+function holdName(btn: HTMLElement): void {
   let timer = 0;
   const clear = (): void => {
     window.clearTimeout(timer);
@@ -607,39 +697,50 @@ function holdName(btn: HTMLButtonElement): void {
 }
 
 /**
- * Move (one pointer: a finger, the mouse or the Pencil), scale (two
- * pointers, or the wheel) and resize (a corner) one picture while
- * arranging. The frame is the only thing here that takes a pointer.
+ * Move (one pointer: a finger, the mouse or the Pencil), scale and twist
+ * (two pointers; the wheel scales), resize (a corner) and turn (the knob
+ * outside the top right corner) one picture while arranging. The frame is
+ * the only thing here that takes a pointer. The frame is turned with the
+ * picture (a CSS turn), so what is under a pointer is the turned shape.
  */
 function bindFrame(el: HTMLElement, id: string, view: ReferenceView): void {
   const pointers = new Map<number, { x: number; y: number }>();
   let move: { id: number; dx: number; dy: number } | null = null;
-  let resize: { id: number; corner: string; ax: number; ay: number } | null = null;
-  let pinch: { dist: number; w: number; fx: number; fy: number } | null = null;
+  let resize: { id: number; sx: number; sy: number; ax: number; ay: number } | null = null;
+  let pinch: { dist: number; angle: number; w: number; rot: number; lx: number; ly: number } | null = null;
+  let spin: { id: number; a0: number; r0: number; cx: number; cy: number; x0: number; y0: number; moved: boolean } | null = null;
+  let lastKnob = { t: 0, x: 0, y: 0 };
+  const knobEl = el.querySelector('.ref-frame__rotate') as HTMLElement | null;
   const root = (): { left: number; top: number } => {
     const r = (el.parentElement as HTMLElement).getBoundingClientRect();
     return { left: r.left, top: r.top };
   };
+  const centreOf = (b: Box): { x: number; y: number } => ({ x: b.left + b.width / 2, y: b.top + b.height / 2 });
+  const degrees = (dy: number, dx: number): number => (Math.atan2(dy, dx) * 180) / Math.PI;
   const startPinch = (): void => {
     const st = view.frameState(id);
     if (pointers.size === 2 && st) {
       const [a, b] = [...pointers.values()];
       const o = root();
-      const mx = (a.x + b.x) / 2 - o.left;
-      const my = (a.y + b.y) / 2 - o.top;
-      pinch = { dist: Math.hypot(a.x - b.x, a.y - b.y) || 1, w: st.box.width, fx: (mx - st.box.left) / st.box.width, fy: (my - st.box.top) / st.box.width };
+      const c = centreOf(st.box);
+      const rot = st.place.rotation ?? 0;
+      // The picture's point under the fingers' middle, in its own frame (in widths), is what stays under it.
+      const l = turned((a.x + b.x) / 2 - o.left - c.x, (a.y + b.y) / 2 - o.top - c.y, -rot);
+      pinch = { dist: Math.hypot(a.x - b.x, a.y - b.y) || 1, angle: degrees(b.y - a.y, b.x - a.x), w: st.box.width, rot, lx: l.x / st.box.width, ly: l.y / st.box.width };
       move = null;
       resize = null;
+      spin = null;
+      knobEl?.classList.remove('ref-frame__rotate--on');
     } else {
       pinch = null;
     }
   };
-  const put = (left: number, top: number, width: number): void => {
+  /** Set the picture by its centre, width and (if given) turn, in the view's pixels. */
+  const put = (cx: number, cy: number, width: number, rotation?: number): void => {
     const st = view.frameState(id);
     if (!st) return;
-    const height = width * (st.item.height / st.item.width);
     const v = st.view;
-    view.setPlace(id, { x: (left + width / 2 - v.w / 2) / v.u, y: (top + height / 2 - v.h / 2) / v.u, w: width / v.u });
+    view.setPlace(id, { x: (cx - v.w / 2) / v.u, y: (cy - v.h / 2) / v.u, w: width / v.u, rotation: rotation ?? st.place.rotation });
   };
   // No callout, scroll or zoom from a finger on the picture. Not on its row
   // of buttons or the row under it, which sit inside the frame: a cancelled
@@ -668,13 +769,34 @@ function bindFrame(el: HTMLElement, id: string, view: ReferenceView): void {
     const st = view.frameState(id);
     if (!st) return;
     const corner = (target.closest('.ref-frame__corner') as HTMLElement | null)?.dataset.corner;
-    if (pointers.size === 1 && corner) {
-      // The opposite corner stays where it is.
-      const b = st.box;
-      resize = { id: e.pointerId, corner, ax: corner.includes('w') ? b.left + b.width : b.left, ay: corner.includes('n') ? b.top + b.height : b.top };
+    const onKnob = !!target.closest('.ref-frame__rotate');
+    const c = centreOf(st.box);
+    const rot = st.place.rotation ?? 0;
+    if (pointers.size === 1 && onKnob) {
+      // A second tap close after the first sets the picture upright again.
+      const now = performance.now();
+      if (now - lastKnob.t < 450 && Math.hypot(e.clientX - lastKnob.x, e.clientY - lastKnob.y) < 30) {
+        lastKnob = { t: 0, x: 0, y: 0 };
+        view.setRotation(id, 0);
+        move = null;
+        resize = null;
+        spin = null;
+        return;
+      }
+      lastKnob = { t: now, x: e.clientX, y: e.clientY };
+      spin = { id: e.pointerId, a0: degrees(e.clientY - o.top - c.y, e.clientX - o.left - c.x), r0: rot, cx: c.x, cy: c.y, x0: e.clientX, y0: e.clientY, moved: false };
+      knobEl?.classList.add('ref-frame__rotate--on');
+      move = null;
+      resize = null;
+    } else if (pointers.size === 1 && corner) {
+      // The opposite corner stays where it is, in the picture's own (turned) frame.
+      const sx = corner.includes('w') ? -1 : 1;
+      const sy = corner.includes('n') ? -1 : 1;
+      const far = turned((-sx * st.box.width) / 2, (-sy * st.box.height) / 2, rot);
+      resize = { id: e.pointerId, sx, sy, ax: c.x + far.x, ay: c.y + far.y };
       move = null;
     } else if (pointers.size === 1) {
-      move = { id: e.pointerId, dx: e.clientX - o.left - st.box.left, dy: e.clientY - o.top - st.box.top };
+      move = { id: e.pointerId, dx: e.clientX - o.left - c.x, dy: e.clientY - o.top - c.y };
     }
     startPinch();
   });
@@ -686,16 +808,26 @@ function bindFrame(el: HTMLElement, id: string, view: ReferenceView): void {
     if (pointers.size === 2 && pinch) {
       const [a, b] = [...pointers.values()];
       const w = (pinch.w * (Math.hypot(a.x - b.x, a.y - b.y) || 1)) / pinch.dist;
-      const mx = (a.x + b.x) / 2 - o.left;
-      const my = (a.y + b.y) / 2 - o.top;
-      put(mx - pinch.fx * w, my - pinch.fy * w, w);
+      // The twist counts past a small dead zone; it lands on a quarter turn within a few degrees.
+      const d = angleBetween(pinch.angle, degrees(b.y - a.y, b.x - a.x));
+      const twist = Math.sign(d) * Math.max(0, Math.abs(d) - TWIST_DEAD_DEG);
+      const rot = snapRotation(pinch.rot + twist);
+      const off = turned(pinch.lx * w, pinch.ly * w, rot);
+      put((a.x + b.x) / 2 - o.left - off.x, (a.y + b.y) / 2 - o.top - off.y, w, rot);
+    } else if (spin && e.pointerId === spin.id) {
+      if (!spin.moved && Math.hypot(e.clientX - spin.x0, e.clientY - spin.y0) < 4) return;
+      spin.moved = true;
+      const ang = degrees(e.clientY - o.top - spin.cy, e.clientX - o.left - spin.cx);
+      view.setRotation(id, snapRotation(spin.r0 + angleBetween(spin.a0, ang), e.shiftKey));
     } else if (resize && e.pointerId === resize.id) {
       const st = view.frameState(id);
       if (!st) return;
-      const px = e.clientX - o.left;
-      const w = Math.max(24, Math.abs(px - resize.ax));
+      const rot = st.place.rotation ?? 0;
+      const v = turned(e.clientX - o.left - resize.ax, e.clientY - o.top - resize.ay, -rot);
+      const w = Math.max(24, Math.abs(v.x));
       const h = w * (st.item.height / st.item.width);
-      put(resize.corner.includes('w') ? resize.ax - w : resize.ax, resize.corner.includes('n') ? resize.ay - h : resize.ay, w);
+      const near = turned((resize.sx * w) / 2, (resize.sy * h) / 2, rot);
+      put(resize.ax + near.x, resize.ay + near.y, w);
     } else if (move && e.pointerId === move.id) {
       const st = view.frameState(id);
       if (!st) return;
@@ -707,13 +839,20 @@ function bindFrame(el: HTMLElement, id: string, view: ReferenceView): void {
     if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
     if (move?.id === e.pointerId) move = null;
     if (resize?.id === e.pointerId) resize = null;
+    if (spin?.id === e.pointerId) {
+      spin = null;
+      knobEl?.classList.remove('ref-frame__rotate--on');
+    }
     startPinch();
     // One finger left of a pinch carries on as a drag from where it is.
-    if (pointers.size === 1 && !move && !resize) {
+    if (pointers.size === 1 && !move && !resize && !spin) {
       const st = view.frameState(id);
       const [[pid, p]] = [...pointers.entries()];
       const o = root();
-      if (st) move = { id: pid, dx: p.x - o.left - st.box.left, dy: p.y - o.top - st.box.top };
+      if (st) {
+        const c = centreOf(st.box);
+        move = { id: pid, dx: p.x - o.left - c.x, dy: p.y - o.top - c.y };
+      }
     }
   };
   el.addEventListener('pointerup', up);
@@ -729,7 +868,8 @@ function bindFrame(el: HTMLElement, id: string, view: ReferenceView): void {
       const k = Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015));
       const px = e.clientX - o.left;
       const py = e.clientY - o.top;
-      put(px - (px - st.box.left) * k, py - (py - st.box.top) * k, st.box.width * k);
+      const c = centreOf(st.box);
+      put(px - (px - c.x) * k, py - (py - c.y) * k, st.box.width * k);
     },
     { passive: false },
   );

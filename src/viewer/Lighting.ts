@@ -482,20 +482,49 @@ export class Lighting {
     return { enabled: true, intensity: 3, color: '#fff3e6', position, aim: null, angle: 30, penumbra: 0.3, castShadow: true, softness: DEFAULT_SOFTNESS };
   }
 
+  /**
+   * Where an add or a remove of a spot is put as one step of an undo history, when a page has one (Sculpt's).
+   * The steps put the spot back or take it out and then call onSpotsChange.
+   */
+  history: ((undo: () => void, redo: () => void) => void) | null = null;
+  /** The list of spots changed under an undo or a redo: the panels read it again. */
+  onSpotsChange: (() => void) | null = null;
+
+  private putSpot(id: SpotId, conf: SpotConfig | null): void {
+    this.spotConf[id] = conf ? { ...conf, position: [...conf.position], aim: conf.aim ? [...conf.aim] : null } : null;
+    this.refresh();
+    this.onSpotsChange?.();
+  }
+
   /** Add a spot in the first free place; null when there are two already. */
   addSpot(): SpotId | null {
     const id = SPOT_IDS.find((i) => !this.spotConf[i]);
     if (!id) return null;
-    this.spotConf[id] = this.newSpot(SPOT_IDS.indexOf(id));
+    const made = this.newSpot(SPOT_IDS.indexOf(id));
+    this.spotConf[id] = made;
     this.refresh();
+    // Redo brings back the spot as it stood when it was undone, edits and all.
+    let last = made;
+    this.history?.(
+      () => {
+        last = this.spotConf[id] ?? last;
+        this.putSpot(id, null);
+      },
+      () => this.putSpot(id, last),
+    );
     return id;
   }
 
   /** Take a spot out: its light and its shadow go with it, and no pass is drawn for it again. */
   removeSpot(id: SpotId): void {
-    if (!this.spotConf[id]) return;
+    const was = this.spotConf[id];
+    if (!was) return;
     this.spotConf[id] = null;
     this.refresh();
+    this.history?.(
+      () => this.putSpot(id, was),
+      () => this.putSpot(id, null),
+    );
   }
 
   /** The spots a rig or a record names, each held to its limits; any it does not name are taken out. Call refresh after. */

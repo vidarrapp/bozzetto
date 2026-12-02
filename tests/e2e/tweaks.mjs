@@ -190,7 +190,10 @@ const viewMiddle = async (page) => {
       const v = window.__bozzetto;
       const r = v.renderer.domElement.getBoundingClientRect();
       const at = [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)];
-      return { at, hex: await v.samplePixel(at[0], at[1]) };
+      const hex = await v.samplePixel(at[0], at[1]);
+      // A read right after another comes out lighter: the frame is still easing in.
+      const next = await v.frameSampler();
+      return { at, hex, alt: next(at[0], at[1]) };
     });
   const seen = [];
   for (let i = 0; i < 16; i++) {
@@ -208,6 +211,9 @@ const near = (a, b, tol = 8) => {
   const y = parseInt(b.slice(1), 16);
   return [16, 8, 0].every((s) => Math.abs(((x >> s) & 255) - ((y >> s) & 255)) <= tol);
 };
+
+/** Whether a picked colour is the frame's colour there, as first read or as it eases in. */
+const nearFrame = (hex, frame) => near(hex, frame.hex) || near(hex, frame.alt);
 
 /**
  * Press a swatch, drag it out onto `to` and wait there until `live(arg)`
@@ -377,9 +383,9 @@ export const suites = {
     const keyBefore = (await keyLight(page)).color;
     let drag = await pickDrag(page, keyAt, sphere.at, keyColourNot, keyBefore);
     t.ok(drag.sampling, "dragging the key light's swatch out starts a pick, with its stand-in cursor");
-    t.ok(near(drag.seen, sphere.hex), `over the sphere the key light already takes the colour the frame shows there (${drag.seen}, frame ${sphere.hex}, was ${keyBefore})`);
+    t.ok(nearFrame(drag.seen, sphere), `over the sphere the key light already takes the colour the frame shows there (${drag.seen}, frame ${sphere.hex}/${sphere.alt}, was ${keyBefore})`);
     const key = (await keyLight(page)).color;
-    t.ok(near(key, sphere.hex) && /^#[0-9a-f]{6}$/.test(key), `and keeps it on the release, as #rrggbb (${key})`);
+    t.ok(nearFrame(key, sphere) && /^#[0-9a-f]{6}$/.test(key), `and keeps it on the release, as #rrggbb (${key})`);
     const after = await page.evaluate(() => ({
       sampling: document.body.classList.contains('is-sampling') || !!document.querySelector('.swatch-pick'),
       swatch: document.querySelector('.panel .light .cpick__swatch').style.background,
@@ -400,8 +406,9 @@ export const suites = {
 
     // The background, a solid colour, picked off the sphere.
     t.ok(await openPanel(page, 'Render tab'), "Present's Render tab opens");
+    t.ok(await openPanel(page, 'Scene'), "and its Scene tab, which has the background");
     await page.evaluate(() => {
-      const p = [...document.querySelectorAll('.panel')].find((el) => el.dataset.panel === 'Render');
+      const p = [...document.querySelectorAll('.panel')].find((el) => el.dataset.panel === 'Scene');
       const sel = [...p.querySelectorAll('label.label-row')].find((l) => l.firstElementChild?.textContent === 'Background').querySelector('select');
       sel.value = 'color';
       sel.dispatchEvent(new Event('change', { bubbles: true }));
@@ -409,11 +416,11 @@ export const suites = {
     });
     await page.waitForTimeout(300);
     const lit = await viewMiddle(page);
-    const bgAt = await swatchOf(page, 'Render', 'Bg colour');
+    const bgAt = await swatchOf(page, 'Scene', 'Bg colour');
     drag = await pickDrag(page, bgAt, lit.at, bgColourNot, '#203040');
-    t.ok(near(drag.seen, lit.hex), `the background's swatch picks too: the backdrop takes the sphere's colour as it is dragged (${drag.seen}, frame ${lit.hex})`);
+    t.ok(nearFrame(drag.seen, lit), `the background's swatch picks too: the backdrop takes the sphere's colour as it is dragged (${drag.seen}, frame ${lit.hex})`);
     const bg = await page.evaluate(() => window.__bozzetto.environment.getState().bgColor);
-    t.ok(near(bg, lit.hex) && /^#[0-9a-f]{6}$/.test(bg), `and keeps it on the release (${bg})`);
+    t.ok(nearFrame(bg, lit) && /^#[0-9a-f]{6}$/.test(bg), `and keeps it on the release (${bg})`);
 
     // The paint brush's swatch, on the same implementation: in the Paint workspace's Tool panel.
     await page.evaluate(() => window.__sculpt.present.leave());
@@ -442,10 +449,11 @@ export const suites = {
     // Create's preview, whose Render panel is the owner's editor's.
     await page.goto(`${base}/create/`, { waitUntil: 'domcontentloaded' });
     await page.setInputFiles('.panel--frames input[type="file"]', resolve('dist/timelapses/demo/frames/sd/0000.glb'));
-    await page.waitForFunction(() => !!document.querySelector('.panel--render') && !!window.__bozzetto?.pipeline, null, { timeout: 90_000 });
-    await page.evaluate(() => document.querySelector('.panel--render.panel--collapsed')?.querySelector('.panel__handle').click());
+    await page.waitForFunction(() => !!document.querySelector('.panel--scene') && !!window.__bozzetto?.pipeline, null, { timeout: 90_000 });
+    await page.evaluate(() => document.querySelector('.panel--scene.panel--collapsed')?.querySelector('.panel__handle').click());
+    await page.waitForFunction(() => !!document.querySelector('.panel--scene [data-role=background-ground] select'), null, { timeout: 10_000 });
     await page.evaluate(() => {
-      const p = document.querySelector('.panel--render');
+      const p = document.querySelector('.panel--scene');
       const sel = [...p.querySelectorAll('label.label-row')].find((l) => l.firstElementChild?.textContent === 'Background').querySelector('select');
       sel.value = 'color';
       sel.dispatchEvent(new Event('change', { bubbles: true }));
@@ -454,7 +462,7 @@ export const suites = {
     await page.waitForTimeout(300);
     const model = await viewMiddle(page);
     const edBgAt = await page.evaluate(() => {
-      const p = document.querySelector('.panel--render');
+      const p = document.querySelector('.panel--scene');
       const row = [...p.querySelectorAll('label.label-row')].find((l) => l.firstElementChild?.textContent === 'Bg colour');
       const s = row.querySelector('.cpick__swatch');
       s.scrollIntoView({ block: 'center' });
