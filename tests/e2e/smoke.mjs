@@ -5083,9 +5083,11 @@ export const suites = {
       await owner.evaluate(() => window.__sculpt.persist.settle());
       const edited = { now: await toGallery() };
       edited.reloaded = await toGallery(true);
+      // One project is one card: the project's own says the latest is on this device (no second card).
+      const editedNote = await owner.evaluate((sid) => document.querySelector(`.card--scene[data-project="${sid}"] .card__note`)?.textContent ?? null, id);
       t.ok(
-        edited.now === `Unsaved changes to "${sceneTitle}"` && edited.reloaded === edited.now,
-        `an edit after the save brings it back as unsaved changes to the project, through a reload too (${JSON.stringify(edited)})`,
+        edited.now === null && edited.reloaded === null && /latest on this device/i.test(editedNote ?? ''),
+        `an edit after the save is said on the project's own card, through a reload too (${JSON.stringify(edited)}, "${editedNote}")`,
       );
       await boot();
       await chooseFile(owner, 'Save to library');
@@ -5154,11 +5156,11 @@ export const suites = {
           model: !!document.querySelector('[data-project="model-one"]'),
         };
       }, id);
-      t.ok(g.badges === 'Scene,Private' && /^3 objects · [\d,]+ tris · /.test(g.meta), `the scene shows in the gallery, badged Private (${g.badges}; ${g.meta})`);
-      t.ok(g.href === `/?sculpt=1&project=${id}` && g.toggle === true, `it opens in Sculpt, and its switch says private (${g.href})`);
+      t.ok(g.badges === 'Scene,Private,In progress' && /^3 objects · [\d,]+ tris · /.test(g.meta), `the scene shows in the gallery, badged Private (${g.badges}; ${g.meta})`);
+      t.ok(g.href === `/?sculpt=1` && g.toggle === true, `with the edits only this device has, it opens that copy in Sculpt, and its switch says private (${g.href})`);
       t.ok(!!g.img && g.img.src.startsWith(`/admin/api/media/${id}/thumb.jpg?v=`) && g.img.width > 0, `its picture comes through the gated media route (${g.img?.src})`);
       t.ok(g.device.length === 1 && g.device[0].note === DEVICE_NOTE && g.device[0].upload, `the scene kept on the device alone is labelled, with Upload to Projects; the project's own copy has no card of its own (${JSON.stringify(g.device)})`);
-      t.eq(g.progress, DEVICE_NOTE, 'the In progress card carries the label for the owner too');
+      t.eq(g.progress, null, 'and there is no second In progress card for the same work');
       t.ok(g.privReel === 'Private' && g.pubReel === 'Template' && g.model, `published work shows where it stands: private "${g.privReel}", public and so a template "${g.pubReel}"`);
 
       mark = fake.calls.length;

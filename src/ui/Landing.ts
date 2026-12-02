@@ -784,10 +784,15 @@ function sceneCard(p: ProjectSummary, opts: { owner: boolean; ask: string | null
   // Made public, the owner's scene becomes a template (visibilityToggle),
   // and from then on opens as a copy: the link follows the badges.
   // The autosave holds edits this project lacks: this card is the project, and opens that newer copy.
-  const newer = !p.template && opts.live.newer && opts.live.project?.id === p.id;
+  // Made a template it opens as a copy, and the autosave is no longer what the card stands for.
+  const isNewer = (): boolean => !p.template && opts.live.newer && opts.live.project?.id === p.id;
+  const newerLine = document.createElement('span');
+  newerLine.className = 'card__note';
+  newerLine.textContent = newerNote(opts.owner ? 'Projects' : 'My projects');
   const paintBadges = (): void => {
-    thumb.href = newer ? '/?sculpt=1' : sceneHref(p);
-    setBadges(badges, ['Scene', ...kindBadges(p), ...(newer ? ['In progress'] : [])]);
+    thumb.href = isNewer() ? '/?sculpt=1' : sceneHref(p);
+    setBadges(badges, ['Scene', ...kindBadges(p), ...(isNewer() ? ['In progress'] : [])]);
+    newerLine.hidden = !isNewer();
   };
   paintBadges();
   const title = card.querySelector<HTMLElement>('.card__title')!;
@@ -796,18 +801,13 @@ function sceneCard(p: ProjectSummary, opts: { owner: boolean; ask: string | null
     ? `${p.scene.objects} object${p.scene.objects === 1 ? '' : 's'} · ` +
       `${p.scene.tris.toLocaleString('en-US')} tris · ${mb(p.scene.bytes)} · ${ago(p.updated_at)}`
     : 'Upload did not finish';
-  if (newer) {
-    const note = document.createElement('span');
-    note.className = 'card__note';
-    note.textContent = newerNote(opts.owner ? 'Projects' : 'My projects');
-    card.querySelector<HTMLElement>('.card__body')!.appendChild(note);
-  }
+  card.querySelector<HTMLElement>('.card__body')!.appendChild(newerLine);
   thumb.addEventListener('click', (ev) => {
     const what = p.template ? `a copy of "${p.title}"` : `"${p.title}"`;
     openAfterAsking(
       ev,
       thumb,
-      opts.ask && !newer ? { title: `Open ${what}?`, text: opts.ask, yes: 'Replace', danger: true } : null,
+      opts.ask && !isNewer() ? { title: `Open ${what}?`, text: opts.ask, yes: 'Replace', danger: true } : null,
     );
   });
   if (!opts.owner) return card;
