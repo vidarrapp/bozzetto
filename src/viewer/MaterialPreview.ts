@@ -8,7 +8,8 @@ import {
   MathUtils,
   Mesh,
   NoColorSpace,
-  OrthographicCamera,
+  PerspectiveCamera,
+  Vector3,
   RepeatWrapping,
   Scene,
   SphereGeometry,
@@ -65,6 +66,9 @@ export const RIG_BALL: PreviewMaterial = { albedo: '#a0a0a0', roughness: 0.6, me
 const ENV_ID = 'studio-neutral';
 const MARGIN = 1.06;
 const SPOT_DISTANCE = 5;
+/** Where a new sculpt's camera looks at its sphere from, as a direction (position less target), and how many radii away. */
+const VIEW_DIRECTION = new Vector3(65.237, 39.867, 72.485);
+const VIEW_DISTANCE = 8.6;
 const DIRECTIONAL: Array<'key' | 'fill' | 'rim'> = ['key', 'fill', 'rim'];
 
 const unit = (v: unknown, fallback = 0): number => (typeof v === 'number' && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : fallback);
@@ -126,7 +130,7 @@ export class MaterialPreview {
   private readonly subU = uniform(0);
   private readonly subColourU = uniform(new Color(DEFAULT_SUBSURFACE_COLOR));
   private readonly ball: Mesh;
-  private readonly camera = new OrthographicCamera(-MARGIN, MARGIN, MARGIN, -MARGIN, 0.1, 50);
+  private readonly camera: PerspectiveCamera;
   private readonly stages: { material: Stage; rig: Stage };
   private readonly quad = new QuadMesh(new NodeMaterial());
   private readonly queue: Pending[] = [];
@@ -157,7 +161,11 @@ export class MaterialPreview {
     m.wrapTintNode = this.subColourU as N;
     this.material = m;
     this.ball = new Mesh(new SphereGeometry(1, 64, 48), m);
-    this.camera.position.set(0, 0, 10);
+    // The view the library's own pictures were drawn from (a new sculpt's opening view of its sphere): its
+    // direction, and a distance of 8.6 radii. The lights stand in the world, as they do there, so a key at
+    // 35 degrees of azimuth falls on the ball as it does on the sphere.
+    this.camera = new PerspectiveCamera((2 * Math.atan(MARGIN / Math.sqrt(VIEW_DISTANCE ** 2 - 1)) * 180) / Math.PI, 1, 1, 40);
+    this.camera.position.copy(VIEW_DIRECTION).normalize().multiplyScalar(VIEW_DISTANCE);
     this.camera.lookAt(0, 0, 0);
     this.camera.updateMatrixWorld();
     this.stages = { material: this.makeStage(false), rig: this.makeStage(true) };
@@ -411,7 +419,22 @@ export class MaterialPreview {
     }
     const bytes = (await renderer.readRenderTargetPixelsAsync(t.out, 0, 0, job.size, job.size)) as Uint8Array;
     this.drawn++;
-    return { width: job.size, height: job.size, data: new Uint8ClampedArray(bytes.buffer, bytes.byteOffset, job.size * job.size * 4) };
+    const data = new Uint8ClampedArray(job.size * job.size * 4);
+    data.set(bytes.subarray(0, data.length));
+    // The WebGL backend reads the bottom row first; the WebGPU one the top row first, as a picture is kept.
+    if ((renderer.backend as { isWebGLBackend?: boolean }).isWebGLBackend) flipRows(data, job.size, job.size);
+    return { width: job.size, height: job.size, data };
+  }
+}
+
+/** Turn a picture upside down in place. */
+function flipRows(data: Uint8ClampedArray, width: number, height: number): void {
+  const row = width * 4;
+  const tmp = new Uint8ClampedArray(row);
+  for (let top = 0, bottom = height - 1; top < bottom; top++, bottom--) {
+    tmp.set(data.subarray(top * row, top * row + row));
+    data.copyWithin(top * row, bottom * row, bottom * row + row);
+    data.set(tmp, bottom * row);
   }
 }
 
