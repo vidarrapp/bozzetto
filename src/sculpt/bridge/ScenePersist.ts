@@ -775,11 +775,16 @@ export function validSavedScene(rec: unknown): rec is SavedScene {
 
 export async function clearSavedScene(withReferences = false): Promise<void> {
   try {
-    // A new scene has no pictures either (reference/board.ts keeps them beside the autosave).
-    if (withReferences) await withStore('readwrite', (s) => s.delete('refs:sculpt'));
-    await withStore('readwrite', (s) => s.delete(SNAPSHOT_KEY));
-    await withStore('readwrite', (s) => s.delete(STATUS_KEY));
-    await withStore('readwrite', (s) => s.delete(KEY));
+    // One transaction: the record, its status and its snapshot go together or not at all. Three
+    // of them one after the other left a window in which a reload kept the record and lost what
+    // says whose it is (a lone 'current' that came back as the scene just replaced).
+    await withStore('readwrite', (s) => {
+      // A new scene has no pictures either (reference/board.ts keeps them beside the autosave).
+      if (withReferences) s.delete('refs:sculpt');
+      s.delete(SNAPSHOT_KEY);
+      s.delete(STATUS_KEY);
+      return s.delete(KEY);
+    });
   } catch {
     // Nothing to clear (or storage unavailable); either way we're done.
   }
@@ -999,6 +1004,18 @@ export class ScenePersist {
   markFiled(at: number): void {
     this.filedAt = at;
     this.markDirty(false);
+  }
+
+  /**
+   * Let a write that is under way land, and drop one that was waiting: what a New scene does before it
+   * clears the record, so a put of the scene it replaces (serialised before, opened its transaction
+   * after) cannot land behind the clear and bring that scene back.
+   */
+  async idle(): Promise<void> {
+    this.cancelScheduled?.();
+    this.cancelScheduled = null;
+    this.dirty = false;
+    while (this.writing) await this.writing;
   }
 
   /** The boot scene is as it was when last written to a file (an autosave that said so). */

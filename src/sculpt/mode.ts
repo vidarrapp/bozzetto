@@ -1939,7 +1939,10 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
     onNewScene: async () => {
       frameAll();
       // The empty scene is not written (ScenePersist), so the old record must go or a reload would bring it back.
-      if (session.getMeshes().length === 0) await clearSavedScene();
+      if (session.getMeshes().length === 0) {
+        await persist.idle();
+        await clearSavedScene();
+      }
     },
     // The library card wants the same picture the gallery's in-progress
     // card gets, taken at the moment you press Save rather than on the way out.
