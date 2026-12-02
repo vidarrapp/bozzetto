@@ -2853,6 +2853,18 @@ export class Viewer {
     return blob;
   }
 
+  /** The largest side, in pixels, the device's renderer draws (its texture limit); 4096 when it cannot say. */
+  maxRenderSide(): number {
+    try {
+      const b = this.renderer.backend as { device?: { limits?: { maxTextureDimension2D?: number } }; gl?: WebGL2RenderingContext };
+      const lim = b.device?.limits?.maxTextureDimension2D ?? (b.gl ? (b.gl.getParameter(b.gl.MAX_TEXTURE_SIZE) as number) : undefined);
+      if (typeof lim === 'number' && lim > 0) return lim;
+    } catch {
+      /* the default below */
+    }
+    return 4096;
+  }
+
   /**
    * The view as it stands, as a PNG at `ratio` device pixels to the
    * viewport's CSS pixel (Present mode's Save image). The renderer is the

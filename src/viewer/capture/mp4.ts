@@ -63,3 +63,12 @@ export async function createMp4Sink(
     },
   };
 }
+
+/** Whether this browser can encode an MP4 of this size in any of `codecs`. */
+export async function canEncodeMp4(width: number, height: number, codecs: VideoCodec[]): Promise<boolean> {
+  try {
+    return !!(await getFirstEncodableVideoCodec(codecs, { width, height }));
+  } catch {
+    return false;
+  }
+}

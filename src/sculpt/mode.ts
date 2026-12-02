@@ -80,7 +80,7 @@ import { CONTROLS_REFRESH_EVENT } from '../ui/Panel';
 import { LookPanels } from '../ui/lookPanels';
 import { SculptPanel } from './ui/SculptPanel';
 import { fromFileReferences, toFileReferences } from '../reference/board';
-import { imageName, stillRatio } from '../viewer/capture/still';
+import { imageName, imageRatioFor, type ImageSize } from '../viewer/capture/still';
 import { PresentMode, type TurntableRequest } from './ui/Present';
 import { recordTurntable } from '../viewer/capture/turntable';
 import { downloadBlob } from '../ui/download';
@@ -1597,10 +1597,10 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
    * interface in it (Viewer.captureStill). Downloaded on the web as
    * `<title>.png`.
    */
-  const saveImage = async (): Promise<void> => {
+  const saveImage = async (size: ImageSize): Promise<void> => {
     const status = statusToast('Rendering the image...');
     try {
-      const blob = await viewer.captureStill(stillRatio(viewer));
+      const blob = await viewer.captureStill(imageRatioFor(size, viewer.viewportSize(), window.devicePixelRatio || 1));
       const name = `${imageName(fileActions.link?.title ?? openedName ?? '')}.png`;
       downloadBlob(blob, name);
       status.done(`Saved ${name}`);
@@ -2121,7 +2121,9 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
         endPivotOrbit();
         viewer.orbitAzimuthAbout(turnCentre, deg);
       },
-      saveImage: () => saveImage(),
+      saveImage: (size) => saveImage(size),
+      viewSize: () => viewer.viewportSize(),
+      maxSide: () => viewer.maxRenderSide(),
       saveTurntable: (clip) => saveTurntable(clip),
     },
     container,
@@ -3004,10 +3006,9 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
       state: () => sceneStateWord({ linked: !!fileActions.link, synced: syncedNow() }),
       frame: () => {
         if (!presenting) return null;
-        // The pixels Save image writes: the window at its still ratio, as the buffer is cut.
-        const { w, h } = viewer.viewportSize();
-        const ratio = stillRatio(viewer);
-        return { w: Math.floor(w * ratio), h: Math.floor(h * ratio) };
+        // The pixels Save image writes at the size chosen, as the buffer is cut.
+        const px = present!.imagePixels();
+        return { w: px.w, h: px.h };
       },
       lens: () => (presenting ? (viewer.isOrthographic() ? 'orthographic' : viewer.getFocalLength()) : null),
     },
@@ -3028,6 +3029,7 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
   paintPath = () => studio.follow(whereNow());
   refreshReadout = () => studio.repaint();
   present!.onChange = paintPath;
+  present!.onOutput = () => refreshReadout();
   studio.start('sculpt');
   // The empty scene: the sphere that stood for the display is gone, and the Scene panel is open on Create.
   if (bootEmpty) {

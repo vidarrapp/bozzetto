@@ -1,6 +1,6 @@
 import type { Vector3 } from 'three';
 import type { Viewer } from '../Viewer';
-import { createMp4Sink } from './mp4';
+import { canEncodeMp4, createMp4Sink } from './mp4';
 import { createGifSink } from './gif';
 import type { ReelFormat, VideoSink } from './types';
 
@@ -17,8 +17,26 @@ import type { ReelFormat, VideoSink } from './types';
  * end, finished or cancelled, and the live loop resumes.
  */
 
-/** Frames a second: smooth for MP4, half that for a GIF's size. */
+/** Frames a second to start from: smooth for MP4, half that for a GIF's size. The person can choose another (CLIP_FPS). */
 export const TURNTABLE_FPS: Record<ReelFormat, number> = { mp4: 30, gif: 15 };
+/** The frame rates offered. */
+export const CLIP_FPS: readonly number[] = [12, 15, 24, 25, 30, 60];
+/** A GIF's frame delay is whole hundredths of a second and browsers draw anything under 20 ms at 100 ms or 50 ms, so it stops at 30. */
+export const GIF_MAX_FPS = 30;
+/** The frame rates a format offers. */
+export function fpsChoices(format: ReelFormat): number[] {
+  return CLIP_FPS.filter((f) => format !== 'gif' || f <= GIF_MAX_FPS);
+}
+/** The clip's size: the window at 1x or 2x, or 1920 on the long side (MP4 only). */
+export type ClipSize = '1x' | '2x' | 'long1920';
+export const CLIP_SIZES: ReadonlyArray<readonly [ClipSize, string]> = [
+  ['1x', 'Window, 1x'],
+  ['2x', 'Window, 2x'],
+  ['long1920', '1920 long side'],
+];
+export function isClipSize(v: unknown): v is ClipSize {
+  return CLIP_SIZES.some(([k]) => k === v);
+}
 /** The clip's long side at most, in pixels. */
 export const TURNTABLE_LONG_SIDE: Record<ReelFormat, number> = { mp4: 1920, gif: 1080 };
 /**
@@ -29,7 +47,7 @@ export const TURNTABLE_LONG_SIDE: Record<ReelFormat, number> = { mp4: 1920, gif:
  */
 export const TURNTABLE_SAMPLES = 8;
 /** H.264 first; a browser without it (Chromium's own builds) falls back to VP9 or AV1 in the MP4. */
-const MP4_CODECS = ['avc', 'vp9', 'av1'] as const;
+export const MP4_CODECS = ['avc', 'vp9', 'av1'] as const;
 
 export interface TurntablePlan {
   fps: number;
@@ -39,25 +57,32 @@ export interface TurntablePlan {
   seconds: number;
   /** Device pixels to the viewport's CSS pixel while it renders. */
   ratio: number;
+  /** The clip's size in pixels (an even number of each, as the encoders want). */
+  width: number;
+  height: number;
 }
 
-/** What a clip will be, for a viewport, format, size (1x or 2x the window) and speed. */
+/** What a clip will be, for a viewport, format, size, frame rate and speed. */
 export function turntablePlan(
   view: { w: number; h: number },
   format: ReelFormat,
-  scale: number,
+  size: ClipSize,
+  fps: number,
   degPerSecond: number,
 ): TurntablePlan {
-  const fps = TURNTABLE_FPS[format];
   const frames = Math.max(2, Math.round((360 / Math.max(1e-3, degPerSecond)) * fps));
-  const ratio = Math.min(Math.max(1, scale), TURNTABLE_LONG_SIDE[format] / Math.max(1, view.w, view.h));
-  return { fps, frames, seconds: frames / fps, ratio };
+  const long = Math.max(1, view.w, view.h);
+  // A hair over the exact ratio, so the drawing buffer's floor lands on the whole pixel.
+  const want = size === 'long1920' ? (1920 + 0.01) / long : size === '2x' ? 2 : 1;
+  const ratio = Math.min(Math.max(1, want), (TURNTABLE_LONG_SIDE[format] + 0.01) / long);
+  return { fps, frames, seconds: frames / fps, ratio, width: even(view.w * ratio), height: even(view.h * ratio) };
 }
 
 export interface TurntableClipOptions {
   format: ReelFormat;
-  /** The window at 1x or 2x. */
-  scale: number;
+  size: ClipSize;
+  /** Frames a second. */
+  fps: number;
   /** The turntable's speed: the clip turns at it. */
   degPerSecond: number;
   /** A point on the vertical axis it turns about. */
@@ -68,7 +93,7 @@ export interface TurntableClipOptions {
 
 /** Render and encode the clip; null when it was cancelled (the signal). */
 export async function recordTurntable(viewer: Viewer, opts: TurntableClipOptions): Promise<Blob | null> {
-  const plan = turntablePlan(viewer.viewportSize(), opts.format, opts.scale, opts.degPerSecond);
+  const plan = turntablePlan(viewer.viewportSize(), opts.format, opts.size, opts.fps, opts.degPerSecond);
   const mark = viewer.cameraMark();
   const buffer = viewer.beginStills(plan.ratio);
   let sink: VideoSink | null = null;
@@ -106,4 +131,9 @@ export async function recordTurntable(viewer: Viewer, opts: TurntableClipOptions
 function even(n: number): number {
   const v = Math.max(2, Math.floor(n));
   return v - (v % 2);
+}
+
+/** Whether this browser can encode an MP4 clip of this size (H.264 first, then VP9 or AV1, as recordTurntable does). */
+export function canEncodeClip(width: number, height: number): Promise<boolean> {
+  return canEncodeMp4(width, height, [...MP4_CODECS]);
 }

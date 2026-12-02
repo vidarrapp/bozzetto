@@ -4,6 +4,8 @@ import { SHELL_LAYOUT_EVENT } from './shellLayout';
 import { deviceStore } from '../../ui/deviceStorage';
 import { pickedLight } from '../../ui/presentLights';
 import type { AnyLightId } from '../../viewer/Lighting';
+import { IMAGE_SIZES, IMAGE_SIZE_DEFAULT, imagePixels, isImageSize, type ImageSize } from '../../viewer/capture/still';
+import { CLIP_FPS, CLIP_SIZES, GIF_MAX_FPS, TURNTABLE_FPS, canEncodeClip, fpsChoices, isClipSize, turntablePlan, type ClipSize } from '../../viewer/capture/turntable';
 
 /**
  * Present, the third workspace (Armature, Sculpt, Present): the model on its
@@ -59,8 +61,12 @@ export interface PresentHost {
    * Lighting tab shows, the one drawn as picked. False for a spot that is not there.
    */
   pickLight(id: AnyLightId): boolean;
-  /** Render the still and hand it over (Save image). */
-  saveImage(): Promise<void>;
+  /** Render the still at this size and hand it over (Save image). */
+  saveImage(size: ImageSize): Promise<void>;
+  /** The view's size in CSS pixels. */
+  viewSize(): { w: number; h: number };
+  /** The largest side, in pixels, the renderer draws (what an image or a clip can be). */
+  maxSide(): number;
   /** Render one turn as a clip and hand it over (Save turntable); resolves when it is done or cancelled. */
   saveTurntable(clip: TurntableRequest): Promise<void>;
 }
@@ -70,8 +76,9 @@ export type ClipFormat = 'mp4' | 'gif';
 /** What Save turntable asks the host for. */
 export interface TurntableRequest {
   format: ClipFormat;
-  /** The window at 1x or 2x. */
-  scale: 1 | 2;
+  size: ClipSize;
+  /** Frames a second. */
+  fps: number;
   /** The turntable's speed: one turn at it. */
   degPerSecond: number;
   /** Aborted by Cancel (or by leaving Present). */
@@ -85,6 +92,11 @@ const SPEED_MIN = 2;
 const SPEED_MAX = 60;
 /** The slider's last value, per browser: a convenience, nothing depends on it. */
 const SPEED_KEY = 'bozzetto-present-speed';
+/** The Output choices, per browser: conveniences, nothing depends on them. */
+const IMAGE_SIZE_KEY = 'bozzetto-present-image-size';
+const CLIP_FORMAT_KEY = 'bozzetto-present-clip-format';
+const CLIP_SIZE_KEY = 'bozzetto-present-clip-size';
+const CLIP_FPS_KEY = 'bozzetto-present-clip-fps';
 /** A stalled frame never flings the turn. */
 const MAX_STEP_S = 0.1;
 
@@ -99,16 +111,30 @@ export class PresentMode {
   private readonly playBtn: HTMLButtonElement;
   private readonly speedInput: HTMLInputElement;
   private readonly speedOut: HTMLSpanElement;
+  /** The same speed, as a row of the Turntable section. */
+  private readonly speedInput2: HTMLInputElement;
+  private readonly speedOut2: HTMLSpanElement;
+  private readonly speedRow2: HTMLLabelElement;
   private readonly outSaveBtn: HTMLButtonElement;
   private readonly clipRow: HTMLDivElement;
   private readonly formatSel: HTMLSelectElement;
   private readonly sizeSel: HTMLSelectElement;
+  private readonly imageSel: HTMLSelectElement;
+  private readonly fpsSel: HTMLSelectElement;
+  private readonly framesInput: HTMLInputElement;
   private readonly clipBtn: HTMLButtonElement;
   private readonly clipNote: HTMLParagraphElement;
   private readonly progressRow: HTMLDivElement;
   private readonly progress: HTMLProgressElement;
   private format: ClipFormat = 'mp4';
-  private scale: 1 | 2 = 1;
+  private clipSize: ClipSize = '1x';
+  private imageSize: ImageSize = IMAGE_SIZE_DEFAULT;
+  /** The frame rate the person chose; null while they have not, and the format's own is used. */
+  private fpsChoice: number | null = null;
+  /** Whether this browser encodes a 1920 clip for the window's shape, by the size asked ('' before the answer). */
+  private enc1920 = { key: '', ok: true };
+  /** The format whose frame rates the select lists. */
+  private fpsListed: ClipFormat | null = null;
   /** Save turntable under way: its Cancel. */
   private clip: AbortController | null = null;
   private active = false;
@@ -120,6 +146,8 @@ export class PresentMode {
 
   /** Told when Present begins or ends. */
   onChange: ((on: boolean) => void) | null = null;
+  /** Told when an Output choice changes the picture's size (the title strip's Image readout follows). */
+  onOutput: (() => void) | null = null;
 
   /** Any press or wheel on the view stops the turn: the hand takes over. */
   private readonly onViewInput = (e: Event): void => {
@@ -149,6 +177,17 @@ export class PresentMode {
     } catch {
       // A blocked store: the default speed.
     }
+    try {
+      const img = deviceStore.get(IMAGE_SIZE_KEY);
+      if (isImageSize(img)) this.imageSize = img;
+      this.format = deviceStore.get(CLIP_FORMAT_KEY) === 'gif' ? 'gif' : 'mp4';
+      const cs = deviceStore.get(CLIP_SIZE_KEY);
+      if (isClipSize(cs)) this.clipSize = cs;
+      const fps = Number(deviceStore.get(CLIP_FPS_KEY));
+      if (CLIP_FPS.includes(fps)) this.fpsChoice = fps;
+    } catch {
+      // A blocked store: the defaults.
+    }
     const speed = numberedRange(
       'Speed',
       SPEED_MIN,
@@ -175,11 +214,35 @@ export class PresentMode {
     const out = div('present-output');
     this.outputEl = out;
     const image = section(out, 'Image');
+    this.imageSel = selectEl(
+      IMAGE_SIZES.map(([k, l]) => [k, l] as const),
+      this.imageSize,
+    );
+    this.imageSel.classList.add('present-out__image-size');
+    this.imageSel.setAttribute('aria-label', 'Image size');
+    this.imageSel.addEventListener('change', () => this.setImageSize(this.imageSel.value));
+    image.appendChild(labelRow('Size', this.imageSel));
     this.outSaveBtn = button('present-out__save', 'Save image', () => void this.saveImage());
-    this.outSaveBtn.title = 'A PNG of the view at twice the window';
+    this.outSaveBtn.title = 'A PNG of the view, at the size above';
     image.appendChild(this.outSaveBtn);
 
     const turn = section(out, 'Turntable');
+    const speedRow = numberedRange(
+      'Speed',
+      SPEED_MIN,
+      SPEED_MAX,
+      1,
+      this.speed,
+      (v) => {
+        this.setSpeed(v);
+        return `${Math.round(this.speed)}°/s`;
+      },
+      { unit: '°/s', limits: { min: SPEED_MIN, max: SPEED_MAX } },
+    );
+    this.speedInput2 = speedRow.input;
+    this.speedInput2.setAttribute('aria-label', 'Turntable speed in the panel, degrees a second');
+    this.speedOut2 = speedRow.val;
+    this.speedRow2 = speedRow.row;
     this.formatSel = selectEl(
       [
         ['mp4', 'MP4'],
@@ -191,15 +254,23 @@ export class PresentMode {
     this.formatSel.setAttribute('aria-label', 'Turntable clip format');
     this.formatSel.addEventListener('change', () => this.setClipFormat(this.formatSel.value as ClipFormat));
     this.sizeSel = selectEl(
-      [
-        ['1', 'Window, 1x'],
-        ['2', 'Window, 2x'],
-      ],
-      String(this.scale),
+      CLIP_SIZES.map(([k, l]) => [k, l] as const),
+      this.clipSize,
     );
     this.sizeSel.classList.add('present-out__size');
     this.sizeSel.setAttribute('aria-label', 'Turntable clip size');
-    this.sizeSel.addEventListener('change', () => this.setClipScale(Number(this.sizeSel.value)));
+    this.sizeSel.addEventListener('change', () => this.setClipSize(this.sizeSel.value));
+    this.fpsSel = selectEl([], '');
+    this.fpsSel.classList.add('present-out__fps');
+    this.fpsSel.setAttribute('aria-label', 'Turntable frame rate, frames a second');
+    this.fpsSel.addEventListener('change', () => this.setClipFps(Number(this.fpsSel.value)));
+    this.framesInput = document.createElement('input');
+    this.framesInput.type = 'number';
+    this.framesInput.step = '1';
+    this.framesInput.inputMode = 'numeric';
+    this.framesInput.className = 'present-out__frames';
+    this.framesInput.setAttribute('aria-label', 'Frames in one full turn');
+    this.framesInput.addEventListener('change', () => this.setFrames(Number(this.framesInput.value)));
     this.clipNote = document.createElement('p');
     this.clipNote.className = 'present-out__note';
     this.clipBtn = button('present-out__clip', 'Save turntable', () => void this.saveTurntable());
@@ -215,13 +286,26 @@ export class PresentMode {
     this.progressRow = div('present-out__row present-out__row--progress');
     this.progressRow.hidden = true;
     this.progressRow.append(this.progress, cancel);
-    turn.append(labelRow('Format', this.formatSel), labelRow('Size', this.sizeSel), this.clipNote, this.clipRow, this.progressRow);
-    this.paintClip();
+    turn.append(
+      labelRow('Format', this.formatSel),
+      labelRow('Size', this.sizeSel),
+      labelRow('Frame rate', this.fpsSel),
+      this.speedRow2,
+      labelRow('Frames', this.framesInput),
+      this.clipNote,
+      this.clipRow,
+      this.progressRow,
+    );
     this.paintSpeed();
 
     window.addEventListener('pointerdown', this.onViewInput, true);
     window.addEventListener('wheel', this.onViewInput, { capture: true, passive: true });
+    window.addEventListener('resize', this.onResize);
   }
+
+  private readonly onResize = (): void => {
+    if (this.active) this.paintSpeed();
+  };
 
   isActive(): boolean {
     return this.active;
@@ -260,6 +344,7 @@ export class PresentMode {
     this.restore = this.host.enter();
     this.active = true;
     this.bar.hidden = false;
+    this.paintSpeed();
     // Which panels stand open is Present's own memory (WorkspacePanels): the first time, Render.
     this.onChange?.(true);
     window.dispatchEvent(new Event(SHELL_LAYOUT_EVENT));
@@ -296,6 +381,7 @@ export class PresentMode {
     if (!Number.isFinite(degPerSecond)) return;
     this.speed = Math.min(SPEED_MAX, Math.max(SPEED_MIN, degPerSecond));
     this.speedInput.value = String(this.speed);
+    this.speedInput2.value = String(this.speed);
     this.paintSpeed();
     try {
       deviceStore.set(SPEED_KEY, String(this.speed));
@@ -322,20 +408,119 @@ export class PresentMode {
     return this.format;
   }
 
+  /** The window's scale for the clip: 2 for 2x, else 1 (a long side is not a scale of the window). */
   getClipScale(): 1 | 2 {
-    return this.scale;
+    return this.clipSize === '2x' ? 2 : 1;
+  }
+
+  /** The clip's size as shown: what was chosen, or the nearest the format and this browser allow. */
+  getClipSize(): ClipSize {
+    return this.effectiveClipSize();
+  }
+
+  getImageSize(): ImageSize {
+    return this.effectiveImageSize();
+  }
+
+  /** The frame rate the clip will have. */
+  getClipFps(): number {
+    const f = this.fpsChoice ?? TURNTABLE_FPS[this.format];
+    return this.format === 'gif' ? Math.min(f, GIF_MAX_FPS) : f;
+  }
+
+  /** What the next clip will be, as Save turntable renders it: frames, fps, seconds and pixels. */
+  clipPlan(): ReturnType<typeof turntablePlan> {
+    return turntablePlan(this.host.viewSize(), this.format, this.effectiveClipSize(), this.getClipFps(), this.speed);
+  }
+
+  /** The pixels Save image writes at the size shown (the title strip's Image readout). */
+  imagePixels(): { w: number; h: number } {
+    return imagePixels(this.effectiveImageSize(), this.host.viewSize(), window.devicePixelRatio || 1);
   }
 
   setClipFormat(format: ClipFormat): void {
     if (this.clip) return;
     this.format = format === 'gif' ? 'gif' : 'mp4';
-    this.paintClip();
+    this.remember(CLIP_FORMAT_KEY, this.format);
+    this.paintSpeed();
   }
 
+  /** The legacy two sizes: the window at 1x or 2x. */
   setClipScale(scale: number): void {
+    this.setClipSize(scale >= 2 ? '2x' : '1x');
+  }
+
+  setClipSize(size: string): void {
+    if (this.clip || !isClipSize(size)) return;
+    this.clipSize = size;
+    this.remember(CLIP_SIZE_KEY, size);
+    this.paintSpeed();
+  }
+
+  setClipFps(fps: number): void {
+    if (this.clip || !CLIP_FPS.includes(fps)) return;
+    this.fpsChoice = fps;
+    this.remember(CLIP_FPS_KEY, String(fps));
+    this.paintSpeed();
+  }
+
+  /** Frames for one full turn: sets the speed to 360 x fps / frames, held to the speed limits; the rows show what is rendered. */
+  setFrames(frames: number): void {
     if (this.clip) return;
-    this.scale = scale >= 2 ? 2 : 1;
-    this.paintClip();
+    if (Number.isFinite(frames) && frames >= 1) this.setSpeed((360 * this.getClipFps()) / Math.round(frames));
+    else this.paintSpeed();
+  }
+
+  setImageSize(size: string): void {
+    if (this.saving || !isImageSize(size)) return;
+    this.imageSize = size;
+    this.remember(IMAGE_SIZE_KEY, size);
+    this.paintSpeed();
+  }
+
+  private remember(key: string, value: string): void {
+    try {
+      deviceStore.set(key, value);
+    } catch {
+      // Only this page remembers it, then.
+    }
+  }
+
+  /** Whether an image at this size fits the renderer, and why not. */
+  private imageFits(size: ImageSize): string | null {
+    const px = imagePixels(size, this.host.viewSize(), window.devicePixelRatio || 1);
+    const max = this.host.maxSide();
+    return Math.max(px.w, px.h) > max ? `This device draws at most ${max} pixels on a side.` : null;
+  }
+
+  private effectiveImageSize(): ImageSize {
+    if (!this.imageFits(this.imageSize)) return this.imageSize;
+    return !this.imageFits(IMAGE_SIZE_DEFAULT) ? IMAGE_SIZE_DEFAULT : 'window';
+  }
+
+  /** Why the clip cannot be 1920 on the long side now, or null. */
+  private longClipBlocked(): string | null {
+    if (this.format === 'gif') return 'A GIF stays within 1080 pixels on the long side.';
+    const max = this.host.maxSide();
+    if (1920 > max) return `This device draws at most ${max} pixels on a side.`;
+    return this.enc1920.ok ? null : 'This browser cannot encode a video at 1920 pixels.';
+  }
+
+  private effectiveClipSize(): ClipSize {
+    return this.clipSize === 'long1920' && this.longClipBlocked() ? '1x' : this.clipSize;
+  }
+
+  /** Ask once per window shape whether the MP4 encoder takes the 1920 clip. */
+  private checkLongClip(): void {
+    const plan = turntablePlan(this.host.viewSize(), 'mp4', 'long1920', 30, SPEED_DEFAULT);
+    const key = `${plan.width}x${plan.height}`;
+    if (this.enc1920.key === key) return;
+    this.enc1920 = { key, ok: true };
+    void canEncodeClip(plan.width, plan.height).then((ok) => {
+      if (this.enc1920.key !== key) return;
+      this.enc1920 = { key, ok };
+      if (!ok) this.paintSpeed();
+    });
   }
 
   /** Whether Save turntable is rendering. */
@@ -362,13 +547,16 @@ export class PresentMode {
     this.setSaveDisabled(true);
     this.formatSel.disabled = true;
     this.sizeSel.disabled = true;
+    this.fpsSel.disabled = true;
+    this.framesInput.disabled = true;
     this.progress.value = 0;
     this.clipRow.hidden = true;
     this.progressRow.hidden = false;
     try {
       await this.host.saveTurntable({
         format: this.format,
-        scale: this.scale,
+        size: this.effectiveClipSize(),
+        fps: this.getClipFps(),
         degPerSecond: this.speed,
         signal: clip.signal,
         onProgress: (done, total) => {
@@ -380,6 +568,8 @@ export class PresentMode {
       this.setSaveDisabled(false);
       this.formatSel.disabled = false;
       this.sizeSel.disabled = false;
+      this.fpsSel.disabled = false;
+      this.framesInput.disabled = false;
       this.progressRow.hidden = true;
       this.clipRow.hidden = false;
       if (wasTurning && !clip.signal.aborted) this.setTurning(true);
@@ -394,7 +584,7 @@ export class PresentMode {
     this.clipBtn.disabled = true;
     this.setTurning(false);
     try {
-      await this.host.saveImage();
+      await this.host.saveImage(this.effectiveImageSize());
     } finally {
       this.saving = false;
       this.setSaveDisabled(false);
@@ -406,6 +596,7 @@ export class PresentMode {
     this.leave();
     window.removeEventListener('pointerdown', this.onViewInput, true);
     window.removeEventListener('wheel', this.onViewInput, { capture: true });
+    window.removeEventListener('resize', this.onResize);
     this.outputEl.remove();
     this.bar.remove();
   }
@@ -416,15 +607,54 @@ export class PresentMode {
     this.playBtn.title = `${this.turning ? 'Stop' : 'Start'} the turntable (Space)`;
   }
 
-  private paintClip(): void {
-    this.formatSel.value = this.format;
-    this.sizeSel.value = String(this.scale);
-  }
-
+  /** Every row of Output that shows a choice or a value: the sizes, the frame rate, the speed, the frames and the info line. */
   private paintSpeed(): void {
-    this.speedOut.textContent = `${Math.round(this.speed)}°/s`;
-    const seconds = Math.round(360 / this.speed);
-    this.clipNote.textContent = `One full turn, ${seconds} seconds.`;
+    const text = `${Math.round(this.speed)}°/s`;
+    this.speedOut.textContent = text;
+    this.speedOut2.textContent = text;
+    this.speedInput.value = String(this.speed);
+    this.speedInput2.value = String(this.speed);
+    this.checkLongClip();
+
+    // Image size: a choice the renderer cannot draw is dim, with the reason.
+    const imageNow = this.effectiveImageSize();
+    for (const o of Array.from(this.imageSel.options)) {
+      const why = this.imageFits(o.value as ImageSize);
+      o.disabled = !!why;
+      o.title = why ?? '';
+    }
+    this.imageSel.value = imageNow;
+
+    // Clip: format, size, the frame rates the format offers.
+    this.formatSel.value = this.format;
+    const long = this.longClipBlocked();
+    for (const o of Array.from(this.sizeSel.options)) {
+      o.disabled = o.value === 'long1920' && !!long;
+      o.title = o.value === 'long1920' && long ? long : '';
+    }
+    this.sizeSel.value = this.effectiveClipSize();
+    if (this.fpsListed !== this.format) {
+      this.fpsListed = this.format;
+      this.fpsSel.replaceChildren(
+        ...fpsChoices(this.format).map((f) => {
+          const o = document.createElement('option');
+          o.value = String(f);
+          o.textContent = `${f} fps`;
+          return o;
+        }),
+      );
+    }
+    const fps = this.getClipFps();
+    this.fpsSel.value = String(fps);
+    this.fpsSel.title = this.format === 'gif' ? `A GIF stops at ${GIF_MAX_FPS} frames a second.` : '';
+
+    const plan = this.clipPlan();
+    this.framesInput.min = String(Math.round((360 / SPEED_MAX) * fps));
+    this.framesInput.max = String(Math.round((360 / SPEED_MIN) * fps));
+    this.framesInput.value = String(plan.frames);
+    const seconds = Math.round(plan.seconds * 10) / 10;
+    this.clipNote.textContent = `One full turn: ${seconds} ${seconds === 1 ? 'second' : 'seconds'}, ${plan.frames} frames, ${plan.width} x ${plan.height}.`;
+    this.onOutput?.();
   }
 }
 
