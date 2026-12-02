@@ -1,6 +1,6 @@
 import { DEFAULT_CAVITY, type Viewer, type LookState, type ToneMappingId } from '../viewer/Viewer';
 import { buildBackgroundGround } from './backgroundGround';
-import { LIGHT_NAMES, LIGHT_PICK_EVENT, LIGHTS_CHANGED_EVENT, announceLightsChanged, settlePick } from './presentLights';
+import { lightName, LIGHT_PICK_EVENT, LIGHTS_CHANGED_EVENT, announceLightsChanged, settlePick } from './presentLights';
 import { PRESETS, presetRig, SPOT_LIMITS, type AnyLightId, type Lighting, type LightId, type Point3, type RigValues, type SpotId, type SpotStateView } from '../viewer/Lighting';
 import { div, labelRow, selectEl } from './dom';
 import { colorPicker, type ColorPickerHandle } from './ColorPicker';
@@ -40,6 +40,9 @@ import {
   saveRig,
   type SavedRig,
 } from './rigLibrary';
+
+/** Why a light's Casts shadow row is greyed when this device draws as many shadows as it takes at once. */
+const SHADOW_BUDGET_WHY = 'Shadows are on for as many lights as this device draws at once. Turn one off to use it here.';
 
 /**
  * The look panels, three tabs that take the place of the one Render panel:
@@ -250,7 +253,7 @@ class LightingPanel extends LookPanel {
     if (this.shared.opts.oneLight && this.lightControls) {
       const lighting = this.viewer.lighting;
       const picked = settlePick((id) => lighting.hasSpot(id));
-      this.pickedSection = section(body, LIGHT_NAMES[picked]);
+      this.pickedSection = section(body, lightName(picked));
       this.pickedSection.classList.add('section--light');
       this.pickedSection.appendChild(this.lightControls);
     }
@@ -581,7 +584,7 @@ class LightingPanel extends LookPanel {
 
   // --- spot lights ---------------------------------------------------------------
 
-  /** Under the three lights: each spot as a section of its own, and "Add spot light" while there is room for one. */
+  /** Under the three lights: each spot and point as a section of its own, and "Add spot light" and "Add point light" while there is room. */
   private buildSpots(into: HTMLElement, pickers: Map<LightId | SpotId, ColorPickerHandle>, only: AnyLightId | null): void {
     const lighting = this.viewer.lighting;
     const patch = (id: SpotId, p: Parameters<typeof lighting.setSpot>[1]): void => {
@@ -621,15 +624,17 @@ class LightingPanel extends LookPanel {
       }
       into.appendChild(box);
     }
-    // Present has none: the Scene tab's Create makes the spots.
+    // Present has none: the Scene tab's Create makes the lights.
     if (!only && lighting.canAddSpot()) {
-      const add = button('Add spot light', () => {
-        const id = lighting.addSpot();
-        if (id) this.rebuildLightControls();
-      });
-      add.className = 'btn btn--small spot-add';
-      add.dataset.role = 'spot-add';
-      into.appendChild(add);
+      for (const type of ['spot', 'point'] as const) {
+        const add = button(`Add ${type} light`, () => {
+          const id = lighting.addSpot(type);
+          if (id) this.rebuildLightControls();
+        });
+        add.className = 'btn btn--small spot-add';
+        add.dataset.role = `${type}-add`;
+        into.appendChild(add);
+      }
     }
   }
 
@@ -669,32 +674,46 @@ class LightingPanel extends LookPanel {
       });
     };
     place('position', 'Position');
-    place('aim', 'Aim');
-    box.appendChild(
-      compactRange('Cone angle', SPOT_LIMITS.angle[0], SPOT_LIMITS.angle[1], 1, spot.angle, (v) => patch(id, { angle: v }), {
-        unit: '°',
-        limits: { min: SPOT_LIMITS.angle[0], max: SPOT_LIMITS.angle[1] },
-      }),
-    );
-    box.appendChild(compactRange('Penumbra', 0, 1, 0.01, spot.penumbra, (v) => patch(id, { penumbra: v }), { limits: FRACTION }));
-    if (spot.canShadow) {
+    if (spot.type === 'point') {
+      // How far the light reaches, in centimetres; 0 is no limit (the light is as bright at any distance).
+      box.appendChild(
+        compactRange('Range, 0 is no limit', 0, 400, 1, Math.round(spot.range), (v) => patch(id, { range: v }), {
+          unit: ' cm',
+          limits: { min: SPOT_LIMITS.range[0], max: SPOT_LIMITS.range[1] },
+        }),
+      );
+    } else {
+      place('aim', 'Aim');
+      box.appendChild(
+        compactRange('Cone angle', SPOT_LIMITS.angle[0], SPOT_LIMITS.angle[1], 1, spot.angle, (v) => patch(id, { angle: v }), {
+          unit: '°',
+          limits: { min: SPOT_LIMITS.angle[0], max: SPOT_LIMITS.angle[1] },
+        }),
+      );
+      box.appendChild(compactRange('Penumbra', 0, 1, 0.01, spot.penumbra, (v) => patch(id, { penumbra: v }), { limits: FRACTION }));
+    }
+    if (spot.shadowLocked === null) {
       box.appendChild(
         checkbox('Casts shadow', spot.castShadow, (on) => {
           patch(id, { castShadow: on });
+          // The others' rows can lock or free up with this: all are read again.
           this.rebuildLightControls();
+          if (this.shared.opts.oneLight) announceLightsChanged();
         }),
       );
       if (spot.castShadow) {
         box.appendChild(compactRange('Softness', 0, 16, 0.5, spot.softness, (v) => patch(id, { softness: v }), { limits: AMOUNT }));
       }
     } else {
-      // The tier gives no map to a spot: it lights without a shadow, and the row says why.
-      const note = checkbox('Casts shadow', false, () => undefined);
+      // No map for this light: it lights without a shadow, and the row says why. Over the budget the box keeps what was saved.
+      const note = checkbox('Casts shadow', spot.shadowLocked === 'budget' ? spot.castShadow : false, () => undefined);
       note.querySelector('input')!.disabled = true;
       note.classList.add('is-disabled');
+      note.dataset.role = 'shadow-locked';
       box.appendChild(note);
       const why = div('light__note');
-      why.textContent = 'This device draws no spot light shadows.';
+      why.dataset.role = 'shadow-locked-why';
+      why.textContent = spot.shadowLocked === 'budget' ? SHADOW_BUDGET_WHY : `This device draws no ${spot.type} light shadows.`;
       box.appendChild(why);
     }
   }

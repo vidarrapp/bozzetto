@@ -15,6 +15,7 @@ import {
   Scene,
   Sphere,
   type SkinnedMesh,
+  PointLight,
   SpotLight,
   Vector3,
   VSMShadowMap,
@@ -25,12 +26,29 @@ import { hexColor } from './color';
 
 export type LightId = 'key' | 'fill' | 'rim';
 
-/** The rig's spot lights: up to two, Spot 1 and Spot 2. */
-export type SpotId = 'spot1' | 'spot2';
-/** Any light of the rig: what Present's 1 to 5 pick and L moves. */
-export type AnyLightId = LightId | SpotId;
-export const SPOT_IDS: SpotId[] = ['spot1', 'spot2'];
-export const SPOT_LABELS: Record<SpotId, string> = { spot1: 'Spot 1', spot2: 'Spot 2' };
+/** The two kinds of local light: a spot (a cone, aimed) and a point (round the lamp, no aim). */
+export type LocalType = 'spot' | 'point';
+/**
+ * A local light's id: its kind and a number ('spot1', 'point2'). The id stays with the light
+ * for good (a scene and a rig name it); Spot 1 and Spot 2 of older scenes are 'spot1' and 'spot2'.
+ */
+export type LocalId = string;
+/** What this was when there were two spots; every local light now. */
+export type SpotId = LocalId;
+/** Any light of the rig: what Present's 1 to 9 pick and L moves. */
+export type AnyLightId = LightId | LocalId;
+/** The most local lights (spots and points together) a rig has: see LOCAL_LIGHT_CAP. */
+export const MAX_LOCAL_LIGHTS = 8;
+const LOCAL_ID = /^(spot|point)([1-9][0-9]{0,2})$/;
+/** Whether an id names a local light (a well formed one; whether there is one is hasSpot). */
+export const isLocalId = (id: string): id is LocalId => LOCAL_ID.test(id);
+export const localTypeOf = (id: LocalId): LocalType => (id.startsWith('point') ? 'point' : 'spot');
+/** A local light's name in the panels: "Spot 1", "Point 2". */
+export const localLabel = (id: LocalId): string => {
+  const m = LOCAL_ID.exec(id);
+  return m ? `${m[1] === 'point' ? 'Point' : 'Spot'} ${m[2]}` : id;
+};
+const localId = (type: LocalType, n: number): LocalId => `${type}${n}`;
 
 /** A point in the scene in centimetres, from the subject's floor centre (x across, y up, z toward the front). */
 export type Point3 = [number, number, number];
@@ -44,6 +62,8 @@ export type LightPose = { azimuth: number; elevation: number } | { position: Poi
  * The cone angle is the half angle, in degrees.
  */
 export interface SpotConfig {
+  /** Absent in a spot saved before there were points. */
+  type?: LocalType;
   enabled: boolean;
   intensity: number;
   color: string;
@@ -53,6 +73,11 @@ export interface SpotConfig {
   penumbra: number;
   castShadow: boolean;
   softness: number;
+  /**
+   * A point's reach in centimetres: the light fades out to nothing there. 0 is no limit
+   * (three's distance 0, with decay 0 as the spot has it: the same brightness at any distance).
+   */
+  range?: number;
 }
 
 /** The limits a spot's values are held to (the Lighting tab's sliders, and a rig file). */
@@ -61,6 +86,7 @@ export const SPOT_LIMITS = {
   penumbra: [0, 1],
   intensity: [0, 5],
   softness: [0, 16],
+  range: [0, 100000],
   coordinate: [-100000, 100000],
 } as const;
 
@@ -90,6 +116,7 @@ function mergeSpot(base: SpotConfig, saved: unknown): SpotConfig {
     return [clampTo(v[0], SPOT_LIMITS.coordinate), clampTo(v[1], SPOT_LIMITS.coordinate), clampTo(v[2], SPOT_LIMITS.coordinate)];
   };
   return {
+    type: base.type ?? 'spot',
     enabled: typeof s.enabled === 'boolean' ? s.enabled : base.enabled,
     intensity: finite(s.intensity) ? clampTo(s.intensity, SPOT_LIMITS.intensity) : base.intensity,
     color: hexColor(s.color, base.color),
@@ -99,6 +126,7 @@ function mergeSpot(base: SpotConfig, saved: unknown): SpotConfig {
     penumbra: finite(s.penumbra) ? clampTo(s.penumbra, SPOT_LIMITS.penumbra) : base.penumbra,
     castShadow: typeof s.castShadow === 'boolean' ? s.castShadow : base.castShadow,
     softness: finite(s.softness) ? clampTo(s.softness, SPOT_LIMITS.softness) : base.softness,
+    range: finite(s.range) ? clampTo(s.range, SPOT_LIMITS.range) : base.range ?? 0,
   };
 }
 
@@ -137,8 +165,16 @@ export interface SpotStateView extends SpotConfig {
   label: string;
   /** The aim as it is now, in centimetres from the floor centre (the subject's centre when none was set). */
   aimNow: Point3;
-  /** Whether the tier gives this spot a shadow map; when not, the Casts shadow row says so. */
+  type: LocalType;
+  /** Whether this device can give this light a shadow map at all (the tier gives one); when not, the Casts shadow row says so. */
   canShadow: boolean;
+  /**
+   * Why the Casts shadow row is greyed, or null when it is not: 'tier' (this device gives local lights no
+   * shadow), or 'budget' (as many lights cast as it draws at once, and this one is not among them).
+   * A light that is over the budget keeps its saved box as it was; it does not cast.
+   */
+  shadowLocked: 'tier' | 'budget' | null;
+  range: number;
 }
 
 /**
@@ -157,8 +193,13 @@ export interface LightingState {
   rim: DirLightConfig;
   ambient: AmbientConfig;
   rigRotation: number;
-  /** The spot lights, absent on a record from before there were any. */
-  spots?: Partial<Record<SpotId, SpotConfig>>;
+  /**
+   * The local lights, spots and points, in list order, each with its id and type. Absent on a record from
+   * before there were any; a record from before points has `spots` (below) instead, and still loads.
+   */
+  locals?: Array<SpotConfig & { id: LocalId; type: LocalType }>;
+  /** The old form: spots by place ('spot1', 'spot2'). Read, no longer written. */
+  spots?: Partial<Record<string, SpotConfig>>;
   /**
    * Master shadow switch (shift+S, and the panel checkbox). Optional so
    * saves written before it existed still parse; without it a saved look
@@ -332,15 +373,15 @@ export interface RigLight {
   softness: number;
 }
 
-/** A spot light as a rig keeps it: a light of type 'spot', with the id of its place. */
+/** A local light as a rig keeps it: a light of type 'spot' or 'point', with its id. */
 export interface RigSpot extends SpotConfig {
-  type: 'spot';
-  id: SpotId;
+  type: LocalType;
+  id: LocalId;
 }
 
 export interface RigValues {
   lights: RigLight[];
-  /** The spot lights, none in a rig from before there were any. */
+  /** The local lights (spots and points), none in a rig from before there were any. */
   spots?: RigSpot[];
   ambient: AmbientConfig;
 }
@@ -437,10 +478,14 @@ export class Lighting {
   // the directional lights', with the map redrawn only when something it
   // sees changed (updateSpotShadows).
 
-  private readonly spotConf: Record<SpotId, SpotConfig | null> = { spot1: null, spot2: null };
-  private readonly spotLights: Record<SpotId, SpotLight | null> = { spot1: null, spot2: null };
-  /** What each spot's map was last drawn for; null before its first draw. */
-  private readonly spotDrawn: Record<SpotId, string | null> = { spot1: null, spot2: null };
+  /** The local lights in list order: spots and points, each with the id that stays with it. */
+  private locals: Array<{ id: LocalId; conf: SpotConfig }> = [];
+  private readonly localLights = new Map<LocalId, SpotLight | PointLight>();
+  /** What each local light's map was last drawn for; absent before its first draw. */
+  private readonly spotDrawn = new Map<LocalId, string | null>();
+  /** Which local lights have a shadow map this frame, and the maps that cost (see shadowPlan). */
+  private readonly planned = new Set<LocalId>();
+  private plannedMaps = 0;
   private readonly spotFloor = new Vector3();
   private readonly spotQuat = new Quaternion();
   private readonly hashF = new Float32Array(1);
@@ -458,23 +503,76 @@ export class Lighting {
     return this.subjectBox.isEmpty() ? this.subjectRadius * 2 : Math.max(this.subjectBox.max.y - this.subjectBox.min.y, 1e-3);
   }
 
-  /** How many spots there are. */
-  spotCount(): number {
-    return SPOT_IDS.filter((id) => this.spotConf[id]).length;
+  /** How many local lights there are, of one type or all. */
+  spotCount(type?: LocalType): number {
+    return type ? this.locals.filter((l) => localTypeOf(l.id) === type).length : this.locals.length;
   }
 
+  /** The ids of the local lights, in list order. */
+  localIds(): LocalId[] {
+    return this.locals.map((l) => l.id);
+  }
+
+  /** Whether another local light may be added: the total is MAX_LOCAL_LIGHTS, spots and points together. */
   canAddSpot(): boolean {
-    return this.spotCount() < SPOT_IDS.length;
+    return this.locals.length < MAX_LOCAL_LIGHTS;
   }
 
-  /** A new spot's values: above and in front of the subject at twice its height away, aimed at its centre; a second one a sixth of the way round. */
-  private newSpot(index: number): SpotConfig {
+  private conf(id: LocalId): SpotConfig | undefined {
+    return this.locals.find((l) => l.id === id)?.conf;
+  }
+
+  /** The lowest number of a type no light has: a removed Spot 1 is the next spot's name. */
+  private freeId(type: LocalType): LocalId {
+    for (let n = 1; ; n++) if (!this.locals.some((l) => l.id === localId(type, n))) return localId(type, n);
+  }
+
+  /** The angle round the subject's vertical a local light is at, in degrees. */
+  private azimuthOf(c: SpotConfig): number {
+    const aim = c.aim ?? this.spotCentre();
+    return MathUtils.radToDeg(Math.atan2(c.position[0] - aim[0], c.position[2] - aim[2]));
+  }
+
+  /**
+   * A new local light's values: above and to the side of the subject at twice its height away,
+   * a different side from the lights there are (a sixth of the way round from the last: the first
+   * of 0, 60, 120... degrees that is at least 30 degrees from every light, else the roomiest), a spot
+   * aimed at the subject's centre. A point is not aimed and casts no shadow until asked.
+   */
+  private newLocal(type: LocalType): SpotConfig {
     const d = 2 * this.subjectHeight();
     const el = MathUtils.degToRad(45);
-    const az = MathUtils.degToRad(index === 0 ? 0 : 60);
+    const taken = this.locals.map((l) => this.azimuthOf(l.conf));
+    const gap = (deg: number): number => taken.reduce((m, t) => Math.min(m, Math.abs(((deg - t + 540) % 360) - 180)), 180);
+    let best = 0;
+    let bestGap = -1;
+    for (let k = 0; k < 6; k++) {
+      const g = gap(k * 60);
+      if (g >= 30) {
+        best = k * 60;
+        break;
+      }
+      if (g > bestGap) {
+        bestGap = g;
+        best = k * 60;
+      }
+    }
+    const az = MathUtils.degToRad(best);
     const centre = this.spotCentre();
     const position: Point3 = [d * Math.cos(el) * Math.sin(az), centre[1] + d * Math.sin(el), d * Math.cos(el) * Math.cos(az)];
-    return { enabled: true, intensity: 3, color: '#fff3e6', position, aim: null, angle: 30, penumbra: 0.3, castShadow: true, softness: DEFAULT_SOFTNESS };
+    return {
+      type,
+      enabled: true,
+      intensity: type === 'point' ? 2 : 3,
+      color: '#fff3e6',
+      position,
+      aim: null,
+      angle: 30,
+      penumbra: 0.3,
+      castShadow: type === 'spot',
+      softness: DEFAULT_SOFTNESS,
+      range: 0,
+    };
   }
 
   /**
@@ -485,81 +583,148 @@ export class Lighting {
   /** The list of spots changed under an undo or a redo: the panels read it again. */
   onSpotsChange: (() => void) | null = null;
 
-  private putSpot(id: SpotId, conf: SpotConfig | null): void {
-    this.spotConf[id] = conf ? { ...conf, position: [...conf.position], aim: conf.aim ? [...conf.aim] : null } : null;
+  /** Put a light back (or take it out) at its place in the list, for an undo or a redo. */
+  private putSpot(id: LocalId, conf: SpotConfig | null, at: number): void {
+    this.locals = this.locals.filter((l) => l.id !== id);
+    if (conf) this.locals.splice(Math.min(at, this.locals.length), 0, { id, conf: { ...conf, position: [...conf.position], aim: conf.aim ? [...conf.aim] : null } });
     this.refresh();
     this.onSpotsChange?.();
   }
 
-  /** Add a spot in the first free place; null when there are two already. */
-  addSpot(): SpotId | null {
-    const id = SPOT_IDS.find((i) => !this.spotConf[i]);
-    if (!id) return null;
-    const made = this.newSpot(SPOT_IDS.indexOf(id));
-    this.spotConf[id] = made;
+  /** Add a local light of a type, at the end of the list; null when there are MAX_LOCAL_LIGHTS already. */
+  addSpot(type: LocalType = 'spot'): LocalId | null {
+    if (!this.canAddSpot()) return null;
+    const id = this.freeId(type);
+    const made = this.newLocal(type);
+    const at = this.locals.length;
+    this.locals.push({ id, conf: made });
     this.refresh();
-    // Redo brings back the spot as it stood when it was undone, edits and all.
+    // Redo brings back the light as it stood when it was undone, edits and all.
     let last = made;
     this.history?.(
       () => {
-        last = this.spotConf[id] ?? last;
-        this.putSpot(id, null);
+        last = this.conf(id) ?? last;
+        this.putSpot(id, null, at);
       },
-      () => this.putSpot(id, last),
+      () => this.putSpot(id, last, at),
     );
     return id;
   }
 
-  /** Take a spot out: its light and its shadow go with it, and no pass is drawn for it again. */
-  removeSpot(id: SpotId): void {
-    const was = this.spotConf[id];
-    if (!was) return;
-    this.spotConf[id] = null;
+  /** Take a local light out: its light and its shadow go with it, and no pass is drawn for it again. */
+  removeSpot(id: LocalId): void {
+    const at = this.locals.findIndex((l) => l.id === id);
+    if (at < 0) return;
+    const was = this.locals[at].conf;
+    this.locals.splice(at, 1);
     this.refresh();
     this.history?.(
-      () => this.putSpot(id, was),
-      () => this.putSpot(id, null),
+      () => this.putSpot(id, was, at),
+      () => this.putSpot(id, null, at),
     );
   }
 
-  /** The spots a rig or a record names, each held to its limits; any it does not name are taken out. Call refresh after. */
-  private setSpots(list: ReadonlyArray<Partial<SpotConfig> & { id: SpotId }> | undefined): void {
-    for (const id of SPOT_IDS) {
-      const saved = list?.find((sp) => sp.id === id);
-      this.spotConf[id] = saved ? mergeSpot(this.newSpot(SPOT_IDS.indexOf(id)), saved) : null;
+  /** The local lights a rig or a record names, in its order, each held to its limits; any it does not name are taken out. Call refresh after. */
+  private setSpots(list: ReadonlyArray<Partial<SpotConfig> & { id: LocalId }> | undefined): void {
+    const next: Array<{ id: LocalId; conf: SpotConfig }> = [];
+    const saved = (list ?? []).filter((sp) => sp && typeof sp.id === 'string' && isLocalId(sp.id));
+    for (const sp of saved) {
+      if (next.length >= MAX_LOCAL_LIGHTS || next.some((l) => l.id === sp.id)) continue;
+      const type = localTypeOf(sp.id);
+      // A new light made as the list stood, for the values a record leaves out.
+      this.locals = next;
+      next.push({ id: sp.id, conf: mergeSpot({ ...this.newLocal(type), type }, { ...sp, type }) });
     }
+    this.locals = next;
   }
 
-  hasSpot(id: SpotId): boolean {
-    return !!this.spotConf[id];
+  hasSpot(id: LocalId): boolean {
+    return this.locals.some((l) => l.id === id);
   }
 
-  /** Change a spot's values (each held to its limits); the rest stay. */
-  setSpot(id: SpotId, patch: Partial<SpotConfig>): void {
-    const c = this.spotConf[id];
-    if (!c) return;
-    this.spotConf[id] = mergeSpot(c, patch);
+  /** Change a local light's values (each held to its limits); the rest stay. */
+  setSpot(id: LocalId, patch: Partial<SpotConfig>): void {
+    const e = this.locals.find((l) => l.id === id);
+    if (!e) return;
+    // A light's type is its id's: a patch does not change it.
+    e.conf = mergeSpot(e.conf, { ...patch, type: e.conf.type });
     this.refresh();
   }
 
   spotState(): SpotStateView[] {
+    this.shadowPlan();
     const out: SpotStateView[] = [];
-    for (const id of SPOT_IDS) {
-      const c = this.spotConf[id];
-      if (!c) continue;
-      out.push({ ...c, position: [...c.position], aim: c.aim ? [...c.aim] : null, id, label: SPOT_LABELS[id], aimNow: c.aim ? [...c.aim] : this.spotCentre(), canShadow: this.tier.spot > 0 });
+    for (const { id, conf: c } of this.locals) {
+      const type = localTypeOf(id);
+      const size = type === 'point' ? this.tier.point : this.tier.spot;
+      const locked = size <= 0 ? 'tier' : this.fitsBudget(id) ? null : 'budget';
+      out.push({
+        ...c,
+        type,
+        range: c.range ?? 0,
+        position: [...c.position],
+        aim: c.aim ? [...c.aim] : null,
+        id,
+        label: localLabel(id),
+        aimNow: c.aim ? [...c.aim] : this.spotCentre(),
+        canShadow: size > 0,
+        shadowLocked: locked,
+      });
     }
     return out;
   }
 
-  /** Where a spot is and what it aims at (world, the rig's turn included), and its half angle in radians: what the drawn lamp is made from. */
-  spotPlacement(id: SpotId, pos: Vector3, aim: Vector3): { angle: number; enabled: boolean } | null {
-    const c = this.spotConf[id];
-    const light = this.spotLights[id];
+  /** Maps a local light's shadow takes: a spot's one, a point's six (a cube drawn face by face). */
+  private mapsOf(id: LocalId): number {
+    return localTypeOf(id) === 'point' ? 6 : 1;
+  }
+
+  /** How many of the budget the directional lights that cast take: one each, as they always have. */
+  private dirMaps(): number {
+    return ALL.filter((id) => this.lights[id].castShadow).length;
+  }
+
+  /**
+   * Which local lights have a shadow this frame: those that are on and set to cast, in list order
+   * (after Key, Fill and Rim), while the maps they take fit the tier's budget. A light that does not
+   * fit casts none this frame; what it saved is not touched. Fills `planned`.
+   */
+  private shadowPlan(): void {
+    this.planned.clear();
+    let used = this.dirMaps();
+    if (this.shadowsMaster) {
+      for (const { id, conf: c } of this.locals) {
+        const size = localTypeOf(id) === 'point' ? this.tier.point : this.tier.spot;
+        if (size <= 0 || !c.castShadow || !c.enabled) continue;
+        const cost = this.mapsOf(id);
+        if (used + cost > this.tier.shadowBudget) continue;
+        used += cost;
+        this.planned.add(id);
+      }
+    }
+    this.plannedMaps = used;
+  }
+
+  /** Whether a light's shadow would fit the budget on top of those that have one (a light that has one already does). */
+  private fitsBudget(id: LocalId): boolean {
+    return this.planned.has(id) || this.plannedMaps + this.mapsOf(id) <= this.tier.shadowBudget;
+  }
+
+  /** The shadow budget of this device (maps), and how many are in use now, for the tests and the panel. */
+  shadowBudgetInfo(): { budget: number; used: number; casting: LocalId[] } {
+    this.shadowPlan();
+    return { budget: this.tier.shadowBudget, used: this.plannedMaps, casting: this.locals.filter((l) => this.planned.has(l.id)).map((l) => l.id) };
+  }
+
+  /** Where a local light is and what it aims at (world, the rig's turn included), and its half angle in radians: what the drawn lamp is made from. */
+  spotPlacement(id: LocalId, pos: Vector3, aim: Vector3): { angle: number; enabled: boolean; type: LocalType } | null {
+    const c = this.conf(id);
+    const light = this.localLights.get(id);
     if (!c || !light) return null;
     pos.copy(light.position);
-    aim.copy(light.target.position);
-    return { angle: light.angle, enabled: c.enabled };
+    if ('target' in light) aim.copy(light.target.position);
+    else aim.copy(light.position).z += 1;
+    return { angle: 'angle' in light ? light.angle : 0, enabled: c.enabled, type: localTypeOf(id) };
   }
 
   /** The subject's floor centre in the world, for the tests to turn a world point into a spot's own. */
@@ -568,9 +733,10 @@ export class Lighting {
   }
 
   /** Swing a spot around its aim at its distance, and raise or lower it, by degrees: hold-L in Present. The aim stays. */
-  private nudgeSpot(id: SpotId, deltaAzimuth: number, deltaElevation: number): void {
-    const c = this.spotConf[id];
-    if (!c) return;
+  private nudgeSpot(id: LocalId, deltaAzimuth: number, deltaElevation: number): void {
+    const e = this.locals.find((l) => l.id === id);
+    if (!e) return;
+    const c = e.conf;
     const aim = c.aim ?? this.spotCentre();
     const x = c.position[0] - aim[0];
     const y = c.position[1] - aim[1];
@@ -580,8 +746,8 @@ export class Lighting {
     const az = MathUtils.radToDeg(Math.atan2(x, z)) + deltaAzimuth;
     const el = Math.max(-20, Math.min(90, MathUtils.radToDeg(Math.asin(y / r)) + deltaElevation));
     const a = MathUtils.degToRad(az);
-    const e = MathUtils.degToRad(el);
-    this.spotConf[id] = { ...c, position: [aim[0] + r * Math.cos(e) * Math.sin(a), aim[1] + r * Math.sin(e), aim[2] + r * Math.cos(e) * Math.cos(a)] };
+    const el2 = MathUtils.degToRad(el);
+    e.conf = { ...c, position: [aim[0] + r * Math.cos(el2) * Math.sin(a), aim[1] + r * Math.sin(el2), aim[2] + r * Math.cos(el2) * Math.cos(a)] };
     this.refresh();
   }
 
@@ -590,68 +756,94 @@ export class Lighting {
     return [0, this.aimCenter.y - (this.subjectBox.isEmpty() ? 0 : this.subjectBox.min.y), 0];
   }
 
-  /** Make the lights for the spots there are, take out those that are gone, and set each from its values. */
+  /** Make the lights for the local lights there are, take out those that are gone, and set each from its values. */
   private placeSpots(): void {
     const fc = this.floorCentre(this.spotFloor);
-    for (const id of SPOT_IDS) {
-      const c = this.spotConf[id];
-      let light = this.spotLights[id];
-      if (!c) {
-        if (light) {
-          this.scene.remove(light, light.target);
-          light.dispose();
-          this.spotLights[id] = null;
-          this.spotDrawn[id] = null;
-        }
-        continue;
-      }
+    for (const [id, light] of this.localLights) {
+      if (this.locals.some((l) => l.id === id)) continue;
+      this.scene.remove(light);
+      if ('target' in light) this.scene.remove(light.target);
+      light.dispose();
+      this.localLights.delete(id);
+      this.spotDrawn.delete(id);
+    }
+    this.shadowPlan();
+    for (const { id, conf: c } of this.locals) {
+      const point = localTypeOf(id) === 'point';
+      let light = this.localLights.get(id);
       if (!light) {
-        light = new SpotLight();
+        light = point ? new PointLight() : new SpotLight();
         light.decay = 0;
         light.distance = 0;
         light.shadow.autoUpdate = false;
-        this.scene.add(light, light.target);
-        this.spotLights[id] = light;
-        this.spotDrawn[id] = null;
+        this.scene.add(light);
+        if ('target' in light) this.scene.add(light.target);
+        this.localLights.set(id, light);
+        this.spotDrawn.set(id, null);
       }
-      // The rig slider's turn, about the subject: the view's own turn (Sculpt's and Present's lights ride the view) is not, so a spot stays where it is as the view turns.
+      // The rig slider's turn, about the subject: the view's own turn (Sculpt's and Present's lights ride the view) is not, so a light stays where it is as the view turns.
       const q = this.spotQuat.setFromAxisAngle(UP_AXIS, MathUtils.degToRad(this.rigRotationDeg));
       light.position.set(c.position[0], c.position[1], c.position[2]).applyQuaternion(q).add(fc);
-      const aim = c.aim ?? this.spotCentre();
-      light.target.position.set(aim[0], aim[1], aim[2]).applyQuaternion(q).add(fc);
-      light.target.updateMatrixWorld();
+      if ('target' in light) {
+        const aim = c.aim ?? this.spotCentre();
+        light.target.position.set(aim[0], aim[1], aim[2]).applyQuaternion(q).add(fc);
+        light.target.updateMatrixWorld();
+      }
       light.updateMatrixWorld();
       light.intensity = c.intensity;
-      light.color = new Color(c.color);
-      light.angle = MathUtils.degToRad(c.angle);
-      light.penumbra = c.penumbra;
+      if (!light.color.equals(this.tintScratch.set(c.color))) light.color.copy(this.tintScratch);
+      if ('angle' in light) {
+        light.angle = MathUtils.degToRad(c.angle);
+        light.penumbra = c.penumbra;
+      } else {
+        // Range 0 is no limit (three's distance 0); a range fades the light to nothing there.
+        light.distance = c.range ?? 0;
+      }
       light.visible = c.enabled;
-      const wants = this.tier.spot > 0 && c.castShadow && c.enabled && this.shadowsMaster;
+      const wants = this.planned.has(id);
       if (light.castShadow !== wants) {
         light.castShadow = wants;
-        this.spotDrawn[id] = null;
+        this.spotDrawn.set(id, null);
       }
       if (wants) this.fitSpotShadow(light, c);
     }
   }
 
-  /** A spot's shadow camera, map, blur and bias, as the directional lights' are set (applyBlur), for its cone and distance. */
-  private fitSpotShadow(light: SpotLight, c: SpotConfig): void {
+  private readonly tintScratch = new Color();
+
+  /** A local light's shadow camera, map, blur and bias, as the directional lights' are set (applyBlur), for its cone (a point's cube) and distance. */
+  private fitSpotShadow(light: SpotLight | PointLight, c: SpotConfig): void {
     const shadow = light.shadow;
-    const size = Math.max(1, Math.round(Math.min(this.tier.spot, this.maxMap()) * this.mapScale));
+    const point = !('angle' in light);
+    const size = Math.max(1, Math.round(Math.min(point ? this.tier.point : this.tier.spot, this.maxMap()) * this.mapScale));
     if (shadow.mapSize.x !== size) shadow.mapSize.set(size, size);
-    const reach = Math.max(light.position.distanceTo(light.target.position), 1e-3);
+    const centre = 'target' in light ? light.target.position : this.spotWorldCentre(this.spotCentreScratch);
+    const reach = Math.max(light.position.distanceTo(centre), 1e-3);
     const r = this.subjectRadius;
     shadow.camera.near = Math.max(reach - 2.5 * r, reach * 0.05);
     shadow.camera.far = reach + 4 * r;
-    shadow.focus = 1;
+    if ('focus' in shadow) shadow.focus = 1;
     const ref = this.softnessRef();
-    const width = 2 * reach * Math.tan(light.angle);
-    shadow.radius = width > 0 ? (c.softness * this.mapScale * ref) / width : c.softness;
-    shadow.blurSamples = this.blurSamplesFor(shadow.radius);
+    if (point) {
+      // The cube's blur is in texels of the face, taken as a direction offset: a larger softness widens it.
+      shadow.radius = c.softness * this.mapScale * 1.5;
+      shadow.blurSamples = this.tier.blurSamples;
+    } else {
+      const width = 2 * reach * Math.tan((light as SpotLight).angle);
+      shadow.radius = width > 0 ? (c.softness * this.mapScale * ref) / width : c.softness;
+      shadow.blurSamples = this.blurSamplesFor(shadow.radius);
+    }
     const range = shadow.camera.far - shadow.camera.near;
     shadow.bias = range > 0 ? (this.userBias * ref) / range : this.userBias;
     shadow.normalBias = this.normalBiasShare * r;
+  }
+
+  private readonly spotCentreScratch = new Vector3();
+  /** The subject's centre in the world, the turn aside: where a point's shadow is fitted to. */
+  private spotWorldCentre(out: Vector3): Vector3 {
+    const c = this.spotCentre();
+    const q = this.spotQuat.setFromAxisAngle(UP_AXIS, MathUtils.degToRad(this.rigRotationDeg));
+    return out.set(c[0], c[1], c[2]).applyQuaternion(q).add(this.floorCentre(this.spotFloor));
   }
 
   private mix(h: number, x: number): number {
@@ -705,31 +897,32 @@ export class Lighting {
    * builds and allocates nothing.
    */
   updateSpotShadows(frame: number, reduced: boolean): void {
-    if (this.spotCount() === 0 && !this.spotLights.spot1 && !this.spotLights.spot2) return;
+    if (this.locals.length === 0 && this.localLights.size === 0) return;
     this.placeSpots();
     let casters: number | null = null;
-    for (let i = 0; i < SPOT_IDS.length; i++) {
-      const id = SPOT_IDS[i];
-      const light = this.spotLights[id];
+    for (let i = 0; i < this.locals.length; i++) {
+      const id = this.locals[i].id;
+      const light = this.localLights.get(id);
       if (!light || !light.castShadow) continue;
       casters ??= this.castersHash();
       const sh = light.shadow;
+      const target = 'target' in light ? light.target.position : light.position;
       const parts = [
-        light.position.x, light.position.y, light.position.z, light.target.position.x, light.target.position.y, light.target.position.z,
-        light.angle, sh.mapSize.x, sh.radius, sh.blurSamples, sh.bias, sh.normalBias, sh.camera.near, sh.camera.far, casters,
+        light.position.x, light.position.y, light.position.z, target.x, target.y, target.z,
+        'angle' in light ? light.angle : 0, sh.mapSize.x, sh.radius, sh.blurSamples, sh.bias, sh.normalBias, sh.camera.near, sh.camera.far, light.distance, casters,
       ];
       const sig = parts.join(',');
-      if (sig === this.spotDrawn[id]) continue;
-      if (reduced && frame % 2 !== i) continue;
+      if (sig === this.spotDrawn.get(id)) continue;
+      if (reduced && frame % 2 !== i % 2) continue;
       sh.needsUpdate = true;
-      this.spotDrawn[id] = sig;
+      this.spotDrawn.set(id, sig);
     }
   }
 
   /** Which of the rig's lights a shadow camera is the camera of, for counting the passes drawn. */
   shadowIdOf(camera: object): AnyLightId | undefined {
     for (const id of ALL) if (this.lights[id].shadow.camera === camera) return id;
-    for (const id of SPOT_IDS) if (this.spotLights[id]?.shadow.camera === camera) return id;
+    for (const [id, light] of this.localLights) if (light.shadow.camera === camera) return id;
     return undefined;
   }
 
@@ -761,16 +954,19 @@ export class Lighting {
           near(a.elevation, b.elevation)));
     const of = (id: LightId): RigLight | undefined => rig.lights.find((l) => l.id === id);
     if (!same(this.config.key, of('key')) || !same(this.config.fill, of('fill')) || !same(this.config.rim, of('rim'))) return false;
-    for (const id of SPOT_IDS) {
-      const mine = this.spotConf[id];
+    const ids = new Set<LocalId>([...this.locals.map((l) => l.id), ...(rig.spots ?? []).map((sp) => sp.id)]);
+    for (const id of ids) {
+      const mine = this.conf(id);
       const theirs = rig.spots?.find((sp) => sp.id === id);
-      if (!mine || !theirs) {
-        if (mine || theirs) return false;
-        continue;
-      }
+      if (!mine || !theirs) return false;
       const pt = (a: Point3, b: Point3): boolean => near(a[0], b[0]) && near(a[1], b[1]) && near(a[2], b[2]);
       if (mine.enabled !== theirs.enabled) return false;
       if (!mine.enabled) continue;
+      const point = localTypeOf(id) === 'point';
+      if (point) {
+        if (!near(mine.intensity, theirs.intensity) || mine.color.toLowerCase() !== theirs.color.toLowerCase() || !pt(mine.position, theirs.position) || !near(mine.range ?? 0, theirs.range ?? 0)) return false;
+        continue;
+      }
       const aimed = mine.aim && theirs.aim ? pt(mine.aim, theirs.aim) : mine.aim === theirs.aim;
       if (!near(mine.intensity, theirs.intensity) || mine.color.toLowerCase() !== theirs.color.toLowerCase() || !pt(mine.position, theirs.position) || !aimed || !near(mine.angle, theirs.angle) || !near(mine.penumbra, theirs.penumbra)) return false;
     }
@@ -798,11 +994,7 @@ export class Lighting {
         softness: c.softness ?? DEFAULT_SOFTNESS,
       };
     };
-    const spots: RigSpot[] = [];
-    for (const id of SPOT_IDS) {
-      const c = this.spotConf[id];
-      if (c) spots.push({ ...c, position: [...c.position], aim: c.aim ? [...c.aim] : null, type: 'spot', id });
-    }
+    const spots: RigSpot[] = this.locals.map(({ id, conf: c }) => ({ ...c, position: [...c.position], aim: c.aim ? [...c.aim] : null, type: localTypeOf(id), id, range: c.range ?? 0 }));
     return {
       lights: ALL.map(light),
       ...(spots.length ? { spots } : {}),
@@ -875,33 +1067,33 @@ export class Lighting {
 
   /** nudgeKey for any light (Present's hold-L moves the one picked with 1, 2 and 3). */
   nudge(id: AnyLightId, deltaAzimuth: number, deltaElevation: number): void {
-    if (id === 'spot1' || id === 'spot2') {
+    if (isLocalId(id)) {
       this.nudgeSpot(id, deltaAzimuth, deltaElevation);
       return;
     }
-    const light = this.config[id];
+    const light = this.config[id as LightId];
     let az = (light.azimuth + deltaAzimuth) % 360;
     if (az > 180) az -= 360;
     if (az < -180) az += 360;
     const el = Math.max(-20, Math.min(90, light.elevation + deltaElevation));
-    this.setAngles(id, az, el);
+    this.setAngles(id as LightId, az, el);
   }
 
   /** A light's place as the handles move it: a directional light's angles, or a spot's position and aim, for one undo step. */
   lightPose(id: AnyLightId): LightPose | null {
-    if (id === 'spot1' || id === 'spot2') {
-      const c = this.spotConf[id];
+    if (isLocalId(id)) {
+      const c = this.conf(id);
       return c ? { position: [...c.position], aim: c.aim ? [...c.aim] : null } : null;
     }
-    return { azimuth: this.config[id].azimuth, elevation: this.config[id].elevation };
+    return { azimuth: this.config[id as LightId].azimuth, elevation: this.config[id as LightId].elevation };
   }
 
   setLightPose(id: AnyLightId, pose: LightPose): void {
     if ('position' in pose) {
-      if (id === 'spot1' || id === 'spot2') this.setSpot(id, { position: [...pose.position], aim: pose.aim ? [...pose.aim] : null });
+      if (isLocalId(id)) this.setSpot(id, { position: [...pose.position], aim: pose.aim ? [...pose.aim] : null });
       return;
     }
-    if (id !== 'spot1' && id !== 'spot2') this.setAngles(id, pose.azimuth, pose.elevation);
+    if (!isLocalId(id)) this.setAngles(id as LightId, pose.azimuth, pose.elevation);
   }
 
   private readonly worldScratch = new Vector3();
@@ -922,7 +1114,7 @@ export class Lighting {
 
   /** Put a spot's lamp and/or its aim at world points (the rig slider's turn undone, measured from the floor centre). */
   placeSpotFromWorld(id: SpotId, position: Vector3 | null, aim: Vector3 | null): void {
-    if (!this.spotConf[id]) return;
+    if (!this.conf(id)) return;
     const fc = this.floorCentre(this.spotFloor);
     const q = this.turnScratch.setFromAxisAngle(UP_AXIS, -MathUtils.degToRad(this.rigRotationDeg));
     const local = (w: Vector3): Point3 => {
@@ -1150,7 +1342,7 @@ export class Lighting {
         ground: `#${this.hemi.groundColor.getHexString()}`,
       },
       rigRotation: this.rigRotationDeg,
-      ...(this.spotCount() ? { spots: Object.fromEntries(SPOT_IDS.filter((id) => this.spotConf[id]).map((id) => [id, { ...this.spotConf[id]! }])) } : {}),
+      ...(this.locals.length ? { locals: this.locals.map(({ id, conf: c }) => ({ ...c, position: [...c.position] as Point3, aim: c.aim ? ([...c.aim] as Point3) : null, type: localTypeOf(id), id, range: c.range ?? 0 })) } : {}),
       shadowsMaster: this.shadowsMaster,
     };
   }
@@ -1175,8 +1367,13 @@ export class Lighting {
       if (ambient.sky) this.hemi.color = new Color(hexColor(ambient.sky, sky));
       if (ambient.ground) this.hemi.groundColor = new Color(hexColor(ambient.ground, ground));
     }
-    const saved = state.spots && typeof state.spots === 'object' ? state.spots : {};
-    this.setSpots(SPOT_IDS.filter((id) => saved[id] && typeof saved[id] === 'object').map((id) => ({ ...(saved[id] as SpotConfig), id })));
+    // The list of local lights; a record from before points keeps its spots by place ('spot1', 'spot2'), which become the first two spots.
+    if (Array.isArray(state.locals)) {
+      this.setSpots(state.locals.filter((l) => l && typeof l === 'object'));
+    } else {
+      const old = state.spots && typeof state.spots === 'object' ? state.spots : {};
+      this.setSpots(Object.keys(old).filter((id) => isLocalId(id) && old[id] && typeof old[id] === 'object').sort().map((id) => ({ ...(old[id] as SpotConfig), id })));
+    }
     if (finite(state.rigRotation)) this.setRigRotation(state.rigRotation);
     if (typeof state.shadowsMaster === 'boolean') this.shadowsMaster = state.shadowsMaster;
     this.refresh();

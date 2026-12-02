@@ -2,21 +2,20 @@ import { SidePanel } from '../sculpt/ui/SidePanel';
 import { div } from '../ui/dom';
 import { LightsGroup } from '../ui/sceneLights';
 import { announceLightsChanged, setPickedLight } from '../ui/presentLights';
-import type { Lighting } from '../viewer/Lighting';
+import { MAX_LOCAL_LIGHTS, type Lighting, type LocalType } from '../viewer/Lighting';
 import type { Viewer } from '../viewer/Viewer';
 import { BackgroundGroundHost } from '../ui/backgroundGround';
 
 /**
  * The Scene tab of the owner's Present page (present/): Sculpt's Present Scene tab, as far as this page goes. It
- * has the Lights group (Key, Fill, Rim and the spot lights, an eye each, a tap picks the light the Lighting tab then
- * shows the rows of) and Create, which here makes a spot light. A frame project has no cameras or objects of its
+ * has the Lights group (Key, Fill, Rim and the spot and point lights, an eye each, a tap picks the light the Lighting tab then
+ * shows the rows of) and Create, which here makes a spot or a point light. A frame project has no cameras or objects of its
  * own to list. The view is rebuilt as the frames change, so the lights are asked for each time.
  */
 export class SceneLightsPanel extends SidePanel {
   private readonly group: LightsGroup;
   private readonly menu: HTMLDivElement;
-  private readonly spot: HTMLButtonElement;
-  private readonly note: HTMLSpanElement;
+  private readonly choices: Array<{ type: LocalType; button: HTMLButtonElement; note: HTMLSpanElement }> = [];
 
   private readonly onDocPointerDown = (e: Event): void => {
     if (!this.menu.hidden && !this.menu.contains(e.target as Node)) this.closeMenu();
@@ -40,26 +39,32 @@ export class SceneLightsPanel extends SidePanel {
     this.menu = div('outliner__menu outliner__menu--create outliner__menu--present');
     this.menu.hidden = true;
     this.menu.dataset.role = 'present-create-menu';
-    this.spot = document.createElement('button');
-    this.spot.type = 'button';
-    this.spot.className = 'outliner__menu-action';
-    this.spot.dataset.role = 'create-spot';
-    this.spot.title = 'A cone of light, above and in front of the model';
-    const name = document.createElement('span');
-    name.textContent = 'Spot light';
-    this.note = document.createElement('span');
-    this.note.className = 'outliner__menu-aside';
-    this.spot.append(name, this.note);
-    this.spot.addEventListener('click', () => {
-      if (this.spot.disabled) return;
-      this.closeMenu();
-      const lighting = this.lighting();
-      const id = lighting?.canAddSpot() ? lighting.addSpot() : null;
-      if (!id) return;
-      announceLightsChanged();
-      setPickedLight(id);
-    });
-    this.menu.appendChild(this.spot);
+    for (const [type, label, title] of [
+      ['spot', 'Spot light', 'A cone of light, above and in front of the model'],
+      ['point', 'Point light', 'A light that shines all round, above and in front of the model'],
+    ] as const) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'outliner__menu-action';
+      button.dataset.role = `create-${type}`;
+      button.title = title;
+      const name = document.createElement('span');
+      name.textContent = label;
+      const note = document.createElement('span');
+      note.className = 'outliner__menu-aside';
+      button.append(name, note);
+      button.addEventListener('click', () => {
+        if (button.disabled) return;
+        this.closeMenu();
+        const lighting = this.lighting();
+        const id = lighting?.canAddSpot() ? lighting.addSpot(type) : null;
+        if (!id) return;
+        announceLightsChanged();
+        setPickedLight(id);
+      });
+      this.menu.appendChild(button);
+      this.choices.push({ type, button, note });
+    }
     document.body.appendChild(this.menu);
     create.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -85,9 +90,12 @@ export class SceneLightsPanel extends SidePanel {
 
   private openMenu(anchor: HTMLElement): void {
     const full = !!this.lighting() && !this.lighting()!.canAddSpot();
-    this.spot.disabled = full;
-    this.spot.classList.toggle('is-disabled', full);
-    this.note.textContent = full ? 'Two is the most' : '';
+    for (const c of this.choices) {
+      c.button.disabled = full;
+      c.button.classList.toggle('is-disabled', full);
+      c.note.textContent = full ? `${MAX_LOCAL_LIGHTS} is the most` : '';
+      c.button.title = full ? `The most is ${MAX_LOCAL_LIGHTS} spot and point lights together. Take one out to add another.` : c.type === 'spot' ? 'A cone of light, above and in front of the model' : 'A light that shines all round, above and in front of the model';
+    }
     const btn = anchor.getBoundingClientRect();
     const panel = this.root.getBoundingClientRect();
     this.menu.hidden = false;

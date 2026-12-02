@@ -1,5 +1,6 @@
 import {
   BufferGeometry,
+  SphereGeometry,
   CylinderGeometry,
   Float32BufferAttribute,
   Group,
@@ -11,7 +12,7 @@ import {
   type Box3,
 } from 'three';
 import { LineBasicNodeMaterial, MeshBasicNodeMaterial } from 'three/webgpu';
-import { SPOT_IDS, type Lighting, type SpotId } from './Lighting';
+import { localTypeOf, type Lighting, type SpotId } from './Lighting';
 
 /** The lamp's size in the scene, in centimetres: a short shade with its small end at the light. */
 const LAMP_LENGTH = 9;
@@ -22,6 +23,8 @@ const LAMP_REACH_PX = 28;
 /** The longest the cone's outline is drawn, in cm (the scene's units). */
 const CONE_REACH = 30;
 const QUIET = '#a3a3a3';
+/** A point light's lamp: a small round bulb, in cm. */
+const BULB_RADIUS = 3.5;
 const CONE_SEGMENTS = 48;
 const CONE_SPOKES = 8;
 
@@ -74,6 +77,7 @@ export class SpotLamps {
     return g;
   })();
   private readonly cone = coneGeometry();
+  private readonly bulb = new SphereGeometry(BULB_RADIUS, 16, 10);
   private readonly pos = new Vector3();
   private readonly aim = new Vector3();
   private readonly tmp = new Vector3();
@@ -127,8 +131,10 @@ export class SpotLamps {
     if (lamp) return lamp;
     const group = new Group();
     group.name = `spot-lamp-${id}`;
-    const body = new Mesh(this.shade, this.quiet.mesh);
+    const point = localTypeOf(id) === 'point';
+    const body = new Mesh(point ? this.bulb : this.shade, this.quiet.mesh);
     const cone = new LineSegments(this.cone, this.quiet.line);
+    cone.visible = !point;
     for (const o of [body, cone]) {
       o.castShadow = false;
       o.receiveShadow = false;
@@ -145,7 +151,7 @@ export class SpotLamps {
   /** Once a render: each spot's lamp where its light is, pointing at its aim, the cone to the aim. */
   update(lighting: Lighting): void {
     if (!this.wanted) return;
-    for (const id of SPOT_IDS) {
+    for (const id of new Set([...this.lamps.keys(), ...lighting.localIds()])) {
       const placed = lighting.spotPlacement(id, this.pos, this.aim);
       const lamp = this.lamps.get(id);
       if (!placed) {
@@ -155,6 +161,13 @@ export class SpotLamps {
       const l = lamp ?? this.lampFor(id);
       l.group.visible = true;
       l.group.position.copy(this.pos);
+      if (placed.type === 'point') {
+        // A round lamp, no cone: nothing to point.
+        const hotPoint = id === this.picked;
+        const setPoint = hotPoint ? this.hot : this.quiet;
+        if (l.body.material !== setPoint.mesh) l.body.material = setPoint.mesh;
+        continue;
+      }
       l.group.lookAt(this.aim);
       // The outline shows the cone's direction and spread near the lamp, not all the way to the aim:
       // drawn to the aim it was a huge funnel across the view. A quarter of the way, at most CONE_REACH.
@@ -191,12 +204,12 @@ export class SpotLamps {
     camera.updateMatrixWorld();
     let best: SpotId | null = null;
     let bestPx = LAMP_REACH_PX;
-    for (const id of SPOT_IDS) {
+    for (const id of lighting.localIds()) {
       const placed = lighting.spotPlacement(id, this.pos, this.aim);
       if (!placed) continue;
-      // The middle of the shade, a little back from the light.
+      // The middle of the shade, a little back from the light (a point's bulb is at the light).
       this.aim.sub(this.pos).normalize();
-      this.tmp.copy(this.pos).addScaledVector(this.aim, -LAMP_LENGTH / 2);
+      this.tmp.copy(this.pos).addScaledVector(this.aim, placed.type === 'point' ? 0 : -LAMP_LENGTH / 2);
       const world = this.tmp.clone();
       const p = world.clone().project(camera);
       if (!(p.z >= -1 && p.z <= 1)) continue;
@@ -219,6 +232,7 @@ export class SpotLamps {
 
   dispose(): void {
     this.shade.dispose();
+    this.bulb.dispose();
     this.cone.dispose();
     for (const m of this.materials) m.dispose();
   }

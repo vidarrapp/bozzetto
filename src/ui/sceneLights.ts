@@ -1,13 +1,13 @@
 import { div } from './dom';
 import { CONTROLS_REFRESH_EVENT } from './Panel';
-import { SPOT_IDS, type AnyLightId, type Lighting, type SpotId } from '../viewer/Lighting';
-import { LIGHT_NAMES, LIGHT_PICK_EVENT, LIGHTS_CHANGED_EVENT, announceLightsChanged, isSpotId, settlePick } from './presentLights';
+import type { AnyLightId, Lighting, LightId, LocalId } from '../viewer/Lighting';
+import { lightName, LIGHT_PICK_EVENT, LIGHTS_CHANGED_EVENT, announceLightsChanged, isLocalLight, settlePick } from './presentLights';
 
 /**
- * The Lights group of Present's Scene tab: Key, Fill and Rim, then each spot light there is. A row is an eye
- * (the light on or off, as the Lighting tab's switch is), its name, and on the picked row a trash can for a spot
+ * The Lights group of Present's Scene tab: Key, Fill and Rim, then each spot and point light there is. A row is an eye
+ * (the light on or off, as the Lighting tab's switch is), its name, and on the picked row a trash can for a spot or point
  * (the three lights of the rig cannot be taken out, only turned off). A tap on a row picks the light: the
- * `pick` the page gives is the one the keys 1 to 5 go through.
+ * `pick` the page gives is the one the keys 1 to 9 go through.
  *
  * It lays out like the Cameras group, with the same row classes; the Sculpt page's Scene panel and the owner's
  * Present page's one both build it.
@@ -58,8 +58,8 @@ export class LightsGroup {
     if (l.id === picked) row.classList.add('outliner__row--picked');
     if (!l.enabled) row.classList.add('outliner__row--hidden');
     const eye = iconBtn(l.enabled ? 'fi-ss-eye' : 'fi-ss-eye-crossed', l.enabled ? 'Turn off' : 'Turn on', () => {
-      if (isSpotId(l.id)) lighting.setSpot(l.id, { enabled: !l.enabled });
-      else lighting.setEnabled(l.id, !l.enabled);
+      if (isLocalLight(l.id)) lighting.setSpot(l.id, { enabled: !l.enabled });
+      else lighting.setEnabled(l.id as LightId, !l.enabled);
       announceLightsChanged();
       window.dispatchEvent(new Event(CONTROLS_REFRESH_EVENT));
     });
@@ -67,12 +67,12 @@ export class LightsGroup {
     const name = document.createElement('span');
     name.className = 'outliner__name';
     name.dataset.role = 'light-name';
-    name.textContent = LIGHT_NAMES[l.id] ?? l.label;
+    name.textContent = lightName(l.id);
     row.append(eye, name);
-    if (l.id === picked && isSpotId(l.id)) {
-      const id: SpotId = l.id;
+    if (l.id === picked && isLocalLight(l.id)) {
+      const id: LocalId = l.id;
       const del = iconBtn('fi-ss-trash', 'Delete light', () => {
-        if (SPOT_IDS.includes(id)) lighting.removeSpot(id);
+        lighting.removeSpot(id);
         announceLightsChanged();
       });
       del.classList.add('outliner__icon--danger');

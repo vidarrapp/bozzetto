@@ -1,6 +1,6 @@
 import { deviceStore } from './deviceStorage';
 import { isHexColor } from '../viewer/color';
-import { SPOT_IDS, SPOT_LIMITS, type LightId, type Point3, type RigLight, type RigSpot, type RigValues, type SpotId } from '../viewer/Lighting';
+import { isLocalId, localTypeOf, MAX_LOCAL_LIGHTS, SPOT_LIMITS, type LightId, type LocalId, type Point3, type RigLight, type RigSpot, type RigValues } from '../viewer/Lighting';
 
 /**
  * The rig library: lights kept under a name, on this device (deviceStore, so
@@ -8,9 +8,10 @@ import { SPOT_IDS, SPOT_LIMITS, type LightId, type Point3, type RigLight, type R
  *
  * A rig is the lights and the ambient and nothing else. The file lists its
  * lights, each with a type: the key, the fill and the rim are directional,
- * and up to two more are spot lights (type "spot", Spot 1 and Spot 2, with
+ * and up to eight more are spot lights (type "spot", named by id, 'spot1', 'spot2'..., with
  * a position and an aim in centimetres from the subject's floor centre, a
- * cone angle and a penumbra). A file without spots reads as it always did. Everything
+ * cone angle and a penumbra) and point lights (type "point", 'point1'..., with a
+ * position and a range). A file without them reads as it always did. Everything
  * read from a file is checked, each number held to the Lighting tab's slider
  * limits; a file that is not a rig, or has a value that is no number or no
  * colour, is refused with a plain sentence, never half applied.
@@ -95,25 +96,29 @@ const holdPoint = (p: Point3): Point3 => [clamp(p[0], SPOT_LIMITS.coordinate), c
 
 /** One spot light from a file, every field present and what it says it is, or why not. */
 function readSpot(o: Record<string, unknown>): Parsed<RigSpot> {
-  if (typeof o.id !== 'string' || !SPOT_IDS.includes(o.id as SpotId)) return bad('A spot light in this file has a name this version does not know.');
+  if (typeof o.id !== 'string' || !isLocalId(o.id) || localTypeOf(o.id) !== o.type) return bad('A spot or point light in this file has a name this version does not know.');
+  const point = o.type === 'point';
   if (typeof o.enabled !== 'boolean' || typeof o.castShadow !== 'boolean') return bad('A light in this file has a switch that is not on or off.');
-  if (!num(o.intensity) || !num(o.angle) || !num(o.penumbra) || !num(o.softness)) return bad('A light in this file has a value that is not a number.');
-  if (!isPoint(o.position) || !(o.aim === null || isPoint(o.aim))) return bad('A spot light in this file has a place that is not a point.');
+  if (!num(o.intensity) || !num(o.softness)) return bad('A light in this file has a value that is not a number.');
+  if (!point && (!num(o.angle) || !num(o.penumbra))) return bad('A light in this file has a value that is not a number.');
+  if (o.range !== undefined && !num(o.range)) return bad('A light in this file has a value that is not a number.');
+  if (!isPoint(o.position) || !(point ? o.aim === null || o.aim === undefined : o.aim === null || isPoint(o.aim))) return bad('A light in this file has a place that is not a point.');
   if (!isHexColor(o.color)) return bad('A light in this file has a colour that is not a colour.');
   return {
     ok: true,
     value: {
-      type: 'spot',
-      id: o.id as SpotId,
+      type: point ? 'point' : 'spot',
+      id: o.id,
       enabled: o.enabled,
       intensity: clamp(o.intensity, SPOT_LIMITS.intensity),
       color: o.color.toLowerCase(),
       position: holdPoint(o.position),
-      aim: o.aim === null ? null : holdPoint(o.aim as Point3),
-      angle: clamp(o.angle, SPOT_LIMITS.angle),
-      penumbra: clamp(o.penumbra, SPOT_LIMITS.penumbra),
+      aim: o.aim === null || o.aim === undefined ? null : holdPoint(o.aim as Point3),
+      angle: point ? 30 : clamp(o.angle as number, SPOT_LIMITS.angle),
+      penumbra: point ? 0.3 : clamp(o.penumbra as number, SPOT_LIMITS.penumbra),
       castShadow: o.castShadow,
       softness: clamp(o.softness, SPOT_LIMITS.softness),
+      range: num(o.range) ? clamp(o.range, SPOT_LIMITS.range) : 0,
     },
   };
 }
@@ -123,13 +128,13 @@ export function readRig(raw: unknown): Parsed<RigValues> {
   if (!raw || typeof raw !== 'object') return bad('This file is not a rig.');
   const o = raw as Record<string, unknown>;
   if (!Array.isArray(o.lights) || o.lights.length === 0 || o.lights.length > 32) return bad('This rig has no lights.');
-  if (Array.isArray(o.spots) && o.spots.length > 8) return bad('This rig has too many lights.');
+  if (Array.isArray(o.spots) && o.spots.length > MAX_LOCAL_LIGHTS) return bad('This rig has too many lights.');
   const found = new Map<LightId, RigLight>();
-  const spots = new Map<SpotId, RigSpot>();
+  const spots = new Map<LocalId, RigSpot>();
   // A file lists its spots with the other lights; a rig kept on this device holds them under `spots`.
   const listed = [...o.lights, ...(Array.isArray(o.spots) ? o.spots : [])];
   for (const item of listed) {
-    if (item && typeof item === 'object' && (item as Record<string, unknown>).type === 'spot') {
+    if (item && typeof item === 'object' && ['spot', 'point'].includes((item as Record<string, unknown>).type as string)) {
       const spot = readSpot(item as Record<string, unknown>);
       if (!spot.ok) return spot;
       if (spots.has(spot.value.id)) return bad('This rig names a light twice.');
@@ -152,7 +157,8 @@ export function readRig(raw: unknown): Parsed<RigValues> {
     ambient = { intensity: clamp(a.intensity, RIG_LIMITS.ambient), sky: a.sky.toLowerCase(), ground: a.ground.toLowerCase() };
   }
   // A light the rig does not name is off, so a rig with a key alone is a key alone.
-  const spotList = SPOT_IDS.filter((id) => spots.has(id)).map((id) => spots.get(id)!);
+  const spotList = [...spots.values()];
+  if (spotList.length > MAX_LOCAL_LIGHTS) return bad('This rig has too many lights.');
   return { ok: true, value: { lights: IDS.map((id) => found.get(id) ?? NO_LIGHT(id)), ...(spotList.length ? { spots: spotList } : {}), ambient } };
 }
 

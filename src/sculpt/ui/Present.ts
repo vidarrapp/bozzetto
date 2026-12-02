@@ -55,7 +55,7 @@ export interface PresentHost {
   /** Turn the camera by `deg` about the subject's vertical axis. */
   turn(deg: number): void;
   /**
-   * Pick a light for Present (the keys 1 to 5 and the Scene tab's rows come here): the one L moves, the one the
+   * Pick a light for Present (the keys 1 to 9 and the Scene tab's rows come here): the one L moves, the one the
    * Lighting tab shows, the one drawn as picked. False for a spot that is not there.
    */
   pickLight(id: AnyLightId): boolean;
@@ -229,7 +229,7 @@ export class PresentMode {
 
   /**
    * Pick the light Present is on: what L moves, what the Lighting tab shows the rows of, what is drawn as picked and
-   * what the Scene tab marks. The one function the keys 1 to 5, a tap on a Scene row and a tap on a lamp go through;
+   * what the Scene tab marks. The one function the keys 1 to 9, a tap on a Scene row and a tap on a lamp go through;
    * listen for 'bozzetto:present-light' ({ id }) to follow it (ui/presentLights). False when no such light is there.
    */
   pickLight(id: AnyLightId): boolean {

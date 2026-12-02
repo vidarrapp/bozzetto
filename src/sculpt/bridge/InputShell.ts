@@ -70,7 +70,7 @@ export interface InputShellHooks {
   frameAll(): void;
   /** Delete: the selected objects go (the Scene panel asks first). */
   deleteSelected(): void;
-  /** Delete or Backspace in Present: the picked spot light goes (false when the pick is not a spot). */
+  /** Delete or Backspace in Present: the picked spot or point light goes (false when the pick is not one). */
   deletePickedSpot(): boolean;
   /** Ctrl+m: a mirrored copy of the object across its symmetry axis. */
   mirrorSelected(): void;
@@ -110,7 +110,7 @@ export interface InputShellHooks {
   toggleArrangeReferences(): void;
   /** l + drag: move the key light (in Present, the light 1, 2 or 3 picked) by azimuth/elevation degree deltas. */
   moveKeyLight(deltaAzimuth: number, deltaElevation: number): void;
-  /** Present: 1 to 5 pick which light L moves (0 key, 1 fill, 2 rim, 3 and 4 the spots). */
+  /** Present: 1 to 9 pick which light L moves (0 key, 1 fill, 2 rim, 3 to 8 the spot and point lights in list order). */
   pickLight(index: number): void;
   /** Present: a press at this point (client pixels) is on a spot light's drawn lamp; true picks that light for the drag. */
   lampAt(x: number, y: number): boolean;
@@ -2829,6 +2829,10 @@ export class InputShell {
       case 'present.light3':
       case 'present.light4':
       case 'present.light5':
+      case 'present.light6':
+      case 'present.light7':
+      case 'present.light8':
+      case 'present.light9':
         this.hooks.pickLight(Number(action.id.slice(-1)) - 1);
         return this.claim(e);
       case 'light.move':

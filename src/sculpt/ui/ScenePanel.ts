@@ -19,12 +19,16 @@ import { LightsGroup } from '../../ui/sceneLights';
 import { BackgroundGroundHost } from '../../ui/backgroundGround';
 import type { Viewer } from '../../viewer/Viewer';
 import { announceLightsChanged, setPickedLight } from '../../ui/presentLights';
-import type { AnyLightId, Lighting } from '../../viewer/Lighting';
+import { MAX_LOCAL_LIGHTS, type AnyLightId, type Lighting } from '../../viewer/Lighting';
+
+
+const SPOT_TITLE = 'A cone of light, above and in front of the model';
+const POINT_TITLE = 'A light that shines all round, above and in front of the model';
 
 /** What Present's Scene tab needs of the page: the lights, and the one function that picks one. */
 export interface SceneLightsPort {
   lighting(): Lighting | null;
-  /** The keys 1 to 5 go through the same function (PresentMode.pickLight). */
+  /** The keys 1 to 9 go through the same function (PresentMode.pickLight). */
   pick(id: AnyLightId): void;
 }
 
@@ -56,8 +60,7 @@ export class ScenePanel extends SidePanel {
   private readonly addMenu: HTMLDivElement;
   /** Present's Create menu: a spot light and a camera, and nothing else. */
   private readonly presentMenu: HTMLDivElement;
-  private spotChoice?: HTMLButtonElement;
-  private spotNote?: HTMLSpanElement;
+  private localChoices: Array<{ type: 'spot' | 'point'; button: HTMLButtonElement; note: HTMLSpanElement }> = [];
   /** The Lights group, in Present only (bindLights). */
   private lightsGroup: LightsGroup | null = null;
   private lightsPort: SceneLightsPort | null = null;
@@ -320,8 +323,8 @@ export class ScenePanel extends SidePanel {
   }
 
   /**
-   * Create in Present: the two things it can make, a spot light and a camera, as the same kind of row as Sculpt's
-   * Camera row. A spot greys out, with its reason beside it, once there are two.
+   * Create in Present: the things it can make, a spot light, a point light and a camera, as the same kind of row as Sculpt's
+   * Camera row. Both lights grey out, with their reason beside them, once there are as many as there can be.
    */
   private buildPresentChoices(into: HTMLElement): void {
     const row = (role: string, label: string, icon: string | null, title: string, action: () => void): HTMLButtonElement => {
@@ -346,31 +349,35 @@ export class ScenePanel extends SidePanel {
       });
       return b;
     };
-    const spot = row('create-spot', 'Spot light', null, 'A cone of light, above and in front of the model', () => this.createSpot());
-    const note = document.createElement('span');
-    note.className = 'outliner__menu-aside';
-    note.dataset.role = 'create-spot-note';
-    spot.appendChild(note);
-    this.spotChoice = spot;
-    this.spotNote = note;
-    into.append(spot, row('create-camera', 'Camera', 'fi-ss-camera', 'Keep the view as a camera in the Scene panel', () => this.createCamera()));
+    const spot = row('create-spot', 'Spot light', null, SPOT_TITLE, () => this.createSpot('spot'));
+    const point = row('create-point', 'Point light', null, POINT_TITLE, () => this.createSpot('point'));
+    this.localChoices = [];
+    for (const [b, type] of [[spot, 'spot'], [point, 'point']] as const) {
+      const note = document.createElement('span');
+      note.className = 'outliner__menu-aside';
+      note.dataset.role = `create-${type}-note`;
+      b.appendChild(note);
+      this.localChoices.push({ type, button: b, note });
+    }
+    into.append(spot, point, row('create-camera', 'Camera', 'fi-ss-camera', 'Keep the view as a camera in the Scene panel', () => this.createCamera()));
   }
 
-  /** Spot light is greyed, with its reason, when there are two. */
+  /** Spot light and Point light are greyed, with their reason, when there are as many as there can be. */
   private paintPresentChoices(): void {
     const full = !!this.lightsPort?.lighting() && !this.lightsPort.lighting()!.canAddSpot();
-    if (this.spotChoice) {
-      this.spotChoice.disabled = full;
-      this.spotChoice.classList.toggle('is-disabled', full);
+    for (const c of this.localChoices) {
+      c.button.disabled = full;
+      c.button.classList.toggle('is-disabled', full);
+      c.note.textContent = full ? `${MAX_LOCAL_LIGHTS} is the most` : '';
+      c.button.title = full ? `The most is ${MAX_LOCAL_LIGHTS} spot and point lights together. Take one out to add another.` : c.type === 'spot' ? SPOT_TITLE : POINT_TITLE;
     }
-    if (this.spotNote) this.spotNote.textContent = full ? 'Two is the most' : '';
   }
 
-  /** A spot light made and picked. Undo takes it out. */
-  createSpot(): void {
+  /** A spot or a point light made and picked. Undo takes it out. */
+  createSpot(type: 'spot' | 'point' = 'spot'): void {
     const lighting = this.lightsPort?.lighting();
     if (!lighting || !lighting.canAddSpot()) return;
-    const id = lighting.addSpot();
+    const id = lighting.addSpot(type);
     if (!id) return;
     announceLightsChanged();
     this.lightsPort?.pick(id);

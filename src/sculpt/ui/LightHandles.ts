@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import type { Viewer } from '../../viewer/Viewer';
-import type { AnyLightId, LightId, LightPose, SpotId } from '../../viewer/Lighting';
+import { isLocalId, localTypeOf, type AnyLightId, type LightId, type LightPose, type SpotId } from '../../viewer/Lighting';
 import { MARKER_MARGIN, MARKER_REACH } from './LightMarkers';
 
 /** A press this close to a handle, in CSS pixels, is on it: a 44 px target for a finger and the Pencil. */
@@ -141,10 +141,11 @@ export class LightHandles {
   /** The handles of the picked light now. */
   private handles(id: AnyLightId, r: DOMRect): Handle[] {
     const out: Handle[] = [];
-    if (id === 'spot1' || id === 'spot2') {
+    if (isLocalId(id)) {
       if (!this.viewer.lighting.spotPlacement(id, this.pos, this.aim)) return out;
       const p = this.toClient(this.pos, r);
-      const a = this.toClient(this.aim, r);
+      // A point has no aim: its handle is the three arrows alone.
+      const a = localTypeOf(id) === 'point' ? null : this.toClient(this.aim, r);
       if (a) out.push({ name: 'aim', x: a[0], y: a[1] });
       if (!p) return out;
       // The step a unit of the axis is measured over: a tenth of the lamp's distance, so the arrow's length does not depend on the zoom.
@@ -162,7 +163,7 @@ export class LightHandles {
       }
       return out;
     }
-    const m = this.markerAt(id, r);
+    const m = this.markerAt(id as LightId, r);
     if (m) out.push({ name: 'marker', x: m[0], y: m[1] });
     return out;
   }
@@ -199,9 +200,10 @@ export class LightHandles {
     const lighting = this.viewer.lighting;
     const r = this.rect();
     this.rayAt(x, y, r);
-    if (id === 'spot1' || id === 'spot2') {
+    if (isLocalId(id)) {
       if (!lighting.spotPlacement(id, this.pos, this.aim)) return false;
       if (name === 'aim') {
+        if (localTypeOf(id) === 'point') return false;
         const normal = this.viewer.camera.getWorldDirection(new Vector3());
         const hit = this.planeHit(this.aim, normal);
         if (!hit) return false;
@@ -215,8 +217,8 @@ export class LightHandles {
       }
     } else {
       lighting.subjectSphere(this.centre);
-      lighting.directionOf(id, this.dir);
-      this.grab = { kind: 'turn', id, last: this.dir.clone() };
+      lighting.directionOf(id as LightId, this.dir);
+      this.grab = { kind: 'turn', id: id as LightId, last: this.dir.clone() };
     }
     this.before = lighting.lightPose(id);
     this.liveName = name;
@@ -365,9 +367,9 @@ export class LightHandles {
       ctx.lineWidth = width;
       ctx.stroke();
     };
-    if (id === 'spot1' || id === 'spot2') {
+    if (isLocalId(id)) {
       const lamp = this.viewer.lighting.spotPlacement(id, this.pos, this.aim) ? this.toClient(this.pos, r) : null;
-      const aimAt = this.toClient(this.aim, r);
+      const aimAt = localTypeOf(id) === 'point' ? null : this.toClient(this.aim, r);
       // A faint line from the lamp to its aim.
       if (lamp && aimAt) {
         ctx.beginPath();

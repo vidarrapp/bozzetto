@@ -52,7 +52,7 @@ import { ModelsView } from '../library/TileViews';
 import { MeasureOverlay } from './ui/MeasureOverlay';
 import { LightMarkers } from './ui/LightMarkers';
 import type { AnyLightId } from '../viewer/Lighting';
-import { LIGHT_NAMES, LIGHT_ORDER, LIGHT_PICK_EVENT, LIGHTS_CHANGED_EVENT, announceLightsChanged, isSpotId, pickedLight, setPickedLight } from '../ui/presentLights';
+import { lightName, lightOrder, LIGHT_PICK_EVENT, LIGHTS_CHANGED_EVENT, announceLightsChanged, isLocalLight, pickedLight, setPickedLight } from '../ui/presentLights';
 import { LightHandles } from './ui/LightHandles';
 import type { LightPose } from '../viewer/Lighting';
 import { BrushSliders } from './ui/BrushSliders';
@@ -977,7 +977,7 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
   let measureOverlay: MeasureOverlay | null = null;
   // Present's light markers (LightMarkers): while L moves a light, and for a moment after 1, 2 or 3 picks one.
   let lightMarkers: LightMarkers | null = null;
-  // Which light Present's L moves: Key when Present is entered; the keys 1 to 5 and a tap on a Scene row or a lamp pick (Present only).
+  // Which light Present's L moves: Key when Present is entered; the keys 1 to 9 and a tap on a Scene row or a lamp pick (Present only).
   // The pick itself is kept in ui/presentLights, where the Lighting tab and the Scene tab read it.
   // The handles of the picked light (LightHandles): arrows and an aim ring on a spot, the marker of Key, Fill and Rim.
   let lightHandles: LightHandles | null = null;
@@ -986,13 +986,13 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
   /** The light an off-light note was made for, so a drag says it once. */
   let offNoted: AnyLightId | null = null;
   /** Whether a light of the rig is there to pick: the three directional ones always, a spot once it is added. */
-  const lightExists = (id: AnyLightId): boolean => (id === 'spot1' || id === 'spot2' ? lighting.hasSpot(id) : true);
+  const lightExists = (id: AnyLightId): boolean => (isLocalLight(id) ? lighting.hasSpot(id) : true);
   const lightOn = (id: AnyLightId): boolean =>
-    id === 'spot1' || id === 'spot2' ? !!lighting.spotState().find((sp) => sp.id === id)?.enabled : !!lighting.state().find((l) => l.id === id)?.enabled;
+    isLocalLight(id) ? !!lighting.spotState().find((sp) => sp.id === id)?.enabled : !!lighting.state().find((l) => l.id === id)?.enabled;
   /** The picked spot's lamp is orange. */
   const pickedLamp = (): void => {
     const id = pickedLight();
-    viewer.lamps.setPicked(isSpotId(id) ? id : null);
+    viewer.lamps.setPicked(isLocalLight(id) ? id : null);
   };
   let lightNote: { clear(): void } | null = null;
   const sayLight = (text: string): void => {
@@ -1009,7 +1009,7 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
   const selectLight = (id: AnyLightId, say: boolean): boolean => {
     if (!presenting) return false;
     if (!lightExists(id)) {
-      if (say) sayLight(`No ${LIGHT_NAMES[id]} light. Add one with Create in the Scene tab.`);
+      if (say) sayLight(`No ${lightName(id)} light. Add one with Create in the Scene tab.`);
       return false;
     }
     // A camera picked in the Scene tab would take Delete from the light.
@@ -1018,7 +1018,7 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
     pickedLamp();
     const on = lightOn(id);
     offNoted = on ? null : id;
-    if (say) sayLight(on ? `${LIGHT_NAMES[id]} light` : `${LIGHT_NAMES[id]} is off`);
+    if (say) sayLight(on ? `${lightName(id)} light` : `${lightName(id)} is off`);
     lightMarkers?.flash();
     return true;
   };
@@ -1368,7 +1368,7 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
       // A light that is off still turns (the Lighting tab shows its angles); the note says why the view does not change.
       if (presenting && offNoted !== id && !lightOn(id)) {
         offNoted = id;
-        sayLight(`${LIGHT_NAMES[id]} is off`);
+        sayLight(`${lightName(id)} is off`);
       }
       lighting.nudge(id, deltaAzimuth, deltaElevation);
       // The Render panel's azimuth/elevation rows read their values once,
@@ -1381,13 +1381,14 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
       );
     },
     pickLight: (index) => {
-      const id = LIGHT_ORDER[index];
+      const id = lightOrder(lighting)[index];
       if (id) present?.pickLight(id);
+      else if (presenting && index > 2) sayLight(`No light ${index + 1}. Add one with Create in the Scene tab.`);
     },
     // Delete or Backspace on the picked spot light: it goes, and undo brings it back.
     deletePickedSpot: () => {
       const id = pickedLight();
-      if (!presenting || !isSpotId(id) || !lighting.hasSpot(id)) return false;
+      if (!presenting || !isLocalLight(id) || !lighting.hasSpot(id)) return false;
       lighting.removeSpot(id);
       setPickedLight('key');
       announceLightsChanged();
@@ -2150,7 +2151,7 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
     refreshReadout();
   };
   scenePanel.onSolo = (on) => setSolo(on);
-  // Present's Scene tab: the lights, picked by the one function the keys 1 to 5 use.
+  // Present's Scene tab: the lights, picked by the one function the keys 1 to 9 use.
   scenePanel.bindBackground(viewer);
   scenePanel.bindLights({ lighting: () => lighting, pick: (id) => void present?.pickLight(id) });
   // The Model panel's Merge (under Remesh) is the Edit menu's, and greys

@@ -1815,7 +1815,7 @@ export class Viewer {
     this.renderer.render = (scene, camera) => {
       const id = this.lighting.shadowIdOf(camera);
       if (id) {
-        this.shadowRenders[id]++;
+        this.shadowRenders[id] = (this.shadowRenders[id] ?? 0) + 1;
         // The light's shadow material is the scene's override during its
         // pass (three keeps it privately): kept for refreshShadowPasses.
         const m = (scene as Scene).overrideMaterial as (Material & { isShadowPassMaterial?: boolean }) | null;

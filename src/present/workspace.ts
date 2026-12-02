@@ -35,7 +35,7 @@ import { ProjectPanel } from './ProjectPanel';
 import { OutputSections } from './OutputPanel';
 import { FramesPanel } from './FramesPanel';
 import { SceneLightsPanel } from './SceneLightsPanel';
-import { isSpotId, pickedLight, setPickedLight } from '../ui/presentLights';
+import { isLocalLight, pickedLight, setPickedLight } from '../ui/presentLights';
 import { mountScaleBanner } from './setScale';
 import {
   FramesSource,
@@ -412,7 +412,7 @@ export async function mountWorkspace(opts: WorkspaceOptions): Promise<Viewer | n
     if (t?.closest?.('input, textarea, select, [contenteditable="true"]')) return;
     const lighting = viewer()?.lighting;
     const id = pickedLight();
-    if (!lighting || !isSpotId(id) || !lighting.hasSpot(id)) return;
+    if (!lighting || !isLocalLight(id) || !lighting.hasSpot(id)) return;
     lighting.removeSpot(id);
     setPickedLight('key');
     window.dispatchEvent(new Event('bozzetto:lights-changed'));
