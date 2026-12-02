@@ -279,7 +279,9 @@ export const suites = {
         const v = window.__bozzetto;
         const b = v.subjectBoundsNow();
         const c = b.getCenter(b.min.clone());
-        c.x -= (b.max.x - b.min.x) * 0.15;
+        // On the sphere, well away from the aim ring at its middle and from the lamp.
+        c.x -= (b.max.x - b.min.x) * 0.28;
+        c.y -= (b.max.x - b.min.x) * 0.15;
         const p = c.project(v.camera);
         const r = v.captureCanvas.getBoundingClientRect();
         return [r.left + (p.x * 0.5 + 0.5) * r.width, r.top + (-p.y * 0.5 + 0.5) * r.height];
