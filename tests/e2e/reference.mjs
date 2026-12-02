@@ -2055,12 +2055,15 @@ export const suites = {
     t.ok(!isRed(corner) && !isBlue(corner), `the unturned box's corner is no longer the picture (${JSON.stringify(corner)})`);
     // The turned edge is smooth: along the left edge some pixels are part picture, part background.
     let partial = 0;
+    const seenEdge = [];
     for (let n = 0; n < 12; n++) {
       const [x, y] = turnPt(p, -hw, -hh * 0.6 + (hh * 1.2 * n) / 11);
-      const c = await sample(page, x, y);
+      // A readback takes the pixel whose centre is half a pixel down and right of the point: aim half a pixel up and left of the edge.
+      const c = await sample(page, x - 0.5, y - 0.5);
+      seenEdge.push(c[0]);
       if (c[0] > 55 && c[0] < 165 && c[1] < 120) partial++;
     }
-    t.ok(partial >= 4, `a turned edge is smoothed, not stepped: ${partial} of 12 edge pixels are in between`);
+    t.ok(partial >= 4, `a turned edge is smoothed, not stepped: ${partial} of 12 edge pixels are in between (reds ${seenEdge.join(',')})`);
     await shot(page, 'rotate-30');
 
     // The row of buttons stays level and clear of the turned picture.
