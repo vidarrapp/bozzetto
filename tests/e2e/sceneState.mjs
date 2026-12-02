@@ -392,7 +392,7 @@ export const suites = {
       const hist = () => q.evaluate(() => { const m = window.__sculpt.session.getStateManager(); return { undos: m._undos.length, redos: m._redos.length, at: m._curUndoIndex, arm: !!window.__armature, row: !!document.querySelector('.panel--scene [data-role="armature-row"]') }; });
       const before = await hist();
       await q.evaluate(() => window.__sculpt.session.getStateManager().redo());
-      await q.waitForFunction(() => !document.querySelector('.panel--scene [data-role="armature-row"]') && !window.__armature, null, { timeout: 10_000 }).catch(async () => t.ok(false, `Redo did not take it out (${show(before)} then ${show(await hist())})`));
+      await q.waitForFunction(() => !document.querySelector('.panel--scene [data-role="armature-row"]') && !window.__armature, null, { timeout: 10_000 }).catch(async () => t.ok(false, `Redo did not take it out (${show(before)} then ${show(await hist())}; slot ${await q.evaluate(() => { const a = window.__sculpt.armature; const was = !!document.querySelector('.panel--scene [data-role="armature-row"]'); window.__sculpt.scenePanel.refresh(); return JSON.stringify({ present: a.present(), pending: a.pending(), rowBefore: was, rowAfterRefresh: !!document.querySelector('.panel--scene [data-role="armature-row"]') }); })})`));
       t.eq(await armatureRec(q), null, 'Redo takes it out again, record and all');
       await q.evaluate(() => window.__sculpt.session.getStateManager().undo());
       await q.waitForFunction(() => !!window.__armature && !!document.querySelector('.panel--scene [data-role="armature-row"]'), null, { timeout: 60_000 });

@@ -461,6 +461,9 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
     scenePanel?.refresh();
     studio.material.refreshSurface();
     viewer.invalidate();
+    // A load of the armature's that was finishing as it went (Undo, then Redo at once) repaints the list
+    // after this: once more when it has settled, so the row is never left behind.
+    window.setTimeout(() => scenePanel?.refresh(), 0);
     return true;
   };
   /**
