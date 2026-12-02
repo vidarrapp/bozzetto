@@ -144,6 +144,30 @@ export const suites = {
       return window.__sculpt.library.materialFor(window.__sculpt.session.getMesh()).roughness;
     });
     t.near(rough, 0.8, 1e-6, 'the Roughness slider changes the active object\'s roughness');
+    // Present shows the same Surface section, and it edits the same material.
+    await page.evaluate(() => window.__sculpt.present.enter());
+    await settle(page, 300);
+    const inPresent = await sectionsOf(page, 'panel--material');
+    t.ok((inPresent.Surface ?? []).join(',').startsWith('Material,Albedo,Roughness,Metalness,Clear coat,Subsurface'), `in Present the Material panel has the same Surface section (${JSON.stringify(inPresent.Surface)})`);
+    const roughP = await page.evaluate(() => {
+      const row = [...document.querySelectorAll('.panel--material label.compact')].find((l) => l.firstElementChild?.textContent === 'Roughness' && l.offsetParent !== null);
+      const input = row?.querySelector('input[type=range]');
+      if (!input) return null;
+      input.value = '0.3';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+      return window.__sculpt.library.materialFor(window.__sculpt.session.getMesh()).roughness;
+    });
+    t.near(roughP ?? -1, 0.3, 1e-6, 'and its Roughness slider changes the material there too');
+    await page.evaluate(() => window.__sculpt.present.leave());
+    await settle(page, 300);
+    await page.evaluate(() => {
+      const row = [...document.querySelectorAll('.panel--material label.compact')].find((l) => l.firstElementChild?.textContent === 'Roughness');
+      const input = row.querySelector('input[type=range]');
+      input.value = '0.8';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    });
     // The material the Scene panel and the file keep is the same one.
     const kept = await page.evaluate(() => {
       const { library } = window.__sculpt;

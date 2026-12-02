@@ -231,7 +231,28 @@ no separate touch density. An earlier draft of this spec had one, with
   (beginCapture, beginStills, renderForReadback), so no saved image, turntable
   or thumbnail holds them. A press (any pointer) within 28 px of a lamp that
   the subject's bounds do not hide picks that spot and drags it as hold-L does,
-  0.5 degrees a pixel, round its aim at its distance; the aim stays. A spot's
+  0.5 degrees a pixel, round its aim at its distance; the aim stays.
+  **Light handles** (src/sculpt/ui/LightHandles.ts) are drawn for the picked light
+  in Present, when it is on and L is not held, on their own 2D canvas like the
+  markers (no render pass, no shader, in no saved picture): a spot has three
+  arrows at its lamp along its own X, Y and Z (the Lighting tab's axes, turned by
+  Rotate rig; one seen end on is left out) and a ring with a cross at its aim; Key,
+  Fill and Rim have their marker, ringed. Each is a 44 px target (the arrow's
+  whole length). A press on one is the input shell's first call in Present, ahead
+  of the lamp and the view, whatever the pointer and with the camera locked: an
+  arrow moves the lamp along its axis only (the nearest point of the axis to the
+  pointer's ray), the ring moves the aim in the plane across the view, a marker
+  turns the light so that its direction from the model's centre is toward the pen
+  (the sphere the markers sit on; elevation held to -20..90 as hold-L holds it).
+  The one being dragged is orange, the rest `--bz-text`. A drag is one undo step
+  (StateCustom, with Ctrl+Z and Ctrl+Shift+Z answering in Present), the Lighting
+  tab follows about every 120 ms and after, and the look is stored as a slider
+  change is. A double-tap on a handle or a lamp does not set focus.
+  **Double-tap to focus** (Viewer.tapToFocus) is on in Present (it is off in
+  Sculpt, where two dabs are strokes): a double-tap or double-click on the model
+  sets the depth of field's focus point and turns it on, and the Camera tab's
+  focus row follows. Cameras keep place, target, lens and projection, not focus,
+  so the focus is the look's. A spot's
   shadow goes through the same tier (a map of 1024 on high and medium, none on
   low, where the Casts shadow row says so), softness, bias and blur samples as
   the others', and its map is drawn only when something it sees changes: the

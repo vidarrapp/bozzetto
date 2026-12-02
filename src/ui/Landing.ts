@@ -209,7 +209,7 @@ function openCreateChooser(savesTo: string | null, owner: boolean): void {
       <div class="create-choices">
         <button type="button" class="create-choice create-choice--recommended" data-kind="sculpt">
           <span class="create-choice__title">New scene</span>
-          <span class="create-choice__hint">A sphere of clay, brushes and paint.</span>
+          <span class="create-choice__hint">Sculpt and paint, starting from a shape or a base mesh.</span>
         </button>
         <button type="button" class="create-choice" data-kind="armature">
           <span class="create-choice__title">New armature</span>

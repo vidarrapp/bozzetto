@@ -1,4 +1,4 @@
-import { HalfFloatType, Matrix4, Vector2, type PerspectiveCamera, type Texture } from 'three';
+import { HalfFloatType, Matrix4, PerspectiveCamera, Vector2, type Texture } from 'three';
 import { NodeMaterial, QuadMesh, RenderTarget, RendererUtils, TempNode, type NodeBuilder, type NodeFrame } from 'three/webgpu';
 import { NodeUpdateType, context, dot, equirectUV, exp, float, floor, fract, max, mix, normalize, pow, screenCoordinate, screenUV, sin, texture as tslTexture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
 
@@ -84,11 +84,18 @@ export class BackgroundPlateNode extends TempNode {
   private holding = false;
   private readonly _m = new Matrix4();
   private readonly _bg = new Matrix4();
+  /** The lens the picture is drawn through when the view's own is not fit for it (orthographic). */
+  private readonly _lens = new PerspectiveCamera();
 
+  /**
+   * `lensFov`: a field of view to draw the picture through instead of the camera's, or null for the camera's own.
+   * Orthographic is a very long lens, which would show a few texels of the map spread over the whole view.
+   */
   constructor(
     private readonly camera: PerspectiveCamera,
     private readonly source: () => PlateSource | null,
     placeholder: Texture,
+    private readonly lensFov: () => number | null = () => null,
   ) {
     super('vec4');
     this.updateBeforeType = NodeUpdateType.FRAME;
@@ -133,7 +140,14 @@ export class BackgroundPlateNode extends TempNode {
     const w = Math.max(1, size.width);
     const h = Math.max(1, size.height);
 
-    this.invProj.value.copy(this.camera.projectionMatrixInverse);
+    const fov = this.lensFov();
+    if (fov === null) this.invProj.value.copy(this.camera.projectionMatrixInverse);
+    else {
+      this._lens.fov = fov;
+      this._lens.aspect = this.camera.aspect;
+      this._lens.updateProjectionMatrix();
+      this.invProj.value.copy(this._lens.projectionMatrixInverse);
+    }
     // View ray to world, then into the map the way the scene's background rotation turns it.
     this._bg.makeRotationY(src.rotationY).transpose();
     this._m.extractRotation(this.camera.matrixWorld);

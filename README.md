@@ -176,11 +176,17 @@ The size and strength keys, symmetry, the mask, undo and redo, subdivision and t
 | `G` | Cycle the ground |
 | `L`, held while dragging | Move the key light (in Present, the light picked with `1`, `2` or `3`) |
 | `1`, `2`, `3` in Present | Pick the key, fill or rim light for `L` |
+| Drag a light's handle in Present | Move the picked light; `Ctrl+Z` undoes it |
 
 ## Changelog
 
 ### Unreleased
 
+- The gallery's New scene choice now reads "Sculpt and paint, starting from a shape or a base mesh."
+- **The full Material panel in Present.** Present's Material tab has the same Surface section as Sculpt and Paint (the material, Albedo, Roughness, Metalness, Clear coat and Subsurface), so you can tune the material while you light and frame.
+- **The HDRI background in orthographic.** It is drawn through the lens you had before switching, looking the same way, so it looks as it does in perspective instead of a few blurry pixels of the picture spread over the view.
+- **Move a light by grabbing it in Present.** The picked light shows handles in the view. A spot has three arrows at its lamp, each moving the lamp along one axis, and a ring at its aim point that drags the aim; the cone follows as you drag. Key, Fill and Rim show their marker with a ring, and dragging it turns the light round the model, the marker following the pen. Each drag is one undo step (**Ctrl+Z** now works in Present), the Lighting tab follows, and a locked camera does not stop it. They are never in a saved image.
+- **Double-tap to focus in Present.** A double-tap (double-click with a mouse) on the model sets the depth of field's focus there, as in the viewer. It does nothing on a light's handle or lamp, and Sculpt still ignores it. A camera keeps its place and lens, not its focus, so the focus stays part of the look.
 - **Present's panels.** At the left, Scene, Camera and Lighting; at the right, Material, Reference and Render (the Present workspace for a project: Frames, Project, Material, Render). Output is gone: Render starts with Save image, the turntable and the reel, then Tone and Ambient occlusion.
 - **A Scene tab in Present.** It lists the lights (Key, Fill, Rim and any spot lights, each with an eye) and the cameras; a tap on a light picks it, the same pick as the keys 1 to 5. Objects show greyed. Create there makes a spot light or a camera, and Delete takes a picked spot light or camera out; undo brings it back.
 - **Lighting shows one light.** The Lighting tab keeps the rig, shadows and environment at the top and shows the rows of the picked light under its name. Add spot light is gone from it (Create does it).

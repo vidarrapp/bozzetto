@@ -2255,18 +2255,15 @@ export class Viewer {
   focusAtPointer(clientX: number, clientY: number): boolean {
     if (!this.dofAvailable()) return false;
     const rect = this.renderer.domElement.getBoundingClientRect();
-    this.pickNdc.set(
-      ((clientX - rect.left) / rect.width) * 2 - 1,
-      -((clientY - rect.top) / rect.height) * 2 + 1,
-    );
-    this.picker.setFromCamera(this.pickNdc, this.camera);
-    const hit = this.picker.intersectObject(this.display, false)[0];
+    // The surface under the pointer as an editor reads it (Sculpt's own meshes), else the viewer's own.
+    const hit = this.surfaceUnder({ x: clientX, y: clientY });
     if (!hit) return false;
-    this.dofFocusPoint = hit.point.clone();
+    this.dofFocusPoint = hit.clone();
     this.invalidate();
     if (!this.dofEnabled) this.setDoF({ enabled: true });
     this.updateDofFocus(); // apply this frame, not next
     this.flashReticle(clientX - rect.left, clientY - rect.top);
+    this.onDofChange?.(); // the Camera tab's focus row follows
     return true;
   }
 
@@ -3447,7 +3444,9 @@ export class Viewer {
     // missing of them. The pass's colour is premultiplied (cleared to nothing, blended over it), so
     // the model's edge is its own colour and its own coverage, with no background in it to blur.
     const sceneColour = scenePass.getTextureNode('output');
-    const plate = new BackgroundPlateNode(this.camera, () => this.environment.plate(), placeholderTexture());
+    const plate = new BackgroundPlateNode(this.camera, () => this.environment.plate(), placeholderTexture(), () =>
+      this.orthographic ? (360 / Math.PI) * Math.atan(this.camera.getFilmHeight() / (2 * this.focalLength)) : null,
+    );
     this.plateNode = plate;
     const colour = (sceneColour as unknown as ReturnType<typeof vec4>).add(
       (plate as unknown as ReturnType<typeof vec4>).mul(float(1).sub((sceneColour as unknown as { a: ReturnType<typeof float> }).a)),
@@ -4469,6 +4468,8 @@ export class Viewer {
    */
   /** Sculpt mode turns the double-tap focus off: two quick dabs are strokes. */
   tapToFocus = true;
+  /** A double-tap here is not a focus request (Present: on a light's handle or a lamp). */
+  tapFocusVeto: ((clientX: number, clientY: number) => boolean) | null = null;
 
   private readonly onTapEnd = (e: PointerEvent): void => {
     this.activeTouches.delete(e.pointerId);
@@ -4490,6 +4491,7 @@ export class Viewer {
       dx * dx + dy * dy <= DOUBLE_TAP_DIST * DOUBLE_TAP_DIST;
     if (isDouble) {
       this.lastTapTime = -1; // consume — a third tap starts fresh
+      if (this.tapFocusVeto?.(this.tapStartX, this.tapStartY)) return;
       e.preventDefault(); // suppress the synthesised click / double-tap zoom
       if (this.focusAtPointer(this.tapStartX, this.tapStartY)) {
         navigator.vibrate?.(15); // haptic confirm where supported (ignored on iOS)
