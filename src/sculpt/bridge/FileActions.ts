@@ -261,6 +261,8 @@ export class FileActions {
   async newScene(opts: { sphere?: boolean } = {}): Promise<void> {
     this.session.newScene(opts);
     this.generation++;
+    // The armature of the scene before goes with it, without waiting for the autosave's record to be cleared.
+    this.hooks.onSceneReplaced?.(false);
     // A new scene is nobody's project: saving it must not overwrite one.
     // Nor is the old one's unsent copy its own; that stays on the shelf.
     this.setLink(null);
@@ -270,8 +272,6 @@ export class FileActions {
     this.hooks.onSceneClean();
     await this.hooks.onNewScene?.();
     this.hooks.adoptReferences?.(undefined);
-    // After the scene's own record is cleared: the armature's clear queues behind it, not before.
-    this.hooks.onSceneReplaced?.(false);
   }
 
   /** Whether the scene has no objects (the last one deleted): nothing to save. */

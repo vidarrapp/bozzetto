@@ -440,7 +440,8 @@ export const suites = {
       await q.click('.bz-ask-yes');
       await q.waitForFunction(() => !window.__armature, null, { timeout: 10_000 }).catch(() => undefined);
       await q.waitForTimeout(500);
-      t.ok(!(await q.evaluate(() => !!window.__armature)) && (await armatureGone(q)) && !(await hasRow(q)), 'File > New scene: the new scene has no armature, loaded or kept');
+      const afterNew = { loaded: await q.evaluate(() => !!window.__armature), gone: await armatureGone(q), row: await hasRow(q), objects: (await scene(q)).objects };
+      t.ok(!afterNew.loaded && afterNew.gone && !afterNew.row, `File > New scene: the new scene has no armature, loaded or kept (${show(afterNew)})`);
       // Create > New scene, from the gallery.
       await openSculpt(q, base);
       await goKey(q, 'Armature');
