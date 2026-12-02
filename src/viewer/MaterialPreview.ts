@@ -420,7 +420,12 @@ export class MaterialPreview {
     const bytes = (await renderer.readRenderTargetPixelsAsync(t.out, 0, 0, job.size, job.size)) as Uint8Array;
     this.drawn++;
     const data = new Uint8ClampedArray(job.size * job.size * 4);
-    data.set(bytes.subarray(0, data.length));
+    // A WebGPU readback pads each row to 256 bytes; the WebGL one is packed.
+    const rowBytes = job.size * 4;
+    const stride = Math.ceil(rowBytes / 256) * 256;
+    if (bytes.length >= stride * (job.size - 1) + rowBytes && stride !== rowBytes) {
+      for (let y = 0; y < job.size; y++) data.set(bytes.subarray(y * stride, y * stride + rowBytes), y * rowBytes);
+    } else data.set(bytes.subarray(0, data.length));
     // The WebGL backend reads the bottom row first; the WebGPU one the top row first, as a picture is kept.
     if ((renderer.backend as { isWebGLBackend?: boolean }).isWebGLBackend) flipRows(data, job.size, job.size);
     return { width: job.size, height: job.size, data };

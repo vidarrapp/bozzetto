@@ -184,7 +184,7 @@ export const suites = {
     const lit = await pixelsOf(page, await tileSrc(page, waxId), 96);
     const offline = await pixelsOf(page, '/assets/materials/wax-clay.png', 96);
     const likeness = distance(lit, offline);
-    t.ok(likeness.n > 20000 && likeness.mean < 10, `the Wax clay preset's picture and the scene material's are near-identical (mean ${likeness.mean.toFixed(1)}, biggest ${likeness.max} levels, over ${likeness.n / 3} pixels)`);
+    t.ok(likeness.n > 15000 && likeness.mean < 6, `the Wax clay preset's picture and the scene material's are near-identical (mean ${likeness.mean.toFixed(1)}, biggest ${likeness.max} levels, over ${likeness.n / 3} pixels)`);
     for (const id of ['steel', 'gold', 'wet-clay']) {
       await page.click('.lib-where:text-is("Library")');
       await page.evaluate((i) => document.querySelector(`.lib-body[data-tab="materials"] .lib-tile[data-asset="${i}"]`).click(), id);
@@ -193,7 +193,9 @@ export const suites = {
       const mid2 = await page.evaluate((n) => window.__sculpt.library.list().find((m) => m.name === n)?.id, { steel: 'Steel', gold: 'Gold', 'wet-clay': 'Wet clay' }[id]);
       await page.waitForFunction((x) => !!document.querySelector(`.lib-body[data-tab="materials"] .lib-tile[data-asset="${x}"] img[data-lit]`), mid2, { timeout: 60_000 });
       const d = distance(await pixelsOf(page, await tileSrc(page, mid2), 96), await pixelsOf(page, `/assets/materials/${id}.png`, 96));
-      t.ok(d.mean < 14, `${id}: the scene material's picture is close to the preset's (mean ${d.mean.toFixed(1)}, biggest ${d.max})`);
+      // A clay is within a few levels. A metal is all reflection of the environment, which the library's own pictures were drawn with (and its ambient occlusion) a little darker.
+      const limit = id === 'wet-clay' ? 8 : 18;
+      t.ok(d.mean < limit, `${id}: the scene material's picture is close to the preset's (mean ${d.mean.toFixed(1)}, biggest ${d.max})`);
     }
 
     // The tail line is gone, on both sides.

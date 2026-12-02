@@ -123,7 +123,6 @@ abstract class TileView implements LibraryView {
     root.className = `lib-pics lib-pics--${this.tab}`;
     root.dataset.pics = this.tab;
     this.root = root;
-    this.pictureViewer()?.preview.hold(this);
     for (const g of this.groups()) {
       const box = document.createElement('section');
       box.className = 'lib-group';
@@ -219,6 +218,25 @@ abstract class TileView implements LibraryView {
 
   /** The last picture shown for each scene material (by id): it stands in while the new one is drawn. */
   private readonly lastPicture = new Map<string, string>();
+  /** Whether this tab keeps the previewer's targets: only while its tiles are on screen (the window open and this tab in front). */
+  private held = false;
+
+  private onScreen(): boolean {
+    return !!this.root && this.root.isConnected && this.root.offsetParent !== null;
+  }
+
+  /** Hold the previewer while the tab shows and let it go when it does not; a tab that comes into view draws its pictures. */
+  private syncShown(): void {
+    const viewer = this.pictureViewer();
+    if (!viewer) return;
+    const on = this.onScreen();
+    if (on === this.held) return;
+    this.held = on;
+    if (on) {
+      viewer.preview.hold(this);
+      this.refresh();
+    } else viewer.preview.unhold(this);
+  }
   private readonly pictureTimers = new Map<string, number>();
 
   /**
@@ -251,11 +269,14 @@ abstract class TileView implements LibraryView {
     }
     const before = this.lastPicture.get(item.id);
     if (before) show(before);
+    // Pictures are drawn while the tiles are on screen; a tab that comes into view asks again (syncShown).
+    if (!this.onScreen()) return;
     window.clearTimeout(this.pictureTimers.get(item.id));
     this.pictureTimers.set(
       item.id,
       window.setTimeout(() => {
         this.pictureTimers.delete(item.id);
+        if (!this.onScreen()) return;
         void bakePicture(viewer, m).then((url) => {
           if (url && this.root) show(url);
         });
@@ -329,6 +350,7 @@ abstract class TileView implements LibraryView {
 
   /** The marks: the one in use, and the ones coming. */
   protected paint(): void {
+    this.syncShown();
     const sig = this.watch();
     if (sig !== this.watched) {
       this.watched = sig;
@@ -365,7 +387,8 @@ abstract class TileView implements LibraryView {
     this.lastPicture.clear();
     this.off?.();
     this.off = null;
-    this.pictureViewer()?.preview.unhold(this);
+    if (this.held) this.pictureViewer()?.preview.unhold(this);
+    this.held = false;
     this.root?.remove();
     this.root = null;
     this.tiles.length = 0;
