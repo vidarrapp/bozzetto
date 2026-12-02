@@ -959,6 +959,9 @@ class RenderPanel extends LookPanel {
         unit: ' px',
       }),
     );
+    cavityRows.appendChild(
+      compactRange('Softness', 0, 1, 0.05, cav.softness, (v) => this.viewer.setSculptAO({ softness: v }), { limits: FRACTION }),
+    );
     sec.appendChild(cavityRows);
     show(modeSel.value);
   }

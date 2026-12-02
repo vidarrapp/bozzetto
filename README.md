@@ -179,6 +179,10 @@ The size and strength keys, symmetry, the mask, undo and redo, subdivision and t
 
 ## Changelog
 
+### Unreleased
+
+- **Softness for the cavity.** A new row under Radius, from 0 to 1, makes the cavity shading itself softer: smoother gradients across a crease and fewer speckles, while a crease still reads where it is. At 0 it looks as it did, so a saved look without it is unchanged. Strength now starts at STRENGTH_DEFAULT and Softness at SOFT_DEFAULT; a saved look keeps its own values.
+
 ### v0.7.36
 
 - **Clear coat and subsurface on a material.** The Material panel's Surface section has **Clear coat** and **Coat roughness** for a thin glossy layer, and **Subsurface** and **Subsurface colour** for a soft, warm look on skin and wax: the light wraps a little past the edge of the lit side. Each object keeps its own, saved with its material. At 0 nothing changes, and a scene from before looks as it did. The wax and plasteline presets have some subsurface, and wet clay, porcelain and plastic some clear coat.

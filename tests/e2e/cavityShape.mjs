@@ -13,7 +13,9 @@
 //     background (no halo), the cube itself;
 //   - a smooth sphere and a flat-shaded low-poly one show no darkening;
 //   - two cubes meeting at a right angle darken the inner corner;
-//   - strength 0 is the cavity off; moving the sliders builds nothing.
+//   - strength 0 is the cavity off; moving the sliders builds nothing;
+//   - Softness smooths the shading (smaller steps from pixel to pixel across a groove) with the crease
+//     still darkest in the middle, and brings no halo at an edge; a look saved without it loads with 0.
 import { openSculpt } from './lib.mjs';
 
 const frames = (page, n = 2) => page.evaluate((k) => window.__bozzetto.whenFramesDrawn(k), n);
@@ -118,11 +120,11 @@ export const view = (page, dist, at = [0, 0, 0]) =>
  * The picture at `ratio` device pixels to the CSS pixel, from the viewer's own capture, with the
  * cavity at `strength` and `radius`: its luminance (0 to 255) and size.
  */
-const shot = (page, { strength, radius = 8, ratio = 1 }) =>
+const shot = (page, { strength, radius = 8, ratio = 1, softness = 0 }) =>
   page.evaluate(
-    async ([s, r, k]) => {
+    async ([s, r, k, f]) => {
       const v = window.__bozzetto;
-      v.setSculptAO({ strength: s, radius: r });
+      v.setSculptAO({ strength: s, radius: r, softness: f });
       await v.whenFramesDrawn(2);
       const { width, height } = v.beginStills(k);
       try {
@@ -139,7 +141,7 @@ const shot = (page, { strength, radius = 8, ratio = 1 }) =>
         v.endStills();
       }
     },
-    [strength, radius, ratio],
+    [strength, radius, ratio, softness],
   );
 
 /**
@@ -179,6 +181,26 @@ const pair = async (page, opts = {}) => {
   return darkening(off, on);
 };
 
+/**
+ * How rough the darkening is: the mean step between neighbouring pixels of (off - on), over the
+ * picture, as a share of the mean darkening where there is any; and the share each pixel of the
+ * middle column lost, for a profile across the groove.
+ */
+const roughness = (off, on) => {
+  const { width: w, height: h } = off;
+  const d = new Float32Array(w * h);
+  let total = 0;
+  for (let i = 0; i < d.length; i++) {
+    d[i] = Math.max(0, off.lum[i] - on.lum[i]);
+    total += d[i];
+  }
+  let steps = 0;
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) steps += Math.abs(d[y * w + x] - d[y * w + x - 1]) + Math.abs(d[y * w + x] - d[(y - 1) * w + x]);
+  const profile = [];
+  for (let y = 0; y < h; y++) profile.push(off.lum[y * w + (w >> 1)] > 40 ? d[y * w + (w >> 1)] / off.lum[y * w + (w >> 1)] : 0);
+  return { rough: total > 0 ? steps / total : Infinity, total, profile };
+};
+
 const setup = async (page, base) => {
   await page.setViewportSize({ width: 900, height: 600 });
   await openSculpt(page, base);
@@ -209,6 +231,30 @@ export const suites = {
     t.ok(x1.mean > 0 && x2.mean / x1.mean < 2 && x1.mean / x2.mean < 2, `and in a capture at twice the image size (${(x1.mean * 100).toFixed(0)}% at 1x, ${(x2.mean * 100).toFixed(0)}% at 2x on average, peaks ${(x1.max * 100).toFixed(0)}% and ${(x2.max * 100).toFixed(0)}%)`);
     await page.evaluate(() => window.__cav.clear());
 
+    // Softness: the same groove at 0 and at 1. Smoother steps from pixel to pixel, the middle still the darkest, and 0 is the cavity as it was.
+    await view(page, 0.35);
+    await page.evaluate(() => window.__cav.sphere([0, 0, 0], 0.125, { depth: 0.003, width: 0.015 }));
+    await frames(page);
+    const flat = await shot(page, { strength: 0 });
+    const hard = roughness(flat, await shot(page, { strength: 1, softness: 0 }));
+    const soft = roughness(flat, await shot(page, { strength: 1, softness: 1 }));
+    t.ok(hard.total > 0 && soft.total > 0 && soft.rough < hard.rough * 0.85, `Softness 1 steps less from pixel to pixel across a groove (${soft.rough.toFixed(2)} against ${hard.rough.toFixed(2)} at 0)`);
+    const mid = soft.profile.length >> 1;
+    const around = (p, lo, hi) => {
+      let m = 0;
+      for (let y = mid + lo; y <= mid + hi; y++) m = Math.max(m, p[y]);
+      return m;
+    };
+    const centreLoss = around(soft.profile, -4, 4);
+    const flankLoss = (around(soft.profile, -60, -40) + around(soft.profile, 40, 60)) / 2;
+    t.ok(centreLoss > 0.05 && centreLoss > flankLoss * 2, `at Softness 1 the groove is still darkest in the middle (${(centreLoss * 100).toFixed(0)}% against ${(flankLoss * 100).toFixed(0)}% on its flanks)`);
+    const again0 = await shot(page, { strength: 1, softness: 0 });
+    const was0 = await shot(page, { strength: 1, softness: 0, radius: 8 });
+    let same0 = 0;
+    for (let i = 0; i < again0.lum.length; i++) same0 = Math.max(same0, Math.abs(again0.lum[i] - was0.lum[i]));
+    t.ok(same0 === 0, `Softness 0 draws the same twice (${same0} levels)`);
+    await page.evaluate(() => window.__cav.clear());
+
     // A smooth sphere, and a flat-shaded low-poly one: no darkening (the model well inside the picture).
     await view(page, 1);
     await page.evaluate(() => window.__cav.sphere([0, 0, 0], 0.125));
@@ -233,6 +279,16 @@ export const suites = {
     await frames(page);
     const front = await pair(page);
     t.ok(front.peak > 100 && front.frac < 0.02 && front.abs <= 5, `a cube in front of a sphere leaves the sphere undarkened along its silhouette, and no halo at the model's edge (${(front.max * 100).toFixed(1)}%, at ${front.where})`);
+    await page.evaluate(() => window.__cav.clear());
+
+    await page.evaluate(() => {
+      window.__cav.sphere([0, 0, 0], 0.125);
+      window.__cav.cube([0.04, 0.02, 0.2], 0.04);
+    });
+    await view(page, 1);
+    await frames(page);
+    const softFront = await pair(page, { softness: 1 });
+    t.ok(softFront.peak > 100 && softFront.frac < 0.02 && softFront.abs <= 5, `at Softness 1 too, no darkening along the silhouette of a cube in front, or round the model's edge (${(softFront.max * 100).toFixed(1)}%, at ${softFront.where})`);
     await page.evaluate(() => window.__cav.clear());
 
     // Two cubes meeting at a right angle: B stands beside A and a cube's depth nearer, so its side wall meets A's front face in an inner corner.
@@ -263,12 +319,24 @@ export const suites = {
     t.ok(diff <= 1, `strength 0 draws the same at any radius: the cavity off (${diff} levels)`);
     await shot(page, { strength: 2, radius: 8 });
     const c0 = await page.evaluate(() => window.__bozzetto.renderCounters());
-    for (const [s, r] of [[1, 5], [0.4, 12], [2, 2], [0, 8], [0.9, 8]]) {
-      await page.evaluate(([a, b]) => window.__bozzetto.setSculptAO({ strength: a, radius: b }), [s, r]);
+    for (const [s, r, f] of [[1, 5, 0.2], [0.4, 12, 1], [2, 2, 0], [0, 8, 0.5], [0.9, 8, 0.3]]) {
+      await page.evaluate(([a, b, c]) => window.__bozzetto.setSculptAO({ strength: a, radius: b, softness: c }), [s, r, f]);
       await frames(page);
     }
     const c1 = await page.evaluate(() => window.__bozzetto.renderCounters());
-    t.ok(c1.nodeBuilds === c0.nodeBuilds && c1.programs === c0.programs && c1.pipelines === c0.pipelines, `moving Strength and Radius builds nothing (${JSON.stringify(c0)} then ${JSON.stringify(c1)})`);
+    t.ok(c1.nodeBuilds === c0.nodeBuilds && c1.programs === c0.programs && c1.pipelines === c0.pipelines, `moving Strength, Radius and Softness builds nothing (${JSON.stringify(c0)} then ${JSON.stringify(c1)})`);
     void off;
+
+    // A look saved without Softness loads with 0, one with it keeps it.
+    const loaded = await page.evaluate(async () => {
+      const v = window.__bozzetto;
+      v.setSculptAO({ softness: 0.7 });
+      await v.applyLook({ sculptAO: { strength: 0.6, radius: 5 } });
+      const old = v.getSculptAO();
+      await v.applyLook({ sculptAO: { strength: 0.6, radius: 5, softness: 0.4 } });
+      return { old, now: v.getSculptAO(), saved: v.getLook().sculptAO };
+    });
+    t.ok(loaded.old.softness === 0 && loaded.old.strength === 0.6 && loaded.old.radius === 5, `a look saved without Softness loads with 0 (${JSON.stringify(loaded.old)})`);
+    t.ok(loaded.now.softness === 0.4 && loaded.saved.softness === 0.4, `a look with Softness keeps it, and saves it (${JSON.stringify(loaded.saved)})`);
   },
 };
