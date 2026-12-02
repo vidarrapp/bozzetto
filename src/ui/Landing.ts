@@ -792,7 +792,8 @@ function sceneCard(p: ProjectSummary, opts: { owner: boolean; ask: string | null
   const paintBadges = (): void => {
     thumb.href = isNewer() ? '/?sculpt=1' : sceneHref(p);
     setBadges(badges, ['Scene', ...kindBadges(p), ...(isNewer() ? ['In progress'] : [])]);
-    newerLine.hidden = !isNewer();
+    if (isNewer()) card.querySelector<HTMLElement>('.card__body')!.appendChild(newerLine);
+    else newerLine.remove();
   };
   paintBadges();
   const title = card.querySelector<HTMLElement>('.card__title')!;
@@ -801,7 +802,6 @@ function sceneCard(p: ProjectSummary, opts: { owner: boolean; ask: string | null
     ? `${p.scene.objects} object${p.scene.objects === 1 ? '' : 's'} · ` +
       `${p.scene.tris.toLocaleString('en-US')} tris · ${mb(p.scene.bytes)} · ${ago(p.updated_at)}`
     : 'Upload did not finish';
-  card.querySelector<HTMLElement>('.card__body')!.appendChild(newerLine);
   thumb.addEventListener('click', (ev) => {
     const what = p.template ? `a copy of "${p.title}"` : `"${p.title}"`;
     openAfterAsking(
