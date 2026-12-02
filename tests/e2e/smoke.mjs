@@ -5857,7 +5857,7 @@ export const suites = {
     const dev = await devices(page);
     const empty = await emptySpot(page);
     t.ok(await openPanel(page, 'Render'), 'the Render panel opens');
-    const intensity = () => sliderRow(page, 'Render', 'Intensity');
+    const intensity = () => sliderRow(page, 'Render', 'Intensity', 1);
     let row = await intensity();
     t.ok(row && row.min === 0 && row.max === 5 && row.thumb === 3, `the key's Intensity runs 0..5 and sits at 3 (${row?.min}..${row?.max}, ${row?.thumb})`);
 
@@ -5940,7 +5940,7 @@ export const suites = {
     t.eq((await keyLight(page)).intensity, 4, 'and Enter applies what was typed');
     const viaKey = await page.evaluate(() => {
       const p = [...document.querySelectorAll('.panel')].find((el) => el.dataset.panel === 'Lighting');
-      const input = [...p.querySelectorAll('label.compact')].find((r) => r.firstElementChild?.textContent === 'Intensity').querySelector('input');
+      const input = [...p.querySelectorAll('label.compact')].filter((r) => r.firstElementChild?.textContent === 'Intensity')[1].querySelector('input');
       input.focus();
       input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
       const f = document.querySelector('.slider-field');
@@ -6250,7 +6250,7 @@ export const suites = {
   async sliderRanges(page, base, t) {
     await openSculpt(page, base, '&q=low');
     t.ok(await openPanel(page, 'Render'), 'the Render panel opens');
-    const light = await sliderRow(page, 'Render', 'Intensity');
+    const light = await sliderRow(page, 'Render', 'Intensity', 1);
     t.ok(light.min === 0 && light.max === 5 && light.step === 0.1, `a light's Intensity runs 0..5 (${light.min}..${light.max})`);
     const fresh = await page.evaluate(() => window.__bozzetto.environment.getState().intensity);
     await page.evaluate(() => {
@@ -6523,9 +6523,15 @@ export const suites = {
       const dev = await devices(owner);
       await owner.keyboard.press('3'); // Standard clay
       const [cx, cy] = await screenOf(owner, 'Sphere');
+      // Where it was left covers the middle of the view at this size: put it clear to the right of the sphere.
+      const grab = await title();
+      await owner.mouse.move(...grab);
+      await owner.mouse.down();
+      await owner.mouse.move(grab[0] + 240, grab[1], { steps: 5 });
+      await owner.mouse.up();
       const path = line([cx - 70, cy], [cx + 70, cy + 10]);
       const ends = [await probe(owner, path[0]), await probe(owner, path[path.length - 1])];
-      t.ok(ends.every((p) => p.canvas && p.hit), 'the test stroke runs over the sphere, clear of the window');
+      t.ok(ends.every((p) => p.canvas && p.hit), `the test stroke runs over the sphere, clear of the window (${JSON.stringify(ends)}, window ${showRect((await publishState(owner)).rect)}, sphere ${cx},${cy})`);
       const sum = await meshSum(owner);
       const strokes = await strokeCount(owner);
       await dev.penDrag(path);

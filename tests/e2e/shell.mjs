@@ -288,6 +288,8 @@ export const suites = {
         [(before.strip.left + before.strip.right) / 2 + 240, before.strip.bottom / 2],
       ];
       await shot(`${tag}-0-shown`);
+      // A busy page may not have styled the chrome yet, and a change before the first style is no transition: let two frames pass.
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
       await page.click('.bz-strip__hide');
       // A busy headless page may not tick the clock for a while: park the slide half way instead of racing it.
       const parked = await page.evaluate(() => {
