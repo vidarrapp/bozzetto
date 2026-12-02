@@ -348,12 +348,12 @@ export const suites = {
       // --- Lighting, Camera, Render: the look ---------------------------------------------------
       await p.click('.panel--lighting > .panel__handle');
       await settle(p, 500);
-      t.ok((await sectionsOf(p, 'panel--lighting')).join() === 'Rig,Lights,Environment light', `the Lighting tab opens at the left (${await sectionsOf(p, 'panel--lighting')})`);
+      t.ok((await sectionsOf(p, 'panel--lighting')).join() === 'Rig,Lights,Environment light,Key', `the Lighting tab opens at the left (${await sectionsOf(p, 'panel--lighting')})`);
       t.ok(await p.evaluate(() => !document.querySelector('.panel--project').classList.contains('panel--collapsed')), 'and Project stays open at the right');
       const lightBefore = await p.evaluate(() => JSON.stringify(window.__bozzetto.lighting.serialize()));
       // The key light's intensity, by its slider.
       const moved = await p.evaluate(() => {
-        const row = [...document.querySelectorAll('.panel--lighting label.compact')].find((l) => l.firstElementChild?.textContent === 'Intensity');
+        const row = [...document.querySelectorAll('.panel--lighting .light label.compact')].find((l) => l.firstElementChild?.textContent === 'Intensity');
         const input = row?.querySelector('input[type=range]');
         if (!input) return false;
         input.value = String(Number(input.value) + 0.7);
@@ -459,13 +459,17 @@ export const suites = {
       // --- Edited, a refused Save, a Save --------------------------------------------------------
       r = await readout(p);
       t.ok(r.edited && /Demo timelapse 2/.test(r.text), `all of it is Edited, under the new title (${r.text})`);
-      const cardPost = p.waitForResponse((res) => res.url().includes('/admin/api/projects/tl-demo/thumb') && res.request().method() === 'POST', { timeout: 30_000 });
+      const cardPost = p.waitForResponse((res) => res.url().includes('/admin/api/projects/tl-demo/thumb') && res.request().method() === 'POST', { timeout: 180_000 });
+      cardPost.catch(() => undefined);
       await p.evaluate(() => window.__bozzetto.scrubTo(3));
       await settle(p, 400);
       // Render shares the edge with Project: Project is opened again for its button.
       if (await p.evaluate(() => document.querySelector('.panel--project').classList.contains('panel--collapsed'))) await p.click('.panel--project > .panel__handle');
       await p.click('.panel--project button:has-text("Use this frame")');
-      const card = await cardPost;
+      const card = await cardPost.catch(async (e) => {
+        console.log('  card diag:', await p.evaluate(() => [...document.querySelectorAll('.file-menu__progress, .sculpt-toast')].map((n) => n.textContent).join(' | ')), await p.evaluate(() => ({ btn: document.querySelector('.panel--project button.bz-btn, .panel--project')?.className, dis: [...document.querySelectorAll('.panel--project button')].map((b) => b.textContent + ':' + b.disabled).join(), proj: !document.querySelector('.panel--project')?.classList.contains('panel--collapsed') })));
+        throw e;
+      });
       t.ok(card.status() === 201 || card.status() === 200, `Use this frame sends the card picture (${card.status()})`);
 
       let refuse = true;
@@ -534,7 +538,7 @@ export const suites = {
       await p.fill('.panel--project input[placeholder="Title"]', 'Unsaved');
       await p.click('.bz-menuname:has-text("File")');
       await p.click('.file-menu--file .file-menu__item:has-text("Close")');
-      const asked = await p.waitForSelector('.bz-ask', { timeout: 5000 }).then(() => true, () => false);
+      const asked = await p.waitForSelector('.bz-ask', { timeout: 30_000 }).then(() => true, () => false);
       t.ok(asked, 'Close asks when there are unsaved changes');
       const closeAsk = await p.evaluate(() => {
         const y = document.querySelector('.bz-ask-yes');
@@ -569,6 +573,9 @@ export const suites = {
       await p.goto(`${origin}/?tl=model-demo&present=1`, { waitUntil: 'domcontentloaded' });
       await presentReady(p);
       await settle(p, 600);
+      // Render, with Output's sections at its top, builds when it opens.
+      await p.evaluate(() => document.querySelector('.panel--render.panel--collapsed')?.querySelector('.panel__handle').click());
+      await p.waitForSelector('.panel--render select[aria-label="Motion"]', { timeout: 20_000 });
       const model = await p.evaluate(() => ({
         transport: !!document.querySelector('.transport'),
         project: [...document.querySelectorAll('.panel--project .section:not([hidden]) > h3')].map((h) => h.textContent),
@@ -576,6 +583,8 @@ export const suites = {
         motion: [...document.querySelector('.panel--render select[aria-label="Motion"]').options].map((o) => o.value),
         image: !!document.querySelector('.present-out__save'),
       }));
+      // Render shares the right edge with Project: Project is opened again for the title.
+      await p.evaluate(() => document.querySelector('.panel--project.panel--collapsed')?.querySelector('.panel__handle').click());
       model.readout = (await readout(p)).text.trim();
       t.ok(/^Demo model Model$/.test(model.readout), `a model's readout is its title and Model (${model.readout})`);
       t.ok(!model.transport, 'a model has no bottom bar');

@@ -354,7 +354,8 @@ export const suites = {
       t.ok(!Object.keys(look).includes('Material') && !strays.length, `${cls} holds no Material controls (${strays.join(', ')})`);
       await tab(page, cls);
     }
-    // The same controls work: Mode, Wireframe, Shift+W.
+    // The same controls work: Mode, Wireframe, Shift+W (Render shares the right side, so Material is opened again).
+    await tab(page, 'panel--material');
     await page.selectOption('.panel--material select', 'matcap');
     await settle(page);
     t.eq(await page.evaluate(() => window.__bozzetto.getMaterial()), 'matcap', 'Mode: Matcap changes the view');
