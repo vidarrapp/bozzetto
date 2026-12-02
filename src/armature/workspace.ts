@@ -231,11 +231,12 @@ export function armatureWorkspace(page: ArmaturePage): ArmatureSlot {
       loading = null;
       waiting = false;
       handArmature(null);
-      // The store is the autosave's too, and a write of the scene in it can take seconds: the page does
-      // not wait for the record to go. A restore (Undo) waits for it, so it cannot delete what it puts back.
-      clearing = clearArmature();
+      // The panels follow at once: the store is the autosave's too, and a write of the scene in it can
+      // take seconds. The record goes before this resolves, so a reload cannot find it again.
       host.studio.refresh();
       page.changed();
+      clearing = clearArmature();
+      await clearing;
       return file;
     },
     restore: async (file) => {
