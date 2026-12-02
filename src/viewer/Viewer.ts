@@ -19,7 +19,7 @@ import {
   Vector2,
   Vector3, Vector4, Color, CanvasTexture, DataTexture, SRGBColorSpace, LinearFilter, BackSide, FrontSide, HalfFloatType, RedFormat, Quaternion, Group, MaterialBlending, UnsignedByteType } from 'three';
 import { MeshStandardNodeMaterial, RenderPipeline, WebGPURenderer, type Node, MeshBasicNodeMaterial, LineBasicNodeMaterial, BlendMode } from 'three/webgpu';
-import { pass, mrt, output, normalView, fract, dot, screenCoordinate, float, vec2, vec3, vec4, pow, uniform, uv, smoothstep, screenSize, perspectiveDepthToViewZ, positionLocal, normalLocal, rtt, materialColor, materialOpacity, texture as tslTexture, screenUV, select, min, mix, renderOutput } from 'three/tsl';
+import { pass, mrt, output, normalView, float, vec2, vec3, vec4, pow, uniform, uv, smoothstep, screenSize, perspectiveDepthToViewZ, positionLocal, normalLocal, rtt, materialColor, materialOpacity, texture as tslTexture, screenUV, select, min, mix, renderOutput } from 'three/tsl';
 import { RefOverlay, type OverlayPicture } from './refBlend';
 import { denoise } from 'three/examples/jsm/tsl/display/DenoiseNode.js';
 import { dof } from 'three/examples/jsm/tsl/display/DepthOfFieldNode.js';
@@ -3549,6 +3549,10 @@ export class Viewer {
     const camProjYU = uniform(1).onRenderUpdate(() => this.camera.projectionMatrix.elements[5]);
     const viewHeightU = uniform(1).onRenderUpdate(() => Math.max(1, this.container.clientHeight));
     const fl = (n: unknown): ReturnType<typeof float> => n as ReturnType<typeof float>;
+    const radiusUv = fl(fl(this.sculptAoRadiusU).div(viewHeightU as never));
+    const tapUv = vec2(fl(screenSize.y).div(fl(screenSize.x) as never), float(1)).mul(radiusUv as never);
+    // View-space length of one radius at the centre's depth (a unit of view height is 2 d / P11).
+    const tapLength = fl(centerDist).mul(2).div(camProjYU as never).mul(radiusUv as never);
     const scaleK = [1, 2.5];
     const edge = vec2(0.5, 0.5).div(screenSize);
     // How far inside the picture a point is (a fraction of the view's height), faded in over `by`.
@@ -3559,114 +3563,87 @@ export class Viewer {
     };
     const same = (r: ReturnType<typeof float>): ReturnType<typeof float> =>
       fl(float(1).sub(smoothstep(float(CAVITY_JUMP[0]), float(CAVITY_JUMP[1]), r.abs()) as never));
-    /**
-     * The cavity term for the Radius times `rScale`, its two axes turned by `cosT`, `sinT`: how far
-     * the taps of each opposed pair sit nearer than the centre, in the taps' own length.
-     */
-    const cavityAt = (rScale: unknown, cosT: unknown, sinT: unknown): ReturnType<typeof float> => {
-      const radiusUv = fl(fl(this.sculptAoRadiusU).mul(rScale as never).div(viewHeightU as never));
-      const tapUv = vec2(fl(screenSize.y).div(fl(screenSize.x) as never), float(1)).mul(radiusUv as never);
-      // View-space length of one radius at the centre's depth (a unit of view height is 2 d / P11).
-      const tapLength = fl(centerDist).mul(2).div(camProjYU as never).mul(radiusUv as never);
-      const cosN = cosT as ReturnType<typeof float>;
-      const sinN = sinT as ReturnType<typeof float>;
-      let occlusion: Node = float(0);
-      // Two axes, each measured at two scales: how far each tap sits nearer than the centre, in tap lengths.
-      for (const ox of [1, 0]) {
-        const dir = ox ? vec2(cosN, sinN) : vec2(sinN.negate(), cosN);
-        const rises = scaleK.map((k) => {
-          const off = dir.mul(k).mul(tapUv as never);
-          const pa = suv.add(off);
-          const pb = suv.sub(off);
-          const fade = radiusUv.mul(k * 0.5);
-          const keep = fl(within(pa, fade).mul(within(pb, fade) as never));
-          // A tap off the edge of the picture reads the edge pixel, not the far side (and counts for nothing).
-          const inside = (p: unknown): unknown => (p as ReturnType<typeof vec2>).clamp(edge as never, vec2(1, 1).sub(edge as never) as never);
-          const len = tapLength.mul(k);
-          const a = viewDist(inside(pa)) as ReturnType<typeof float>;
-          const b = viewDist(inside(pb)) as ReturnType<typeof float>;
-          return {
-            ra: fl(fl(centerDist).sub(a as never).div(len as never)),
-            rb: fl(fl(centerDist).sub(b as never).div(len as never)),
-            keep,
-          };
-        });
-        // The surface's own tilt along this axis, from the pair of the other scale (a plane's flank
-        // rises are the same in tap lengths at any scale).
-        const tiltOf = (i: number): ReturnType<typeof float> =>
-          fl(fl(rises[i].rb.sub(rises[i].ra as never).mul(0.5)).clamp(float(-2.5), float(2.5) as never).mul(rises[i].keep as never));
-        const source = [1, 0];
-        rises.forEach((r, i) => {
-          // A flank that is one surface rises the same in tap lengths at the next scale in.
-          const inner = i > 0 ? rises[i - 1] : r;
-          const rises1 = (x: ReturnType<typeof float>, y: ReturnType<typeof float>): ReturnType<typeof float> =>
-            fl(float(1).sub(smoothstep(float(CAVITY_CONTINUOUS[0]), float(CAVITY_CONTINUOUS[1]), fl(x.sub(y as never)).abs()) as never));
-          const continuous = fl(rises1(r.ra, inner.ra).mul(rises1(r.rb, inner.rb) as never));
-          const t = tiltOf(source[i]);
-          const ra = fl(r.ra.add(t as never));
-          const rb = fl(r.rb.sub(t as never));
-          const mean = fl(ra.add(rb as never).mul(0.5));
-          const depth = fl(ra.min(rb as never)).max(mean.mul(CAVITY_ONE_SIDE) as never);
-          const crease = smoothstep(float(CAVITY_RAMP[0]), float(CAVITY_RAMP[1]), depth)
-            .mul(same(ra)).mul(same(rb)).mul(r.keep as never).mul(continuous as never).mul(CAVITY_SCALE_GAIN[i]);
-          occlusion = fl(occlusion).max(crease as never) as unknown as Node;
-        });
-      }
-      return occlusion as ReturnType<typeof float>;
-    };
-    // Softness: the same term again at wider radii (Radius to Radius x (1 + 2 Softness)) and with the
-    // axes turned, averaged with it. At zero it is the one term, exactly.
-    const softU = this.cavitySoftU;
-    const base = cavityAt(float(1), float(1), float(0));
-    const tune = { noise: uniform(1), turn: uniform(1), mode: uniform(0) };
-    (this as unknown as { cavTune: unknown }).cavTune = tune;
-    const ign = fl(fract(fl(float(52.9829189)).mul(fract(dot(screenCoordinate.xy, vec2(0.06711056, 0.00583715)) as never) as never) as never));
-    const turnAt = (j: number): ReturnType<typeof float> => fl(float(j * 0.6).add(ign.mul(tune.noise as never).mul(1.2) as never).mul(tune.turn as never));
-    const cavMode = new URLSearchParams(location.search).get('cavmode') ?? 'a';
-    let occlusion: ReturnType<typeof float>;
-    if (cavMode === 'a') {
-      const variants = [1, 2].map((j) => {
-        const th = turnAt(j);
-        return cavityAt(float(1).add(fl(softU).mul(2 * 0.5 * j) as never), th.cos(), th.sin());
+    let term: Node = float(0);
+    // Two axes, each measured at three scales: how far each tap sits nearer than the centre, in tap lengths.
+    for (const [ox, oy] of [[1, 0], [0, 1]] as Array<[number, number]>) {
+      const rises = scaleK.map((k) => {
+        const off = vec2(ox * k, oy * k).mul(tapUv as never);
+        const pa = suv.add(off);
+        const pb = suv.sub(off);
+        const fade = radiusUv.mul(k * 0.5);
+        const keep = fl(within(pa, fade).mul(within(pb, fade) as never));
+        // A tap off the edge of the picture reads the edge pixel, not the far side (and counts for nothing).
+        const inside = (p: unknown): unknown => (p as ReturnType<typeof vec2>).clamp(edge as never, vec2(1, 1).sub(edge as never) as never);
+        const len = tapLength.mul(k);
+        const a = viewDist(inside(pa)) as ReturnType<typeof float>;
+        const b = viewDist(inside(pb)) as ReturnType<typeof float>;
+        return {
+          ra: fl(fl(centerDist).sub(a as never).div(len as never)),
+          rb: fl(fl(centerDist).sub(b as never).div(len as never)),
+          keep,
+        };
       });
-      const spread = fl(base.add(variants[0] as never).add(variants[1] as never).div(3));
-      occlusion = fl(base.add(fl(spread.sub(base as never)).mul(fl(softU).mul(5).min(1) as never) as never));
-    } else {
-      const rttOpts = { type: HalfFloatType, format: RedFormat, depthBuffer: false } as unknown as { type: typeof HalfFloatType };
-      const cavRtt = rtt(base as unknown as Node, null, null, rttOpts);
-      this.cavRtts = [cavRtt];
-      // A depth-aware blur along one axis: Gaussian weights over nine taps spread to about two sigma,
-      // each tap counted only when its depth is on the centre's surface (a slope under a few to one).
-      const blurPass = (src: ReturnType<typeof rtt>, dx: number, dy: number): ReturnType<typeof rtt> => {
-        const q = uv();
-        const d0 = viewDist(q) as ReturnType<typeof float>;
-        const sigma = fl(this.sculptAoRadiusU).mul(softU).mul(0.75);
-        const stepPx = sigma.mul(0.5);
-        const pxLen = fl(d0).mul(2).div(camProjYU as never).div(viewHeightU as never);
-        const at = (o: unknown): ReturnType<typeof float> => fl((src as unknown as { sample(u: unknown): { r: unknown } }).sample(o).r);
-        let sum = at(q);
-        let wsum = fl(float(1));
-        for (let i = 1; i <= 4; i++) {
-          const g = Math.exp(-((i * 0.5) ** 2) / 2);
-          for (const sgn of [1, -1]) {
-            const o = vec2(dx * sgn, dy * sgn).mul(stepPx.mul(i) as never).div(screenSize as never);
-            const pq = q.add(o).clamp(edge as never, vec2(1, 1).sub(edge as never) as never);
-            const di = viewDist(pq) as ReturnType<typeof float>;
-            const slope = fl(fl(di.sub(d0 as never)).abs().div(fl(stepPx.mul(i).mul(pxLen as never)).max(1e-9) as never));
-            const w = fl(float(1).sub(smoothstep(float(3), float(6), slope) as never)).mul(g);
-            sum = fl(sum.add(at(pq).mul(w as never) as never));
-            wsum = fl(wsum.add(w as never));
-          }
-        }
-        return rtt(sum.div(wsum as never) as unknown as Node, null, null, rttOpts);
-      };
-      const blurH = blurPass(cavRtt, 1, 0);
-      const blurV = blurPass(blurH, 0, 1);
-      this.cavRtts = [cavRtt, blurH, blurV];
-      const raw = fl((cavRtt as unknown as { r: unknown }).r);
-      const blurred = fl((blurV as unknown as { r: unknown }).r);
-      occlusion = fl(select(softU.greaterThan(0), blurred, raw) as never);
+      // The surface's own tilt along this axis, from the pair of the other scale (a plane's flank
+      // rises are the same in tap lengths at any scale).
+      const tiltOf = (i: number): ReturnType<typeof float> =>
+        fl(fl(rises[i].rb.sub(rises[i].ra as never).mul(0.5)).clamp(float(-2.5), float(2.5) as never).mul(rises[i].keep as never));
+      const source = [1, 0];
+      rises.forEach((r, i) => {
+        // A flank that is one surface rises the same in tap lengths at the next scale in.
+        const inner = i > 0 ? rises[i - 1] : r;
+        const rises1 = (x: ReturnType<typeof float>, y: ReturnType<typeof float>): ReturnType<typeof float> =>
+          fl(float(1).sub(smoothstep(float(CAVITY_CONTINUOUS[0]), float(CAVITY_CONTINUOUS[1]), fl(x.sub(y as never)).abs()) as never));
+        const continuous = fl(rises1(r.ra, inner.ra).mul(rises1(r.rb, inner.rb) as never));
+        const t = tiltOf(source[i]);
+        const ra = fl(r.ra.add(t as never));
+        const rb = fl(r.rb.sub(t as never));
+        const mean = fl(ra.add(rb as never).mul(0.5));
+        const depth = fl(ra.min(rb as never)).max(mean.mul(CAVITY_ONE_SIDE) as never);
+        const crease = smoothstep(float(CAVITY_RAMP[0]), float(CAVITY_RAMP[1]), depth)
+          .mul(same(ra)).mul(same(rb)).mul(r.keep as never).mul(continuous as never).mul(CAVITY_SCALE_GAIN[i]);
+        term = fl(term).max(crease as never) as unknown as Node;
+      });
     }
+    // Softness: the term is drawn to a target of its own and a short blur along each axis, weighted by
+    // depth so it never reaches onto another surface, softens it. At 0 the blur passes are skipped and
+    // the composite reads the term as it is.
+    const softU = this.cavitySoftU;
+    const base = fl(term);
+    let occlusion: ReturnType<typeof float>;
+    const rttOpts = { type: HalfFloatType, format: RedFormat, depthBuffer: false } as unknown as { type: typeof HalfFloatType };
+    const cavRtt = rtt(base as unknown as Node, null, null, rttOpts);
+    this.cavRtts = [cavRtt];
+    // A depth-aware blur along one axis: Gaussian weights over nine taps spread to about two sigma,
+    // each tap counted only when its depth is on the centre's surface (a slope under a few to one).
+    const blurPass = (src: ReturnType<typeof rtt>, dx: number, dy: number): ReturnType<typeof rtt> => {
+      const q = uv();
+      const d0 = viewDist(q) as ReturnType<typeof float>;
+      const sigma = fl(this.sculptAoRadiusU).mul(softU).mul(0.75);
+      const stepPx = sigma.mul(0.5);
+      const pxLen = fl(d0).mul(2).div(camProjYU as never).div(viewHeightU as never);
+      const at = (o: unknown): ReturnType<typeof float> => fl((src as unknown as { sample(u: unknown): { r: unknown } }).sample(o).r);
+      let sum = at(q);
+      let wsum = fl(float(1));
+      for (let i = 1; i <= 4; i++) {
+        const g = Math.exp(-((i * 0.5) ** 2) / 2);
+        for (const sgn of [1, -1]) {
+          const o = vec2(dx * sgn, dy * sgn).mul(stepPx.mul(i) as never).div(screenSize as never);
+          const pq = q.add(o).clamp(edge as never, vec2(1, 1).sub(edge as never) as never);
+          const di = viewDist(pq) as ReturnType<typeof float>;
+          const slope = fl(fl(di.sub(d0 as never)).abs().div(fl(stepPx.mul(i).mul(pxLen as never)).max(1e-9) as never));
+          const w = fl(float(1).sub(smoothstep(float(3), float(6), slope) as never)).mul(g);
+          sum = fl(sum.add(at(pq).mul(w as never) as never));
+          wsum = fl(wsum.add(w as never));
+        }
+      }
+      return rtt(sum.div(wsum as never) as unknown as Node, null, null, rttOpts);
+    };
+    const blurH = blurPass(cavRtt, 1, 0);
+    const blurV = blurPass(blurH, 0, 1);
+    this.cavRtts = [cavRtt, blurH, blurV];
+    const raw = fl((cavRtt as unknown as { r: unknown }).r);
+    const blurred = fl((blurV as unknown as { r: unknown }).r);
+    occlusion = fl(select(softU.greaterThan(0), blurred, raw) as never);
     const sculptAo = float(1)
       .sub((occlusion as ReturnType<typeof float>).mul(this.cavityStrengthU))
       .clamp(0.35, 1);
@@ -4082,7 +4059,9 @@ export class Viewer {
     const hold = fast && kind === 'stroke' && this.aoValid && !moved;
     if (ao) ao.skip = hold;
     if (denoise) denoise.autoUpdate = !hold;
-    for (let i = 1; i < this.cavRtts.length; i++) this.cavRtts[i].autoUpdate = this.cavitySoftU.value > 0 && this.cavityStrengthU.value > 0 && this.sculptShading;
+    // The cavity's target and its blur passes draw only while the cavity shows (and the blur only with Softness).
+    const cavityOn = this.cavityStrengthU.value > 0 && this.sculptShading;
+    this.cavRtts.forEach((r, i) => (r.autoUpdate = cavityOn && (i === 0 || this.cavitySoftU.value > 0)));
     // Not held: this frame draws the AO for the view as it now stands.
     if (!hold) this.aoValid = this.aoEnabled;
     this.lighting.scheduleShadows(
