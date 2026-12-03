@@ -307,7 +307,7 @@ export const suites = {
     const mat = await sectionsOf(page, 'panel--material');
     t.eq(Object.keys(mat).join(','), 'Surface,Display', "with the Surface section (the mannequin's own material) and Display");
     t.eq(mat.Surface.join(','), 'Material,Albedo,Roughness,Metalness', "Surface: the mannequin's Material, Albedo, Roughness, Metalness");
-    t.eq(mat.Display.join(','), 'Mode,Smooth shading,Wireframe,Wire opacity,Cavity,Strength,Radius', "Mode, Smooth shading, Wireframe, Wire opacity, and the cavity pass of Sculpt's view (no Colour: the mannequin has no paint)");
+    t.eq(mat.Display.join(','), 'Mode,Smooth shading,Wireframe,Wire opacity,Cavity,Strength,Radius,Softness', "Mode, Smooth shading, Wireframe, Wire opacity, and the cavity pass of Sculpt's view (no Colour: the mannequin has no paint)");
     await tab(page, 'panel--armature');
     t.ok((await isOpen(page, 'panel--armature')) && (await isOpen(page, 'panel--material')), 'Armature is on the other side: Material stays open');
     await tab(page, 'panel--reference');

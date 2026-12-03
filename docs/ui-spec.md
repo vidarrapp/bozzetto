@@ -678,6 +678,40 @@ slider builds no shader. Only the active object's own material has them: the
 armature's mannequin does not, and the rows are hidden while the section is
 its. A later transmission value (light through thin wax) will sit beside them.
 
+### Lit sphere pictures (Material panel, asset library, saved rigs)
+
+One small renderer (`src/viewer/MaterialPreview.ts`, `viewer.preview`) draws
+a ball in the viewport's own sculpt Lit material (so clear coat and subsurface
+show) with the viewer's renderer, into small render targets of its own and a
+scene of its own. A material is lit as the preset pictures are
+(`tools/render-library-thumbs.mjs`): the Three-point rig and the Neutral
+studio environment at its default intensity, the ball's circle with 6 % of
+margin, a clear surround, ACES tone mapping and sRGB. A rig's picture is the
+same grey ball (the built-in rigs' own) lit by that rig's key, fill, rim and
+ambient, and its spots as they fall on a ball (their direction from the aim,
+their cone, at a fixed distance), with no environment light. Every value is a
+uniform: the shader is built once, and nothing in the view is rebuilt or
+drawn again. A picture is drawn only on request, one per animation frame at
+most, waits while a stroke or a drag is on, and the targets and the environment
+are released when the panel and the library are shut.
+
+- **Material panel**: a picture 112 px square (drawn at 128 px, 256 px on a
+  high density screen), centred above the first section, no controls. It looks
+  for a change four times a second while the panel is open and draws the
+  latest values. Shown in Sculpt and Paint (the active object's material,
+  clear coat and subsurface included), Armature (the mannequin's) and Present
+  (the model's own albedo, roughness and metalness); hidden with no object or
+  where the panel is the Display section alone (the public viewer).
+- **Asset library, Scene**: each material tile is its picture (128 px, shown
+  at 48), cached by the material's values (the last 64 are kept), so equal
+  materials share one; a changed material is drawn again after its values hold
+  still for a quarter of a second, the earlier picture standing in meanwhile.
+  The swatch shows until the first is drawn.
+- **Saved rigs**: Save rig… and Import rig… keep a 96 px picture beside the rig
+  on the device (`bz.rigthumbs`, by rig id); a replaced or deleted rig loses
+  its picture, and a rig without one gets it when the library's Lighting tab
+  shows it.
+
 ### The Reference panel
 
 Pictures to look at while you work (`src/reference/`), on the right after
@@ -990,10 +1024,13 @@ Tool, with Material before it.
   side lists them under a Matcaps heading with a 28px "Remove from scene"
   button, absent on the one in use while the view is in Matcap and on the
   last one. The Scene panel's Material select lists the scene's
-  materials, "New*" and "Browse…". The line "Lit shows the materials again
-  (Material tab)." ends the Library side. **Lighting**: the
+  materials, "New*" and "Browse…". The Library side has no line after the
+  groups (TileView.tail() is kept for a tab that needs one and returns nothing).
+  The Scene side's materials are lit sphere pictures (see "Lit sphere
+  pictures"), the colour swatch until each is drawn. **Lighting**: the
   ten built-in rigs, each a grey ball under it; Scene holds the saved rigs
-  ("Rigs you save in the Lighting tab show here."). **HDRIs**: None, then
+  ("Rigs you save in the Lighting tab show here."), each with the picture
+  kept with it (see "Lit sphere pictures"). **HDRIs**: None, then
   the six; Scene holds the one environment this scene uses, or the line
   "This scene has no environment light." and a tap does nothing there; the `.hdr` file is fetched only on the tap, the tile shows a
   mark ("…", no change of size) while it comes, a failed fetch says

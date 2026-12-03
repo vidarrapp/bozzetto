@@ -212,6 +212,60 @@ export function myRigs(): SavedRig[] {
   return out.slice(0, MAX_RIGS);
 }
 
+// --- the thumbnails of my rigs ------------------------------------------------
+
+const THUMB_KEY = 'bz.rigthumbs';
+const THUMB_PREFIX = 'data:image/png;base64,';
+const MAX_THUMB_CHARS = 60_000;
+
+/** The pictures kept for my rigs, by rig id: a lit ball under the rig, as PNG data URLs (about 5 KB each). */
+function readThumbs(): Record<string, string> {
+  try {
+    const raw: unknown = JSON.parse(deviceStore.get(THUMB_KEY) ?? '{}');
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+    const out: Record<string, string> = {};
+    for (const [id, url] of Object.entries(raw)) {
+      if (typeof url === 'string' && url.startsWith(THUMB_PREFIX) && url.length <= MAX_THUMB_CHARS) out[id] = url;
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+function writeThumbs(all: Record<string, string>): boolean {
+  try {
+    deviceStore.set(THUMB_KEY, JSON.stringify(all));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** The picture kept with a saved rig, or null when it has none yet. */
+export function rigThumb(id: string): string | null {
+  return readThumbs()[id] ?? null;
+}
+
+/** Keep a rig's picture with it (a rig that is not kept gets none). Tells the Lighting tabs. */
+export function setRigThumb(id: string, url: string): boolean {
+  if (!url.startsWith(THUMB_PREFIX) || url.length > MAX_THUMB_CHARS) return false;
+  if (!myRigs().some((r) => r.id === id)) return false;
+  const all = readThumbs();
+  all[id] = url;
+  if (!writeThumbs(all)) return false;
+  window.dispatchEvent(new Event(RIGS_CHANGED_EVENT));
+  return true;
+}
+
+/** A picture goes with its rig: when the rig is deleted, or replaced by a rig of other lights. */
+function dropThumb(id: string): void {
+  const all = readThumbs();
+  if (!(id in all)) return;
+  delete all[id];
+  writeThumbs(all);
+}
+
 /** Write the list; false when this device is not keeping things (the choice) or the store refuses. */
 function writeRigs(list: SavedRig[]): boolean {
   try {
@@ -238,6 +292,8 @@ export function saveRig(name: string, rig: RigValues): SavedRig | null {
   const list = myRigs();
   const same = list.find((r) => r.name.toLowerCase() === clean.toLowerCase());
   const entry: SavedRig = { id: same?.id ?? freshId(), name: clean, rig };
+  // The lights are new: the old picture is of other lights.
+  if (same) dropThumb(same.id);
   const next = same ? list.map((r) => (r === same ? entry : r)) : [...list, entry];
   if (next.length > MAX_RIGS) return null;
   return writeRigs(next) ? entry : null;
@@ -252,6 +308,7 @@ export function renameRig(id: string, name: string): boolean {
 }
 
 export function deleteRig(id: string): boolean {
+  dropThumb(id);
   const list = myRigs();
   return writeRigs(list.filter((r) => r.id !== id));
 }

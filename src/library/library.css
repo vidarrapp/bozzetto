@@ -454,6 +454,11 @@ body.chrome-hidden .lib-window {
   pointer-events: none;
 }
 
+/* The swatch gives way to the lit sphere once it is drawn. */
+.lib-tile__swatch[hidden] {
+  display: none;
+}
+
 /* A tile with no picture (a primitive, None) is its name, centred. */
 .lib-tile--pic:not(:has(img)) {
   justify-content: center;

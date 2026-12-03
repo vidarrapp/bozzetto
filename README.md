@@ -180,6 +180,13 @@ The size and strength keys, symmetry, the mask, undo and redo, subdivision and t
 
 ## Changelog
 
+### v0.7.40
+
+- **The Material tab shows the material on a lit ball.** A small sphere at the top of the tab, in Sculpt, Paint, Armature and Present. It follows the sliders as you drag, and shows clear coat and subsurface as the view does.
+- **Scene materials in the asset library are lit balls.** The colour swatch stands in until the picture is drawn.
+- **Saved light rigs have a picture.** **Save rig…** keeps a ball lit by those lights, and the library's Lighting tab shows it under **Scene**. A rig saved before this gets its picture the first time the tab shows it.
+- The library's Materials tab no longer ends with the line about Lit.
+
 ### v0.7.39
 
 - **A project's reference pictures come back when you reopen it.** On the device they were added on, a save could finish before an earlier one had landed, and the pictures or a picture's locked camera could be lost. Saves now land in order.

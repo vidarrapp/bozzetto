@@ -3,9 +3,12 @@ import { colorPicker, type ColorPickerHandle } from './ColorPicker';
 import { compactRange, CONTROLS_REFRESH_EVENT, MaterialControls, section } from './Panel';
 import { setSliderValue, type Limits } from './sliderEntry';
 import { SidePanel } from '../sculpt/ui/SidePanel';
+import { materialKey, type PreviewMaterial } from '../viewer/MaterialPreview';
 import type { Viewer } from '../viewer/Viewer';
 
 const FRACTION: Limits = { min: 0, max: 1 };
+/** How often the picture of the material looks for a change: a few times a second. */
+const PREVIEW_MS = 250;
 
 export interface MaterialPanelOptions {
   /**
@@ -24,6 +27,12 @@ export interface MaterialPanelOptions {
    * is the display controls alone.
    */
   surface?: { hasObject: () => boolean; materialName: () => string };
+  /**
+   * The panel opens with a picture of the model's own material (Present: its albedo, roughness and metalness sit
+   * with the display controls). Sculpt and Paint have it with their Surface section, Armature with the
+   * mannequin's material; the public viewer, which has the Display section alone, has none.
+   */
+  preview?: boolean;
 }
 
 /** Whose values the Surface section shows when it is not the active object's: the scene's armature (its mannequin). */
@@ -67,6 +76,14 @@ export class MaterialPanel extends SidePanel {
   private subColourRow: HTMLElement | null = null;
   private subPicker: ColorPickerHandle | null = null;
   private coatRows: HTMLElement[] = [];
+  /** The picture of the material at the top: a lit sphere, drawn again (throttled) as the values change. */
+  private previewBox: HTMLDivElement | null = null;
+  private previewCanvas: HTMLCanvasElement | null = null;
+  private previewTimer = 0;
+  private previewKey = '';
+  private previewSeq = 0;
+  private readonly previewSize: number;
+  private readonly previewOwn: boolean;
   /** Armature has no object to speak for, and hides the Surface section unless it speaks for the mannequin. */
   private surfaceWanted = true;
   /** The mannequin's material, while the section is its (set by the page; null: the active object's). */
@@ -98,8 +115,13 @@ export class MaterialPanel extends SidePanel {
     // it along or it floats on with its swatch off-screen.
     this.onCollapsedChange = (collapsed) => {
       if (collapsed) this.closePopovers();
+      if (collapsed) this.stopPreview();
+      else this.startPreview();
     };
+    this.previewSize = Math.min(2, window.devicePixelRatio || 1) > 1 ? 256 : 128;
+    this.previewOwn = !!opts.preview;
     this.hasObject = opts.surface?.hasObject ?? null;
+    if (opts.surface || opts.preview) this.buildPreview();
     this.materialName = opts.surface?.materialName ?? null;
     if (opts.surface) this.buildSurface(this.body);
     this.display = new MaterialControls(viewer, { sculpting: opts.sculpting, heading: 'Display', cavity: opts.cavity, colour: opts.colour });
@@ -107,6 +129,75 @@ export class MaterialPanel extends SidePanel {
     this.display.rebuild();
     window.addEventListener('bozzetto:look-restored', this.onLookRestored);
     window.addEventListener(CONTROLS_REFRESH_EVENT, this.onControlsRefresh);
+    if (this.previewBox && !this.isCollapsed()) this.startPreview();
+  }
+
+  // --- Preview: the material on a lit sphere ----------------------------------
+
+  private buildPreview(): void {
+    const box = div('mat-preview');
+    box.dataset.role = 'material-preview';
+    box.hidden = true;
+    const canvas = document.createElement('canvas');
+    canvas.className = 'mat-preview__ball';
+    canvas.width = this.previewSize;
+    canvas.height = this.previewSize;
+    canvas.setAttribute('role', 'img');
+    canvas.setAttribute('aria-label', 'The material on a lit sphere');
+    box.appendChild(canvas);
+    this.body.appendChild(box);
+    this.previewBox = box;
+    this.previewCanvas = canvas;
+  }
+
+  /** The values the picture shows: the mannequin's, the active object's, or (Present) the model's own; null with nothing to show. */
+  private previewValues(): PreviewMaterial | null {
+    const who = this.subject?.() ?? null;
+    if (who) return who.values();
+    const mats = this.viewer.materials;
+    if (this.hasObject) {
+      if (!this.surfaceWanted || !this.hasObject()) return null;
+      return { ...mats.getMaterialState(), ...mats.getSurfaceValues() };
+    }
+    return this.previewOwn ? mats.getMaterialState() : null;
+  }
+
+  private startPreview(): void {
+    if (!this.previewBox || this.previewTimer) return;
+    this.viewer.preview.hold(this);
+    // A few times a second; the last value is always the one drawn (an unchanged key draws nothing).
+    this.previewTimer = window.setInterval(() => this.tickPreview(), PREVIEW_MS);
+    this.previewKey = '';
+    this.tickPreview();
+  }
+
+  private stopPreview(): void {
+    if (!this.previewTimer) return;
+    window.clearInterval(this.previewTimer);
+    this.previewTimer = 0;
+    this.previewSeq++;
+    this.viewer.preview.unhold(this);
+  }
+
+  private tickPreview(): void {
+    const box = this.previewBox;
+    const canvas = this.previewCanvas;
+    if (!box || !canvas) return;
+    const values = this.previewValues();
+    box.hidden = !values;
+    if (!values) {
+      this.previewKey = '';
+      return;
+    }
+    const key = materialKey(values, this.previewSize);
+    if (key === this.previewKey) return;
+    this.previewKey = key;
+    const seq = ++this.previewSeq;
+    void this.viewer.preview.request('panel', { kind: 'material', material: values, size: this.previewSize }, true).then((p) => {
+      if (!p || seq !== this.previewSeq || !this.previewCanvas) return;
+      this.previewCanvas.getContext('2d')?.putImageData(new ImageData(p.data as Uint8ClampedArray<ArrayBuffer>, p.width, p.height), 0, 0);
+      this.previewCanvas.dataset.key = key;
+    });
   }
 
   // --- Surface: the active object's material values -------------------------
@@ -257,6 +348,7 @@ export class MaterialPanel extends SidePanel {
   override dispose(): void {
     window.removeEventListener('bozzetto:look-restored', this.onLookRestored);
     window.removeEventListener(CONTROLS_REFRESH_EVENT, this.onControlsRefresh);
+    this.stopPreview();
     this.albedoPicker?.dispose();
     this.albedoPicker = null;
     this.subPicker?.dispose();

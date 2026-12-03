@@ -34,6 +34,7 @@ import { Materials } from './Materials';
 import type { MaterialState, SurfaceValues } from './Materials';
 import { DEFAULT_COAT_ROUGHNESS, DEFAULT_SUBSURFACE_COLOR } from './surfaceDefaults';
 import { Environment } from './Environment';
+import { MaterialPreview } from './MaterialPreview';
 import type { EnvState } from './Environment';
 import { hexColor } from './color';
 import { Timeline } from './Timeline';
@@ -587,6 +588,14 @@ export class Viewer {
    * over every frame (and seconds over a thumbnail).
    */
   debugSkipRender = false;
+  private previewer: MaterialPreview | null = null;
+  /**
+   * The small lit-sphere renderer behind the material and rig pictures (made on first use; see MaterialPreview).
+   * It waits while an editor reports a stroke or a drag.
+   */
+  get preview(): MaterialPreview {
+    return (this.previewer ??= new MaterialPreview(this.renderer, this.source, () => this.interactionProbe?.() != null));
+  }
   private interaction: InteractionKind | null = null;
   /** The AO texture matches the view and the scene as they are (safe to hold). */
   private aoValid = false;
@@ -788,7 +797,7 @@ export class Viewer {
     renderer: WebGPURenderer,
     private readonly container: HTMLElement,
     readonly manifest: Manifest,
-    source: AssetSource,
+    private readonly source: AssetSource,
     // preserveDrawingBuffer is a WebGL notion with no WebGPU equivalent: with the
     // render loop paused for capture, the canvas retains its last frame for
     // read-back, so the option is accepted for call-site compatibility but unused.
@@ -3049,6 +3058,7 @@ export class Viewer {
     this.streamer.dispose();
     this.materials.dispose();
     this.environment.dispose();
+    this.previewer?.dispose();
     this.pipeline?.dispose();
     this.wireMaterial.dispose();
     this.shadowMaterial.dispose();

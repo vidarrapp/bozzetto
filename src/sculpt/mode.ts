@@ -2255,7 +2255,7 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
   );
   // The Materials tab's Scene list: this scene's materials, assigned as the Scene panel's select assigns them.
   studio.materialsTab.setScene({
-    list: () => library.list().map((m) => ({ id: m.id, name: m.name, albedo: m.albedo, roughness: m.roughness, metalness: m.metalness, clearcoat: m.clearcoat, subsurface: m.subsurface })),
+    list: () => library.list().map((m) => ({ id: m.id, name: m.name, albedo: m.albedo, roughness: m.roughness, metalness: m.metalness, clearcoat: m.clearcoat, clearcoatRoughness: m.clearcoatRoughness, subsurface: m.subsurface, subsurfaceColor: m.subsurfaceColor })),
     addPreset: (p) => {
       const same = library
         .list()

@@ -1327,7 +1327,7 @@ export const suites = {
     await page.fill('.lib-search', '');
     await page.click('.lib-where:text-is("Scene")');
     const modelNames = await page.evaluate(() => [...document.querySelectorAll('.lib-body[data-tab="models"] .lib-tile:not([hidden])')].map((b) => b.querySelector('.lib-tile__name').textContent));
-    const rowNames = await page.evaluate(() => [...document.querySelectorAll('.outliner__name')].map((n) => n.textContent));
+    const rowNames = await page.evaluate(() => [...document.querySelectorAll('.outliner__name')].filter((n) => !n.closest('[hidden]')).map((n) => n.textContent));
     t.eq(modelNames.join('|'), rowNames.join('|'), `Scene on Models lists the scene's objects in the Scene panel's order, the armature too (${modelNames.join(', ')})`);
     const objTile = await page.evaluate(() => [...document.querySelectorAll('.lib-body[data-tab="models"] .lib-tile:not([hidden])')].map((b) => b.dataset.asset).filter((a) => a.startsWith('obj:')).pop());
     await tapAsset(page, 'models', objTile);
@@ -1351,7 +1351,6 @@ export const suites = {
     t.eq(JSON.stringify(panelCaps.map((c) => c.id)), '["vr01"]', "the Material panel's picker lists only the scene's matcap");
     t.eq(JSON.stringify(await thumbsLoad(page, 'materials')), '[]', 'every matcap tile shows its picture');
     t.eq(await page.evaluate(() => [...document.querySelectorAll('.lib-body[data-tab="materials"] .lib-group__head')].map((h) => h.textContent).join()), 'Clays and casts,Metals,Matcaps', 'in the groups Clays and casts, Metals and Matcaps');
-    t.eq(await page.evaluate(() => document.querySelector('.lib-body[data-tab="materials"] [data-role="library-tail"]').textContent), 'Lit shows the materials again (Material tab).', 'and the line about Lit');
     await page.evaluate(() => window.__sculpt.viewer.setMaterial('lit'));
     await tapAsset(page, 'materials', 'vr04');
     await wait(page, 300);
