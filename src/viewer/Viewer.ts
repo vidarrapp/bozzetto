@@ -135,7 +135,7 @@ const CAVITY_ONE_SIDE = 0.3;
 const CAVITY_SCALE_GAIN = [1, 0.25] as const;
 
 /** The sculpt cavity's defaults: its strength, and its tap radius in pixels. */
-export const DEFAULT_CAVITY = { strength: 1, radius: 8, softness: 0.3 } as const;
+export const DEFAULT_CAVITY = { strength: 0.4, radius: 5, softness: 1 } as const;
 
 /**
  * The AO a look comes to where the cavity does not draw - the viewer, the

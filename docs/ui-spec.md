@@ -263,7 +263,7 @@ no separate touch density. An earlier draft of this spec had one, with
   put as the view turns); under
   Fast frames a change waits for every other frame during a stroke or a move.
   **Cavity**, Sculpt's form shading, is a switch on the Material tab's Display
-  section with Strength, Radius and Softness under it (defaults 1, 8 px and 0.3). It darkens hollows only (a crease,
+  section with Strength, Radius and Softness under it (defaults 0.4, 5 px and 1). It darkens hollows only (a crease,
   a pore, an inner corner), found on the depth alone at two sizes (Radius
   and about 2.5 times it, the larger one lightly), and never a silhouette: a pixel beside an
   edge that stands out in front of it or falls away behind it reads nothing,

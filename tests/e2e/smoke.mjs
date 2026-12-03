@@ -907,7 +907,7 @@ const doubleTap = async (dev, at) => {
 
 /** The defaults the ranges suite and the AO suite expect (Viewer's DEFAULT_AO / DEFAULT_CAVITY, Environment's). */
 const AO_DEFAULT = { intensity: 1, radius: 0.3, radiusCm: 2 };
-const CAVITY_DEFAULT = { strength: 1, radius: 8, softness: 0.3, strengthMax: 2, radiusMin: 2, radiusMax: 12 };
+const CAVITY_DEFAULT = { strength: 0.4, radius: 5, softness: 1, strengthMax: 2, radiusMin: 2, radiusMax: 12 };
 /** The environment's intensity is in slider units: 1 is ENV_SCALE to the renderer (Environment). */
 const HDRI_DEFAULT = 1;
 const ENV_SCALE = 0.2;

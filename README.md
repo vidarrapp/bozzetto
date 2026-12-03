@@ -180,6 +180,10 @@ The size and strength keys, symmetry, the mask, undo and redo, subdivision and t
 
 ## Changelog
 
+### v0.7.41
+
+- **The cavity starts softer.** A new scene starts with Strength 0.40, Radius 5 px and Softness 1.00. A scene or look saved before this keeps its own values.
+
 ### v0.7.40
 
 - **The Material tab shows the material on a lit ball.** A small sphere at the top of the tab, in Sculpt, Paint, Armature and Present. It follows the sliders as you drag, and shows clear coat and subsurface as the view does.
