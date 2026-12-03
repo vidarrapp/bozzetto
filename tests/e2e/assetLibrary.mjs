@@ -557,9 +557,8 @@ export const suites = {
     t.ok(where.tab === 'Materials' && where.side === 'Library', `Browse… opens Materials, Library (${where.tab}, ${where.side})`);
     t.eq(where.sel, where.id, "and the select shows the object's material again");
 
-    // A reload keeps the material (the scene is autosaved, when the page is idle: the lit sphere pictures drawn for the Scene side
-    // run first on this software renderer, and take seconds).
-    await wait(page, 12000);
+    // A reload keeps the material (the scene is autosaved).
+    await wait(page, 4000);
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => !!window.__sculpt && window.__sculpt.session.getMesh(), null, { timeout: 90_000 });
     await wait(page, 600);
