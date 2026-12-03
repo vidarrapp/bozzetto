@@ -186,6 +186,11 @@ The size and strength keys, symmetry, the mask, undo and redo, subdivision and t
 - **Scene materials in the asset library are lit balls.** Under **Scene** each material shows the same kind of picture the library's presets have, drawn again a moment after a material changes, with the colour swatch standing in until it is ready.
 - **Saved light rigs have a picture.** **Save rig…** keeps a ball lit by those lights with the rig, and the library's Lighting tab shows it under **Scene**. A rig saved before this gets its picture the first time the tab shows it.
 - The library's Materials tab no longer ends with the line about Lit.
+
+### v0.7.39
+
+- **A project's reference pictures come back when you reopen it.** On the device they were added on, a save could finish before an earlier one had landed, and the pictures or a picture's locked camera could be lost. Saves now land in order.
+- **Flip and Greyscale show at once.** The button turned orange only after the picture had been redrawn, which could take a moment, so a tap looked missed. It now shows the moment you tap.
 - **Turn a reference picture in the view.** While arranging, a round knob stands just outside the picture's top right corner: drag it to turn the picture about its centre. It lands on 0, 90, 180 and 270 degrees when you come within 4 degrees, and Shift gives steps of 15 degrees. A double tap on the knob sets the picture upright again. Two fingers now turn the picture as they scale it, and the row of tools has **Rotate 90°** after Flip, a quarter turn clockwise each tap. The row of tools stays level beside the turned picture. Resizing, Fit and the part of the view the picture covers all follow the turn, so the model around a turned picture is worked as always. Pictures kept before this stand upright.
 
 ### v0.7.38

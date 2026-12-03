@@ -689,11 +689,18 @@ export const suites = {
     await page.waitForTimeout(300);
     t.near(await page.evaluate(() => window.__sculpt.reference.view.describe().pictures[0].opacity), 0.3, 0.02, 'Opacity sets how strongly it shows');
     // Greyscale: a toggle in the row over the picture, orange while on.
-    await frameButton(page, 'grey');
-    t.ok(isGrey(await picPixel(page, 0.2, 0.2)) && isGrey(await picPixel(page, 0.8, 0.2)), 'Greyscale takes the colour out');
-    t.eq(await page.evaluate(() => document.querySelector('.ref-frame__btn--grey').getAttribute('aria-pressed')), 'true', 'and the button shows it is on');
-    await frameButton(page, 'grey');
-    t.eq(await page.evaluate(() => document.querySelector('.ref-frame__btn--grey').getAttribute('aria-pressed')), 'false', 'and off again');
+    // The button shows its state the moment it is tapped; only the pixels wait for the picture to be drawn again.
+    await page.evaluate(() => document.querySelector('.ref-frame__btn--grey').click());
+    t.eq(await page.evaluate(() => document.querySelector('.ref-frame__btn--grey').getAttribute('aria-pressed')), 'true', 'the button shows Greyscale is on at once');
+    let greyOk = false;
+    for (let i = 0; i < 20 && !greyOk; i++) {
+      greyOk = isGrey(await picPixel(page, 0.2, 0.2)) && isGrey(await picPixel(page, 0.8, 0.2));
+      if (!greyOk) await page.waitForTimeout(500);
+    }
+    t.ok(greyOk, 'Greyscale takes the colour out');
+    await page.evaluate(() => document.querySelector('.ref-frame__btn--grey').click());
+    t.eq(await page.evaluate(() => document.querySelector('.ref-frame__btn--grey').getAttribute('aria-pressed')), 'false', 'and off again, at once');
+    await page.waitForTimeout(350);
     // Behind: under the model, no overlay element; Opacity applies to it too.
     await setLookBlend(page, 'behind');
     const dBehind = await page.evaluate(() => window.__sculpt.reference.view.describe());

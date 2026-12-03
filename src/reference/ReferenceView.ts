@@ -608,6 +608,13 @@ export class ReferenceView {
     return { el, bar, buttons, opacity };
   }
 
+  /** The buttons show the picture's values the moment one is tapped; render() follows with the pixels, which can take a while. */
+  private showNow(id: string): void {
+    const f = this.frames.get(id);
+    const item = this.board.get(id);
+    if (f && item) this.showValues(f, item);
+  }
+
   private act(action: (typeof FRAME_ACTIONS)[number]['id'], id: string): void {
     const item = this.board.get(id);
     if (!item) return;
@@ -620,12 +627,14 @@ export class ReferenceView {
         break;
       case 'flip':
         this.board.setLook(id, { mirror: !item.mirror });
+        this.showNow(id);
         break;
       case 'rotate90':
         this.setRotation(id, (this.placeOf(item).rotation ?? 0) + 90);
         break;
       case 'grey':
         this.board.setLook(id, { grey: !item.grey });
+        this.showNow(id);
         break;
       case 'remove':
         this.board.takeOut(id);
