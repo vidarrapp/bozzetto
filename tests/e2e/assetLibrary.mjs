@@ -557,8 +557,9 @@ export const suites = {
     t.ok(where.tab === 'Materials' && where.side === 'Library', `Browse… opens Materials, Library (${where.tab}, ${where.side})`);
     t.eq(where.sel, where.id, "and the select shows the object's material again");
 
-    // A reload keeps the material (the scene is autosaved).
-    await wait(page, 4000);
+    // A reload keeps the material (the scene is autosaved). The autosave writes once a minute at most, so
+    // it is asked to write now; the write on leaving the page is best effort and does not always land.
+    await page.evaluate(() => window.__sculpt.persist.flush());
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => !!window.__sculpt && window.__sculpt.session.getMesh(), null, { timeout: 90_000 });
     await wait(page, 600);

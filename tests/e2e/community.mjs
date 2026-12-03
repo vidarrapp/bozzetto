@@ -450,14 +450,12 @@ async function viewerReviewChip(m, b, g, id, t) {
   const shown = await moderationShown(m.page);
   const seen = await m.page.evaluate(() => ({ rows: [...document.querySelectorAll('.file-menu--moderation .file-menu__item')].map((c) => c.querySelector('.file-menu__label')?.textContent), credit: document.querySelector('.bz-readout .viewer-author')?.textContent ?? null }));
   t.ok(shown && seen.rows.includes('Review') && seen.credit === 'by @ada', `@mo's viewer has Review in the Moderation menu, the credit in the readout (${show(seen)})`);
-  const urls = [];
-  m.page.on('framenavigated', (f) => { if (f === m.page.mainFrame()) urls.push(f.url()); });
-  await Promise.all([
-    m.page.waitForURL((u) => u.searchParams.get('review') === '1' && u.searchParams.get('from') === 'gallery', { timeout: 30_000 }).catch((e) => {
-      throw new Error(`${e.message.split('\n')[0]} It went: ${urls.join(' -> ') || 'nowhere'}; now at ${m.page.url()}`);
-    }),
-    moderate(m.page, 'Review'),
-  ]);
+  // The press first, then the wait: under a slow machine the press itself can take most of a minute,
+  // and a wait started with it ran out before the page had been asked to go anywhere.
+  await moderate(m.page, 'Review');
+  await m.page.waitForURL((u) => u.searchParams.get('review') === '1' && u.searchParams.get('from') === 'gallery', { timeout: 60_000 }).catch((e) => {
+    throw new Error(`${e.message.split('\n')[0]} Now at ${m.page.url()}`);
+  });
   t.ok(true, 'and it opens review mode from the Gallery');
   await rest(m);
   for (const x of [b, g]) {
