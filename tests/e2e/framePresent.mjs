@@ -253,7 +253,7 @@ export const suites = {
         old: getComputedStyle(document.querySelector('body > .topbar') ?? document.body).display,
       }));
       t.ok(JSON.stringify(strip.menus) === JSON.stringify(['File', 'Edit', 'View', 'Help']), `the strip has File, Edit, View and Help (${strip.menus})`);
-      checkShape(t, 'Present workspace', await readMenus(p, 'Present workspace'), { names: 'File,Edit,View,Help', edit: 'Preferences…', view: 'Shadows|Scene panel|Camera panel|Lighting panel|Frames panel|Project panel|Material panel|Render panel|Hide interface|Armature|Sculpt|Paint|Present' });
+      checkShape(t, 'Present workspace', await readMenus(p, 'Present workspace'), { names: 'File,Edit,View,Help', edit: 'Preferences…', view: 'Shadows|Scene panel|Camera panel|Lighting panel|Frames panel|Project panel|Material panel|Render panel|Output panel|Hide interface|Armature|Sculpt|Paint|Present' });
       t.ok(
         strip.steps.map((s) => s.text).join() === 'Armature,Sculpt,Paint,Present' && strip.steps[3].current === 'step',
         `the path reads Armature, Sculpt, Paint, Present with Present current (${JSON.stringify(strip.steps.map((s) => [s.text, s.current]))})`,
@@ -269,17 +269,18 @@ export const suites = {
       await until(p, () => /Forms/.test(document.querySelector('.bz-readout')?.textContent ?? ''), null, 15_000);
       r = await readout(p);
       t.ok(/Stage\s+Forms/.test(r.text), `and follows the playhead to the next stage (${r.text})`);
-      // Tabs: Project stands open at the right; Render, Material and Frames are tabs away, Scene, Camera and Lighting at the left.
+      // Tabs: Project stands open at the right; Output, Render, Material and Frames are tabs away, Scene, Camera and Lighting at the left.
       const tabs = await p.evaluate(() => {
         const open = (s) => !document.querySelector(s)?.classList.contains('panel--collapsed');
         return {
           project: open('.panel--project'),
+          output: open('.panel--output'),
           render: open('.panel--render'),
           names: [...document.querySelectorAll('.panel > .panel__handle')].filter((h) => h.getClientRects().length).sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left).map((h) => h.querySelector('.handle__label').textContent),
         };
       });
-      t.ok(tabs.project && !tabs.render, `Project is open at the right, Render is closed (${JSON.stringify(tabs)})`);
-      t.ok(tabs.names.join() === 'Scene,Camera,Lighting,Frames,Project,Material,Render', `the tabs are Scene, Camera, Lighting at the left and Frames, Project, Material, Render at the right (${tabs.names})`);
+      t.ok(tabs.project && !tabs.output && !tabs.render, `Project is open at the right, Output and Render are closed (${JSON.stringify(tabs)})`);
+      t.ok(tabs.names.join() === 'Scene,Camera,Lighting,Frames,Project,Material,Render,Output', `the tabs are Scene, Camera, Lighting at the left and Frames, Project, Material, Render, Output at the right (${tabs.names})`);
 
       // Hide the interface and back, by the strip's button.
       await p.click('.bz-strip__hide');
@@ -291,7 +292,7 @@ export const suites = {
       // View menu: the panels and Hide interface.
       await p.click('.bz-menuname:has-text("View")');
       const view = await p.evaluate(() => [...document.querySelectorAll('.file-menu--view:not([hidden]) .file-menu__item')].map((i) => i.textContent.replace(/\s+/g, ' ').trim()));
-      t.ok(['Scene panel', 'Camera panel', 'Lighting panel', 'Frames panel', 'Project panel', 'Material panel', 'Render panel', 'Hide interface'].every((w) => view.some((v) => v.startsWith(w))), `View has the seven panels and Hide interface (${JSON.stringify(view)})`);
+      t.ok(['Scene panel', 'Camera panel', 'Lighting panel', 'Frames panel', 'Project panel', 'Material panel', 'Render panel', 'Output panel', 'Hide interface'].every((w) => view.some((v) => v.startsWith(w))), `View has the eight panels and Hide interface (${JSON.stringify(view)})`);
       await p.keyboard.press('Escape');
       // Hiding put the panels away (Tab's rule everywhere): the tabs bring them back.
       await p.click('.panel--project > .panel__handle');
@@ -348,7 +349,7 @@ export const suites = {
       // --- Lighting, Camera, Render: the look ---------------------------------------------------
       await p.click('.panel--lighting > .panel__handle');
       await settle(p, 500);
-      t.ok((await sectionsOf(p, 'panel--lighting')).join() === 'Rig,Lights,Environment light,Key', `the Lighting tab opens at the left (${await sectionsOf(p, 'panel--lighting')})`);
+      t.ok((await sectionsOf(p, 'panel--lighting')).join() === 'Rig,Key', `the Lighting tab opens at the left, with the Rig and the picked light (${await sectionsOf(p, 'panel--lighting')})`);
       t.ok(await p.evaluate(() => !document.querySelector('.panel--project').classList.contains('panel--collapsed')), 'and Project stays open at the right');
       const lightBefore = await p.evaluate(() => JSON.stringify(window.__bozzetto.lighting.serialize()));
       // The key light's intensity, by its slider.
@@ -367,17 +368,18 @@ export const suites = {
       await p.click('.panel--camera > .panel__handle');
       t.ok((await sectionsOf(p, 'panel--camera')).join() === 'Camera', 'the Camera tab has Camera');
       await p.click('.panel--render > .panel__handle');
-      t.ok((await sectionsOf(p, 'panel--render')).join() === 'Reel,Image,Tone,Ambient occlusion', `the Render tab has Output's Reel and Image, then Tone, Ambient occlusion (${await sectionsOf(p, 'panel--render')})`);
+      t.ok((await sectionsOf(p, 'panel--render')).join() === 'Display,Tone,Ambient occlusion', `the Render tab has Display, then Tone, Ambient occlusion (${await sectionsOf(p, 'panel--render')})`);
+      t.ok(await p.evaluate(() => document.querySelector('.panel--render [data-role=shadows-master] + label select') !== null && !document.querySelector('.panel--render .present-out__save, .panel--render .reel')), 'Display starts with Shadows, then Mode, and Render holds no reel and no Save image');
       await p.click('.panel--render > .panel__handle');
 
-      // --- Output: the top of the Render tab -----------------------------------------------------------
-      await p.click('.panel--render > .panel__handle');
+      // --- Output ------------------------------------------------------------------------------------
+      await p.click('.panel--output > .panel__handle');
       await settle(p, 400);
       const out = await p.evaluate(() => {
-        const sel = (l) => document.querySelector(`.panel--render select[aria-label="${l}"]`);
+        const sel = (l) => document.querySelector(`.panel--output select[aria-label="${l}"]`);
         const vals = (s) => [...(s?.options ?? [])].map((o) => o.value);
         return {
-          headings: [...document.querySelectorAll('.panel--render .section > h3')].map((h) => h.textContent),
+          headings: [...document.querySelectorAll('.panel--output .section > h3')].map((h) => h.textContent),
           motion: vals(sel('Motion')),
           aspect: sel('Aspect')?.value,
           guide: window.__bozzetto.getCaptureAspect(),
@@ -389,30 +391,30 @@ export const suites = {
           spinShown: !!document.querySelector('.reel-turntable') && !document.querySelector('.reel-turntable').hidden,
         };
       });
-      t.ok(out.headings.slice(0, 2).join() === 'Reel,Image', `Render starts with Output's Reel and Image (${out.headings})`);
+      t.ok(out.headings.join() === 'Reel,Image', `Output has Reel and Image (${out.headings})`);
       t.ok(out.motion.join() === 'timeline,turntable' && out.aspect === '4:5' && out.guide === '4:5' && out.formats.includes('gif'), `the reel offers motion, aspect with its guide on the view, and format (${JSON.stringify({ m: out.motion, a: out.aspect, g: out.guide, f: out.formats })})`);
       t.ok(/^8 frames, [\d.]+ seconds? at 24 fps\.$/.test(out.info ?? ''), `a line says the frame count and duration (${out.info})`);
       t.ok(!out.spinShown, 'the spin options wait for the turntable');
-      await p.selectOption('.panel--render select[aria-label="Motion"]', 'turntable');
+      await p.selectOption('.panel--output select[aria-label="Motion"]', 'turntable');
       let info = await p.evaluate(() => ({ line: document.querySelector('.reel-info').textContent, spin: !document.querySelector('.reel-turntable').hidden }));
       t.ok(info.spin && info.line === '96 frames, 4 seconds at 24 fps.', `the turntable shows its spin options and the line follows (${info.line})`);
-      await p.selectOption('.panel--render select[aria-label="Spin"]', '2');
-      await p.selectOption('.panel--render select[aria-label="FPS"]', '12');
+      await p.selectOption('.panel--output select[aria-label="Spin"]', '2');
+      await p.selectOption('.panel--output select[aria-label="FPS"]', '12');
       info = await p.evaluate(() => document.querySelector('.reel-info').textContent);
       t.ok(info === '24 frames, 2 seconds at 12 fps.', `and the spin and frame rate (${info})`);
-      await p.selectOption('.panel--render select[aria-label="Aspect"]', '1:1');
+      await p.selectOption('.panel--output select[aria-label="Aspect"]', '1:1');
       t.ok((await p.evaluate(() => window.__bozzetto.getCaptureAspect())) === '1:1', 'a new aspect moves the guide on the view');
-      await p.selectOption('.panel--render select[aria-label="Motion"]', 'timeline');
-      await p.selectOption('.panel--render select[aria-label="Aspect"]', '4:5');
+      await p.selectOption('.panel--output select[aria-label="Motion"]', 'timeline');
+      await p.selectOption('.panel--output select[aria-label="Aspect"]', '4:5');
 
       // Cancel: a long turntable, stopped part-way, saves nothing.
       let downloads = 0;
       p.on('download', () => void downloads++);
-      await p.selectOption('.panel--render select[aria-label="Motion"]', 'turntable');
-      await p.selectOption('.panel--render select[aria-label="Spin"]', '8');
-      await p.selectOption('.panel--render select[aria-label="FPS"]', '30');
-      await p.selectOption('.panel--render select[aria-label="Format"]', 'gif');
-      await p.selectOption('.panel--render select[aria-label="Size"]', '360');
+      await p.selectOption('.panel--output select[aria-label="Motion"]', 'turntable');
+      await p.selectOption('.panel--output select[aria-label="Spin"]', '8');
+      await p.selectOption('.panel--output select[aria-label="FPS"]', '30');
+      await p.selectOption('.panel--output select[aria-label="Format"]', 'gif');
+      await p.selectOption('.panel--output select[aria-label="Size"]', '360');
       await p.click('.reel-record');
       const running = await until(p, () => !!document.querySelector('.reel-running') && !document.querySelector('.reel-running').hidden && /Rendering \d+ \/ 240/.test(document.querySelector('.reel-status')?.textContent ?? ''), null, 60_000);
       t.ok(running, 'Record reel shows its progress, with Cancel in the button\'s place');
@@ -420,11 +422,11 @@ export const suites = {
       const cancelled = await until(p, () => /Cancelled/.test(document.querySelector('.reel-status')?.textContent ?? '') && !document.querySelector('.reel-record').hidden, null, 30_000);
       await settle(p, 500);
       t.ok(cancelled && downloads === 0, `Cancel stops it, with nothing saved (status ${await p.textContent('.reel-status')})`);
-      t.ok(!(await p.evaluate(() => document.querySelector('.panel--render select[aria-label="Motion"]').disabled)), 'and the controls are back');
+      t.ok(!(await p.evaluate(() => document.querySelector('.panel--output select[aria-label="Motion"]').disabled)), 'and the controls are back');
 
       // Record reel to a GIF: the timelapse, 8 frames, small.
-      await p.selectOption('.panel--render select[aria-label="Motion"]', 'timeline');
-      await p.selectOption('.panel--render select[aria-label="FPS"]', '12');
+      await p.selectOption('.panel--output select[aria-label="Motion"]', 'timeline');
+      await p.selectOption('.panel--output select[aria-label="FPS"]', '12');
       const gif = p.waitForEvent('download', { timeout: 120_000 });
       await p.click('.reel-record');
       const file = await gif;
@@ -434,10 +436,10 @@ export const suites = {
       const done = await until(p, () => /^Saved/.test(document.querySelector('.reel-status')?.textContent ?? ''), null, 10_000);
       t.ok(done, 'and says it is saved');
       // MP4, where this browser can encode it: asked for, and either a file or its own words.
-      const hasMp4 = await p.evaluate(() => [...document.querySelectorAll('.panel--render select[aria-label="Format"] option')].some((o) => o.value === 'mp4'));
+      const hasMp4 = await p.evaluate(() => [...document.querySelectorAll('.panel--output select[aria-label="Format"] option')].some((o) => o.value === 'mp4'));
       if (hasMp4) {
-        await p.selectOption('.panel--render select[aria-label="Format"]', 'mp4');
-        await p.selectOption('.panel--render select[aria-label="Size"]', '720');
+        await p.selectOption('.panel--output select[aria-label="Format"]', 'mp4');
+        await p.selectOption('.panel--output select[aria-label="Size"]', '720');
         const mp4 = p.waitForEvent('download', { timeout: 60_000 }).catch(() => null);
         await p.click('.reel-record');
         const f = await mp4;
@@ -463,7 +465,7 @@ export const suites = {
       cardPost.catch(() => undefined);
       await p.evaluate(() => window.__bozzetto.scrubTo(3));
       await settle(p, 400);
-      // Render shares the edge with Project: Project is opened again for its button.
+      // Output shares the edge with Project: Project is opened again for its button.
       if (await p.evaluate(() => document.querySelector('.panel--project').classList.contains('panel--collapsed'))) await p.click('.panel--project > .panel__handle');
       await p.click('.panel--project button:has-text("Use this frame")');
       const card = await cardPost.catch(async (e) => {
@@ -573,17 +575,17 @@ export const suites = {
       await p.goto(`${origin}/?tl=model-demo&present=1`, { waitUntil: 'domcontentloaded' });
       await presentReady(p);
       await settle(p, 600);
-      // Render, with Output's sections at its top, builds when it opens.
-      await p.evaluate(() => document.querySelector('.panel--render.panel--collapsed')?.querySelector('.panel__handle').click());
-      await p.waitForSelector('.panel--render select[aria-label="Motion"]', { timeout: 20_000 });
+      // Output's sections are there from the view's start; the tab is opened to look at them.
+      await p.evaluate(() => document.querySelector('.panel--output.panel--collapsed')?.querySelector('.panel__handle').click());
+      await p.waitForSelector('.panel--output select[aria-label="Motion"]', { timeout: 20_000 });
       const model = await p.evaluate(() => ({
         transport: !!document.querySelector('.transport'),
         project: [...document.querySelectorAll('.panel--project .section:not([hidden]) > h3')].map((h) => h.textContent),
         fps: !!document.querySelector('.panel--project input[aria-label="Frames per second"]:not([hidden] *)'),
-        motion: [...document.querySelector('.panel--render select[aria-label="Motion"]').options].map((o) => o.value),
+        motion: [...document.querySelector('.panel--output select[aria-label="Motion"]').options].map((o) => o.value),
         image: !!document.querySelector('.present-out__save'),
       }));
-      // Render shares the right edge with Project: Project is opened again for the title.
+      // Output shares the right edge with Project: Project is opened again for the title.
       await p.evaluate(() => document.querySelector('.panel--project.panel--collapsed')?.querySelector('.panel__handle').click());
       model.readout = (await readout(p)).text.trim();
       t.ok(/^Demo model Model$/.test(model.readout), `a model's readout is its title and Model (${model.readout})`);
@@ -769,7 +771,7 @@ export const suites = {
       s = await p.evaluate(() => ({
         count: document.querySelector('.panel--frames .bz-rowline .bz-val')?.textContent,
         drop: !document.querySelector('.panel--frames .bz-drop')?.hidden,
-        right: !!document.querySelector('.panel--lighting, .panel--render'),
+        right: !!document.querySelector('.panel--lighting, .panel--output'),
         empty: document.querySelector('.bz-empty')?.textContent ?? '',
       }));
       t.ok(s.count === '0' && s.drop && !s.right && /Drop frames/.test(s.empty), `Yes clears them: the empty tab comes back, with the drop box and no view (${JSON.stringify(s)})`);
@@ -807,8 +809,8 @@ export const suites = {
         return {
           frames: open('.panel--frames'),
           project: open('.panel--project'),
-          output: open('.panel--render'),
-          outputTab: !!document.querySelector('.panel--render'),
+          output: open('.panel--output'),
+          outputTab: !!document.querySelector('.panel--output'),
           render: !!document.querySelector('.panel--lighting'),
           rows: document.querySelectorAll('.panel--frames .bz-frame, .panel--frames .bz-frames').length,
           count: document.querySelector('.panel--frames .bz-rowline .bz-val')?.textContent,
@@ -838,8 +840,8 @@ export const suites = {
     s = await state();
     t.ok(s.count === '3' && !s.drop && !s.order && s.rows === 0, `three frames added, the drop box gives way, and there is no Order list (${JSON.stringify({ count: s.count, rows: s.rows })})`);
     t.ok(s.render && s.outputTab && /Timelapse\s*3 frames/.test(s.readout) && /Not saved/.test(s.readout), `the view and its tabs come up, and the strip says Not saved (${s.readout}; ${JSON.stringify({ render: s.render, outputTab: s.outputTab })})`);
-    // Frames, Project, Material and Render share the right edge, one open at a time: a first view leaves Frames open and Render is its neighbour tab.
-    t.ok(s.frames && !s.output && !s.project && s.outputTab, `Frames stands open at the right, Render waits as its tab (one panel per side) (${JSON.stringify({ frames: s.frames, output: s.output, project: s.project, outputTab: s.outputTab })})`);
+    // Frames, Project and Output share the right edge, one open at a time: a first view leaves Frames open and Output is its neighbour tab.
+    t.ok(s.frames && !s.output && !s.project && s.outputTab, `Frames stands open at the right, Output waits as its tab (one panel per side) (${JSON.stringify({ frames: s.frames, output: s.output, project: s.project, outputTab: s.outputTab })})`);
     await shot('create-frames-1440x900');
 
     // Add more.

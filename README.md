@@ -180,6 +180,16 @@ The size and strength keys, symmetry, the mask, undo and redo, subdivision and t
 
 ## Changelog
 
+### v0.7.42
+
+- **The light markers stay in Present.** A marker for each light that is on shows for as long as you are in Present: orange for the picked light, grey for the others. They used to fade a moment after a pick, which looked as if only the picked light was there. Tap or click a grey marker to pick its light.
+- **Lighting is the picked light.** In Present the Lighting tab has the Rig section, now with Rotate rig in it, and the picked light's own rows. The Scene tab lists all the lights.
+- **Environment light is in the Scene tab** in Present, under the lights and above Background and ground.
+- **Display and Shadows are in Render** in Present. The Display section (mode, matcap, colour, smooth shading, wireframe) is at the top of the Render tab, with the Shadows switch as its first row. The Material tab is put away in Present from Sculpt, and shows only the lit ball in Present for a published project.
+- **Output is a tab again.** Save image and the turntable (or the reel) are in their own Output tab at the right, in both Presents. Render still opens first.
+- **No Reference tab in Present.** It is in Sculpt, Paint and Armature, where it is used.
+- In the public viewer, Rotate rig is in the Rig section of the Lighting tab. Nothing else changes there.
+
 ### v0.7.41
 
 - **The cavity starts softer.** A new scene starts with Strength 0.40, Radius 5 px and Softness 1.00. A scene or look saved before this keeps its own values.

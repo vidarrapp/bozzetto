@@ -26,6 +26,13 @@ export const CAVITY_STRENGTH_MAX = 2;
 export const CAVITY_RADIUS_MIN = 2;
 export const CAVITY_RADIUS_MAX = 12;
 
+/**
+ * The attribute on a row another panel put into the Display section, straight under its heading (Present's Render
+ * puts the Shadows master there): MaterialControls keeps such a row across its own rebuilds, and whoever put it
+ * there takes it out.
+ */
+export const DISPLAY_GUEST = 'data-display-guest';
+
 // --- tiny DOM helpers ----------------------------------------------------
 
 export function button(label: string, onClick: () => void): HTMLButtonElement {
@@ -184,8 +191,9 @@ export function checkbox(
  * The display half of the material: how the model is drawn (Mode, and under
  * it the matcap gallery or, over a published model, its colour source and
  * albedo, roughness and metalness), Smooth shading, Wireframe and Wire
- * opacity. One builder for both places that show it: the Render panel of the
- * public viewer, and the Material panel of the workspaces. It owns its
+ * opacity. One builder for the places that show it: the Material panel of the
+ * public viewer and of the workspaces, and the Render panel of a Present,
+ * which is handed the section (lookPanels' displayControls). It owns its
  * section, built again by rebuild(), and its pickers, kept across rebuilds:
  * a picker's own drag echoes back through a look restore, and disposing it
  * closed its popover under the pointer.
@@ -244,7 +252,8 @@ export class MaterialControls {
 
   rebuild(): void {
     const material = this.root;
-    while (material.children.length > 1) material.lastElementChild!.remove();
+    // Everything under the heading goes, but a guest row (DISPLAY_GUEST), which stays first.
+    for (const child of [...material.children].slice(1)) if (!child.hasAttribute(DISPLAY_GUEST)) child.remove();
 
     const modeSelect = document.createElement('select');
     this.modeSelect = modeSelect;

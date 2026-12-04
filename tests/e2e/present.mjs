@@ -39,6 +39,7 @@ const ui = (page) =>
     };
     const { scenePanel, modelPanel, sculptPanel, input, gizmo, present } = window.__sculpt;
     const render = document.querySelector('.panel--render');
+    const output = document.querySelector('.panel--output');
     return {
       presenting: document.body.classList.contains('presenting') && present.isActive(),
       chrome: document.body.classList.contains('chrome-hidden'),
@@ -48,8 +49,8 @@ const ui = (page) =>
         tool: !sculptPanel.isCollapsed(),
         material: !document.querySelector('.panel--material').classList.contains('panel--collapsed'),
         render: !render.classList.contains('panel--collapsed'),
-        // Output is the top of the Render tab now (owner, 2026-12-01): the same panel.
-        output: !render.classList.contains('panel--collapsed'),
+        // Output is its own tab again, at the right after Render (owner, 2026-12-04).
+        output: !output.classList.contains('panel--collapsed'),
       },
       path: [...document.querySelectorAll('.bz-ws__step')].map((b) => `${b.textContent}${b.getAttribute('aria-current') === 'step' ? '*' : ''}`).join(' > '),
       shown: {
@@ -61,7 +62,8 @@ const ui = (page) =>
         tool: shown('.panel--sculpt .panel__handle'),
         material: shown('.panel--material .panel__handle'),
         render: shown('.panel--render .panel__handle') || shown('.panel--render .panel__header'),
-        output: shown('.panel--render .panel__handle'),
+        output: shown('.panel--output .panel__handle'),
+        reference: shown('.panel--reference .panel__handle'),
         publish: shown('.publish-window__chip'),
         bar: shown('.present-bar'),
         menus: shown('.bz-menuname'),
@@ -257,8 +259,9 @@ export const suites = {
 
     await press(page, 'Shift+4');
     let now = await ui(page);
-    t.ok(now.presenting && now.shown.bar && now.shown.material && now.shown.render && now.shown.output && now.shown.menus, `Shift+4 presents: the bar and the Material, Reference and Render tabs up (${show(now.shown)})`);
-    t.ok(now.open.render, `the Render panel, with Output's sections at its top, opens with it (${show(now.open)})`);
+    t.ok(now.presenting && now.shown.bar && now.shown.render && now.shown.output && now.shown.menus, `Shift+4 presents: the bar and the Render and Output tabs up (${show(now.shown)})`);
+    t.ok(!now.shown.material && !now.shown.reference, `the Material and Reference tabs are put away in Present (${show(now.shown)})`);
+    t.ok(now.open.render && !now.open.output, `the Render panel opens with it, and Output waits to be asked (${show(now.open)})`);
     t.eq(now.path, 'Armature > Sculpt > Paint > Present*', 'the path shows Present as the current step');
     t.ok(
       !now.shown.toolbar && !now.shown.rail && !now.shown.model && !now.shown.tool,
@@ -329,18 +332,15 @@ export const suites = {
     await setRender(page, true);
     now = await ui(page);
     t.ok(now.open.render && now.shown.render, 'the Render panel opens in Present');
-    // The full Material panel, as in Sculpt and Paint: Surface, then Display.
-    await page.evaluate(() => document.querySelector('.panel--material .panel__handle').click());
-    now = await ui(page);
-    t.ok(now.open.material && !now.open.scene, `the Material tab opens in Present, over the put-away Scene panel (${show(now.open)})`);
+    // The Display section is Render's in Present (owner, 2026-12-04), at its top, with the Colour choice it has in Sculpt and Paint.
     t.eq(
-      JSON.stringify(await page.evaluate(() => [...document.querySelectorAll('.panel--material .section')].filter((s) => !s.hidden).map((s) => s.querySelector('h3').textContent))),
-      '["Surface","Display"]',
-      'with its Surface and Display sections, as in Sculpt and Paint',
+      await page.evaluate(() => document.querySelector('.panel--render .panel__body .section h3').textContent),
+      'Display',
+      'Render starts with the Display section in Present',
     );
     const plain = await page.evaluate(async () => {
       const mats = window.__sculpt.viewer.materials;
-      const sel = [...document.querySelectorAll('.panel--material select')].find((x) => [...x.options].some((o) => o.textContent === 'Albedo only'));
+      const sel = [...document.querySelectorAll('.panel--render select')].find((x) => [...x.options].some((o) => o.textContent === 'Albedo only'));
       if (!sel) return null;
       sel.value = 'albedo';
       sel.dispatchEvent(new Event('change', { bubbles: true }));
@@ -350,8 +350,8 @@ export const suites = {
       return { set, back: mats.getMaterialState().vertexColors };
     });
     t.ok(plain?.set === false && plain.back === true, `with the material's Sculpt colours / Plain colour switch, which the look takes (${show(plain)})`);
-    await page.evaluate(() => document.querySelector('.panel--material .panel__handle').click());
-    // Render and Material share the right side now, so a panel is opened at the left for Tab to close first.
+    await setRender(page, false);
+    // A panel is opened at the left for Tab to close first.
     await page.evaluate(() => window.dispatchEvent(new CustomEvent('bozzetto:panel-set', { detail: { id: 'lighting', open: true } })));
     await page.waitForFunction(() => !document.querySelector('.panel--lighting').classList.contains('panel--collapsed'), null, { timeout: 5000 });
     await press(page, 'Tab');
@@ -443,8 +443,8 @@ export const suites = {
 
     // --- Save image ----------------------------------------------------------
     await page.evaluate(() => window.__sculpt.present.setSpeed(12));
-    // Present opens as it was left (the Tab presses above shut its panels): Render is opened for the save.
-    await page.evaluate(() => window.dispatchEvent(new CustomEvent('bozzetto:panel-set', { detail: { id: 'render', open: true } })));
+    // Present opens as it was left (the Tab presses above shut its panels): Output is opened for the save.
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent('bozzetto:panel-set', { detail: { id: 'output', open: true } })));
     const [download] = await Promise.all([page.waitForEvent('download', { timeout: 180_000 }), page.click('.present-out__save')]);
     const saved = await page.waitForFunction(() => [...document.querySelectorAll('.file-menu__progress')].some((n) => n.dataset.state === 'done' && /^Saved Sculpt\.png$/.test(n.textContent)), null, { timeout: 10_000 }).then(() => true).catch(() => false);
     t.ok(saved, 'Save image says it saved the file');
@@ -571,6 +571,8 @@ async function clipChecks(page, base, t) {
     await p.addStyleTag({ content: '.panel { transition: none !important; }' });
     await p.keyboard.press('Shift+4');
     await p.waitForTimeout(100);
+    // The saves are in the Output tab, which opens when asked (Render is the one that opens with Present).
+    await p.evaluate(() => window.dispatchEvent(new CustomEvent('bozzetto:panel-set', { detail: { id: 'output', open: true } })));
     const turning = () => p.evaluate(() => window.__sculpt.present.isTurning());
     await press(p, 'Space');
     const bySpace = await turning();
@@ -584,14 +586,14 @@ async function clipChecks(page, base, t) {
       const sel = (c) => document.querySelector(c);
       const label = (c) => sel(c).selectedOptions[0].textContent;
       return {
-        open: !sel('.panel--render').classList.contains('panel--collapsed'),
+        open: !sel('.panel--output').classList.contains('panel--collapsed'),
         format: label('.present-out__format'),
         size: label('.present-out__size'),
         clip: sel('.present-out__clip').textContent,
         progress: !sel('.present-out__progress').closest('[hidden]'),
       };
     });
-    t.ok(row.open && row.format === 'MP4' && row.size === 'Window, 1x' && row.clip === 'Save turntable' && !row.progress, `the Render panel's Turntable section (Output's, at its top): MP4, Window 1x, Save turntable, no progress bar yet (${show(row)})`);
+    t.ok(row.open && row.format === 'MP4' && row.size === 'Window, 1x' && row.clip === 'Save turntable' && !row.progress, `the Output panel's Turntable section: MP4, Window 1x, Save turntable, no progress bar yet (${show(row)})`);
 
     // MP4, 1x, at 60°/s: six seconds, 30 fps, the window's size.
     await p.evaluate(() => window.__sculpt.present.setSpeed(60));
@@ -860,7 +862,8 @@ async function ipadChecks(page, base, t) {
     t.ok((await camera(ipad)).distance < home.distance, 'two fingers still zoom');
     await dev.tap(await centre('.present-bar__play'));
     t.ok(await ipad.evaluate(() => window.__sculpt.present.isTurning()), 'a tap on play turns the model');
-    await dev.tap([cx + 150, cy + 250]);
+    // At the left of the model: the open Render panel is taller now (it starts with Display) and reaches further down the right side.
+    await dev.tap([cx - 150, cy + 250]);
     t.ok(!(await ipad.evaluate(() => window.__sculpt.present.isTurning())), 'and a touch on the view stops it');
     await dev.tap(await centre('.bz-ws__step[data-workspace="sculpt"]'));
     await ipad.waitForTimeout(100);

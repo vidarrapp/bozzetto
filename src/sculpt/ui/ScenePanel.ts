@@ -17,6 +17,7 @@ import { askText, askWindow } from '../../ui/askWindow';
 import { lengthText, type Measure } from '../bridge/measure';
 import { LightsGroup } from '../../ui/sceneLights';
 import { BackgroundGroundHost } from '../../ui/backgroundGround';
+import { EnvironmentLightHost } from '../../ui/environmentLight';
 import type { Viewer } from '../../viewer/Viewer';
 import { announceLightsChanged, setPickedLight } from '../../ui/presentLights';
 import type { AnyLightId, Lighting } from '../../viewer/Lighting';
@@ -63,6 +64,8 @@ export class ScenePanel extends SidePanel {
   private lightsPort: SceneLightsPort | null = null;
   /** Present's Background and ground section, under the scene list (bindBackground). */
   private background: BackgroundGroundHost | null = null;
+  /** Present's Environment light section, under the scene list and above Background and ground (bindEnvironment). */
+  private environment: EnvironmentLightHost | null = null;
   private presenting = false;
   /** The Create choices as the panel's own empty state (the same choices as the menu's, built by the same code). */
   private readonly emptyEl: HTMLDivElement;
@@ -399,6 +402,17 @@ export class ScenePanel extends SidePanel {
   }
 
   /**
+   * The section Present's Lighting tab used to hold, Environment light (the HDRI as a light), which is this tab's in
+   * Present: with the lights it is one of, above Background and ground.
+   */
+  bindEnvironment(viewer: Viewer): void {
+    this.environment?.dispose();
+    this.environment = new EnvironmentLightHost(() => viewer);
+    this.environment.setShown(this.presenting);
+    this.body.insertBefore(this.environment.el, this.background?.el ?? this.emptyEl);
+  }
+
+  /**
    * Present on or off: the tab holds the lights and the cameras, and the rest of the scene is put in view, greyed. What
    * cannot be done there (a primitive, a material, the floor) is not offered.
    */
@@ -407,6 +421,7 @@ export class ScenePanel extends SidePanel {
     this.presenting = on;
     this.closeMenus();
     this.root.classList.toggle('panel--present-scene', on);
+    this.environment?.setShown(on);
     this.background?.setShown(on);
     // The pick starts at the key, whatever it was.
     if (on) setPickedLight('key');
@@ -1324,6 +1339,7 @@ export class ScenePanel extends SidePanel {
   override dispose(): void {
     this.lightsGroup?.dispose();
     this.background?.dispose();
+    this.environment?.dispose();
     this.presentMenu.remove();
     this.offMeasure();
     this.offCameras();

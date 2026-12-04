@@ -1,3 +1,4 @@
+import { SidePanel } from '../sculpt/ui/SidePanel';
 import { statusToast } from '../sculpt/ui/statusToast';
 import { section } from '../ui/Panel';
 import { mountReelControls } from '../ui/reel';
@@ -7,19 +8,19 @@ import type { Viewer } from '../viewer/Viewer';
 
 /**
  * The Output tab of the owner's Present page for a published frame project
- * (present/): Reel, the editor's Record reel (a timelapse or a turntable as
+ * (present/), at the right after Render, a tab of its own again (owner,
+ * 2026-12-04; for three days its sections stood at the top of Render): Reel, the editor's Record reel (a timelapse or a turntable as
  * MP4 or GIF, cropped to the aspect guide), and Image, a PNG of the view
  * as Sculpt's Present saves one (Viewer.captureStill). A model has no
  * frames to step through, so its reel is the turntable alone.
  */
-export class OutputSections {
-  /** The sections, which stand at the top of the Render tab (owner, 2026-12-01: there is no Output tab). */
-  readonly el: HTMLDivElement;
-
+export class OutputPanel extends SidePanel {
   constructor(viewer: Viewer, opts: { timelapse: boolean; title: () => string }) {
-    this.el = document.createElement('div');
-    this.el.className = 'present-output';
-    const reel = section(this.el, 'Reel');
+    super({ id: 'output', title: 'Output', side: 'right', variant: 'panel--output', collapsed: true });
+    // The sections' own look (the reel's lines, the gap between sections) hangs off this class in shell.css.
+    this.body.classList.add('present-output');
+
+    const reel = section(this.body, 'Reel');
     reel.appendChild(
       mountReelControls(viewer, {
         motions: opts.timelapse ? ['timeline', 'turntable'] : ['turntable'],
@@ -27,7 +28,7 @@ export class OutputSections {
       }),
     );
 
-    const image = section(this.el, 'Image');
+    const image = section(this.body, 'Image');
     const save = document.createElement('button');
     save.type = 'button';
     save.className = 'btn present-out__save';
@@ -40,10 +41,6 @@ export class OutputSections {
       });
     });
     image.appendChild(save);
-  }
-
-  dispose(): void {
-    this.el.remove();
   }
 }
 

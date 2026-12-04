@@ -18,7 +18,7 @@ const VIEW_WORKSPACES = 'Asset library|Hide interface|Armature|Sculpt|Paint|Pres
 export const SCULPT_VIEW = {
   sculpt: `${VIEW_LOOKS_GUIDE}${RESET_BAR}|Scene panel|Model panel|Layers panel|Tool panel|Material panel|Reference panel|${VIEW_WORKSPACES}`,
   paint: `${VIEW_LOOKS}${RESET_BAR}|Scene panel|Layers panel|Tool panel|Material panel|Reference panel|${VIEW_WORKSPACES}`,
-  present: `${VIEW_LOOKS}|Scene panel|Camera panel|Lighting panel|Material panel|Reference panel|Render panel|${VIEW_WORKSPACES}`,
+  present: `${VIEW_LOOKS}|Scene panel|Camera panel|Lighting panel|Render panel|Output panel|${VIEW_WORKSPACES}`,
 };
 
 /** Where each File label sits in the order of its groups. */

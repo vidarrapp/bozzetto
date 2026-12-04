@@ -1,10 +1,11 @@
 // Present's lights (package presentkeys): in Present 1, 2 and 3 pick which light
 // hold-L (and View > Move light) moves, the picked light is named on the
-// status line, and the lights show in the view while L is held and for a
-// moment after a pick: one marker for each light that is on, the picked one
-// orange, the others grey, drawn over the view and in no saved picture.
-// Sculpt keeps 1, 2 and 3 for its tools and L for the key light, with no
-// markers.
+// status line, and the lights show in the view for as long as Present is up
+// (owner, 2026-12-04; they used to go 1.5 s after a pick): one marker for
+// each light that is on, the picked one orange, the others grey, drawn over
+// the view and in no saved picture. A press on a grey marker picks its
+// light. Sculpt keeps 1, 2 and 3 for its tools and L for the key light, with
+// no markers.
 //
 // presentLights: all of that.
 import { openSculpt } from './lib.mjs';
@@ -111,38 +112,106 @@ export const suites = {
       });
     const ink1 = await ink();
     t.ok(ink1.orange > 100 && ink1.grey > 100, `the picked marker is orange and the others grey (${JSON.stringify(ink1)})`);
-    await page.waitForFunction(() => (document.querySelector('.light-markers')?.dataset.shown ?? '') === '', null, { timeout: 6000 });
-    t.ok(true, 'they go again after a moment');
+    // They stay: well past the 1.5 s they used to show for, with nothing held.
+    await page.waitForTimeout(3500);
+    t.eq(await shown(page), 'key,fill*,rim', 'the markers are still drawn 3.5 s after the pick, with nothing held');
+    const ink2 = await ink();
+    t.ok(ink2.orange > 100 && ink2.grey > 100, `and still in ink: the picked one orange, the others grey (${JSON.stringify(ink2)})`);
     await page.evaluate(() => window.__bozzetto.lighting.setEnabled('rim', false));
+    await page.waitForFunction(() => (document.querySelector('.light-markers')?.dataset.shown ?? '') === 'key,fill*', null, { timeout: 5000 });
+    t.ok(true, 'a light that is switched off loses its marker');
     await page.mouse.move(300, 300);
     await page.keyboard.down('l');
-    await page.waitForFunction(() => (document.querySelector('.light-markers')?.dataset.shown ?? '') === 'key,fill*', null, { timeout: 5000 });
-    t.ok(true, 'L held shows them, and not the light that is off');
     await page.waitForTimeout(2200);
-    t.eq(await shown(page), 'key,fill*', 'for as long as it is held');
+    t.eq(await shown(page), 'key,fill*', 'L held changes nothing about them');
     await page.keyboard.up('l');
-    await page.waitForFunction(() => (document.querySelector('.light-markers')?.dataset.shown ?? '') === '', null, { timeout: 6000 });
-    t.ok(true, 'and they go when it is let go');
+    await page.waitForTimeout(600);
+    t.eq(await shown(page), 'key,fill*', 'and neither does letting it go');
     await page.evaluate(() => window.__bozzetto.lighting.setEnabled('rim', true));
+    await page.waitForFunction(() => (document.querySelector('.light-markers')?.dataset.shown ?? '') === 'key,fill*,rim', null, { timeout: 5000 });
 
-    // Nothing in a saved picture: the same picture with and without L held.
+    // --- a press on a marker picks its light --------------------------------------------------
+    const markerOf = (id) =>
+      page.evaluate((light) => {
+        // Where the marker is drawn: found by asking the markers themselves over a grid of the view.
+        const m = window.__sculpt.lightMarkers();
+        const r = window.__bozzetto.captureCanvas.getBoundingClientRect();
+        let best = null;
+        for (let y = r.top + 4; y < r.bottom; y += 4) {
+          for (let x = r.left + 4; x < r.right; x += 4) {
+            if (m.lightAt(x, y) !== light) continue;
+            // The middle of the patch that answers with this light.
+            best ??= { x0: x, y0: y, x1: x, y1: y };
+            best.x0 = Math.min(best.x0, x);
+            best.x1 = Math.max(best.x1, x);
+            best.y0 = Math.min(best.y0, y);
+            best.y1 = Math.max(best.y1, y);
+          }
+        }
+        return best ? [(best.x0 + best.x1) / 2, (best.y0 + best.y1) / 2] : null;
+      }, id);
+    // No panel over the view for the presses: a marker may stand where one would open.
+    const setPanel = (id, open) => page.evaluate(([i, o]) => window.dispatchEvent(new CustomEvent('bozzetto:panel-set', { detail: { id: i, open: o } })), [id, open]);
+    for (const id of ['lighting', 'scene', 'camera', 'render', 'output']) await setPanel(id, false);
+    await page.waitForTimeout(400);
+    const pick = () => page.evaluate(() => window.__sculpt.present.pickedLight());
+    const cam = () => page.evaluate(() => window.__bozzetto.camera.position.toArray().map((v) => Math.round(v * 1e4) / 1e4).join());
+    t.eq(await pick(), 'fill', 'Fill is the pick, from the key 2');
+    const rimAt = await markerOf('rim');
+    t.ok(!!rimAt, `the Rim marker is somewhere a press can reach (${JSON.stringify(rimAt)})`);
+    const m0 = await angles(page);
+    const cam0 = await cam();
+    await page.mouse.move(rimAt[0], rimAt[1]);
+    await page.mouse.down();
+    await page.mouse.move(rimAt[0] + 30, rimAt[1] + 10, { steps: 4 });
+    await page.mouse.up();
+    await page.waitForFunction(() => (document.querySelector('.light-markers')?.dataset.shown ?? '') === 'key,fill,rim*', null, { timeout: 5000 });
+    t.eq(await pick(), 'rim', 'a press on the Rim marker picks Rim');
+    t.eq(changed(m0, await angles(page)), '', 'the press is spent on the pick: it turns no light');
+    t.eq(await cam(), cam0, 'and it does not orbit the view');
+    await page.waitForFunction(() => [...document.querySelectorAll('.sculpt-toast')].some((e) => e.textContent === 'Rim light'), null, { timeout: 5000 });
+    t.ok(true, 'the status line names it, as a key\'s pick does');
+    await setPanel('lighting', true);
+    t.eq(await page.evaluate(() => [...document.querySelectorAll('.panel--lighting .section > h3')].map((h) => h.textContent).join()), 'Rig,Rim', 'and the Lighting tab shows its rows under its name');
+    await setPanel('lighting', false);
+    await page.waitForTimeout(400);
+    // The picked light's own marker is its handle still: a drag on it turns the light.
+    const rimNow = await markerOf('rim');
+    const m1 = await angles(page);
+    await page.mouse.move(rimNow[0], rimNow[1]);
+    await page.mouse.down();
+    await page.mouse.move(rimNow[0] + 40, rimNow[1] + 25, { steps: 6 });
+    await page.mouse.up();
+    t.eq(changed(m1, await angles(page)), 'rim', 'a drag on the picked light\'s own marker turns that light, as before');
+    t.eq(await pick(), 'rim', 'and it stays the pick');
+    // A double press on a grey marker picks its light and sets no focus.
+    const keyAt = await markerOf('key');
+    const focus0 = await page.evaluate(() => JSON.stringify(window.__bozzetto.getDoFState().focusPoint ?? null));
+    await page.mouse.dblclick(keyAt[0], keyAt[1]);
+    await page.waitForFunction(() => (document.querySelector('.light-markers')?.dataset.shown ?? '').includes('key*'), null, { timeout: 5000 });
+    t.eq(await pick(), 'key', 'a press on the Key marker picks Key');
+    t.eq(await page.evaluate(() => JSON.stringify(window.__bozzetto.getDoFState().focusPoint ?? null)), focus0, 'and a double press on a marker sets no focus');
+    await page.keyboard.press('2');
+    await page.waitForFunction(() => (document.querySelector('.light-markers')?.dataset.shown ?? '') === 'key,fill*,rim', null, { timeout: 5000 });
+
+    // Nothing in a saved picture: the same picture with the markers up as with every light's marker gone.
     const still = () =>
       page.evaluate(async () => {
         const blob = await window.__sculpt.viewer.captureStill(1);
         const sum = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
         return [...new Uint8Array(sum)].map((b) => b.toString(16).padStart(2, '0')).join('');
       });
-    const plain = await still();
-    await page.mouse.move(300, 300);
-    await page.keyboard.down('l');
     await page.waitForFunction(() => (document.querySelector('.light-markers')?.dataset.shown ?? '') !== '', null, { timeout: 5000 });
     const marked = await still();
-    await page.keyboard.up('l');
+    // The markers' canvas taken off the page: what is saved cannot have come from it.
+    await page.evaluate(() => (document.querySelector('.light-markers').style.display = 'none'));
+    const plain = await still();
+    await page.evaluate(() => (document.querySelector('.light-markers').style.display = ''));
     t.eq(marked, plain, 'a saved image with the markers up is the same picture as one without');
 
     // The second showing builds nothing.
     await page.keyboard.press('3');
-    await page.waitForFunction(() => (document.querySelector('.light-markers')?.dataset.shown ?? '') !== '', null, { timeout: 5000 });
+    await page.waitForFunction(() => (document.querySelector('.light-markers')?.dataset.shown ?? '').includes('rim*'), null, { timeout: 5000 });
     await page.waitForTimeout(2500);
     const c1 = await counters();
     await page.keyboard.press('1');
@@ -157,8 +226,11 @@ export const suites = {
     await page.keyboard.press('3');
     await page.evaluate(() => window.__sculpt.present.leave());
     await page.waitForFunction(() => !document.body.classList.contains('presenting'), null, { timeout: 5000 });
+    t.eq(await shown(page), '', 'leaving Present takes the markers away at once');
     await page.evaluate(() => window.__sculpt.present.enter());
     await page.waitForFunction(() => document.body.classList.contains('presenting'), null, { timeout: 5000 });
+    await page.waitForFunction(() => (document.querySelector('.light-markers')?.dataset.shown ?? '') === 'key*,fill,rim', null, { timeout: 5000 });
+    t.ok(true, 'and entering it again shows them with no pick made, Key as the picked one');
     const k0 = await angles(page);
     await holdAndDrag();
     t.eq(changed(k0, await angles(page)), 'key', 'entering Present again picks the key light');

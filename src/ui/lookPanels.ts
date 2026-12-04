@@ -1,5 +1,6 @@
 import { DEFAULT_CAVITY, type Viewer, type LookState, type ToneMappingId } from '../viewer/Viewer';
 import { buildBackgroundGround } from './backgroundGround';
+import { EnvironmentLightHost } from './environmentLight';
 import { LIGHT_NAMES, LIGHT_PICK_EVENT, LIGHTS_CHANGED_EVENT, announceLightsChanged, settlePick } from './presentLights';
 import { PRESETS, presetRig, SPOT_LIMITS, type AnyLightId, type Lighting, type LightId, type Point3, type RigValues, type SpotId, type SpotStateView } from '../viewer/Lighting';
 import { div, labelRow, selectEl } from './dom';
@@ -13,6 +14,7 @@ import {
   CAVITY_RADIUS_MIN,
   CAVITY_STRENGTH_MAX,
   DEGREES,
+  DISPLAY_GUEST,
   FRACTION,
   button,
   checkbox,
@@ -45,7 +47,8 @@ import {
 /**
  * The look panels, three tabs that take the place of the one Render panel:
  *
- *   Lighting  the rig library, the shadows, every light, the HDRI as a light
+ *   Lighting  the rig library and the rig's rotation, the shadows, every
+ *             light, the HDRI as a light
  *   Camera    the lens and depth of field
  *   Render    tone mapping, ambient occlusion, background and ground, and
  *             Reset look at the foot
@@ -55,6 +58,13 @@ import {
  * at the right. Sculpt and Armature have none of them: the key light is moved
  * with the L key or View > Move light, and the cavity is on the Material tab.
  * Sculpt builds them for its Present, where they show.
+ *
+ * A Present (`oneLight`) words two of them its own way (owner, 2026-12-04).
+ * Lighting is the picked light's properties: the Rig section, then that
+ * light's rows under its name, and neither the Shadows master nor the
+ * Environment light, which are Render's and the Scene tab's there. Render
+ * starts with the Display section (how the model is drawn, the page's own
+ * controls handed in by `displayControls`), the Shadows master at its top.
  *
  * Every panel builds itself from the viewer's live state each time it opens
  * (and again when a look is restored under it), so nothing shows a stale
@@ -87,10 +97,11 @@ export interface LookPanelsOptions {
    */
   oneLight?: boolean;
   /**
-   * Present's Render tab starts with what Output held (the size, Save image and the rest): the page builds it and
-   * gives it here, and it stands at the top, above Tone.
+   * Present's Render tab starts with the Display section (mode, matcap, colour, shading, wireframe: ui/Panel's
+   * MaterialControls): the page owns it and gives its element here, asked for each time the tab builds, and it
+   * stands at the top, above Tone. Null: the page has none to give now.
    */
-  outputSections?: () => HTMLElement | null;
+  displayControls?: () => HTMLElement | null;
 }
 
 export class LookPanels {
@@ -209,8 +220,8 @@ const CUSTOM = 'custom';
 
 class LightingPanel extends LookPanel {
   private rigSelect?: HTMLSelectElement;
-  private envSelect?: HTMLSelectElement;
-  private envRows?: HTMLDivElement;
+  /** The Environment light section, where the tab has it (a Present has it in its Scene tab). */
+  private readonly env: EnvironmentLightHost | null;
   private shadowsCheckbox?: HTMLInputElement;
   private lightControls?: HTMLDivElement;
   private manageList?: HTMLDivElement;
@@ -231,6 +242,7 @@ class LightingPanel extends LookPanel {
 
   constructor(shared: Shared) {
     super(shared, 'lighting', 'Lighting');
+    this.env = shared.opts.oneLight ? null : new EnvironmentLightHost(() => this.viewer);
     window.addEventListener(RIGS_CHANGED_EVENT, this.onRigs);
     window.addEventListener(LIGHT_PICK_EVENT, this.onPick);
     window.addEventListener(LIGHTS_CHANGED_EVENT, this.onLights);
@@ -240,31 +252,35 @@ class LightingPanel extends LookPanel {
     window.removeEventListener(RIGS_CHANGED_EVENT, this.onRigs);
     window.removeEventListener(LIGHT_PICK_EVENT, this.onPick);
     window.removeEventListener(LIGHTS_CHANGED_EVENT, this.onLights);
+    this.env?.dispose();
     super.dispose();
   }
 
   protected build(body: HTMLElement): void {
     this.buildRig(body);
-    this.buildLights(body);
-    this.buildEnvironment(body);
-    // Present: what applies to the whole rig is above, and the picked light's own rows come last, under its name.
-    if (this.shared.opts.oneLight && this.lightControls) {
+    this.lightControls = div('light-controls');
+    if (this.shared.opts.oneLight) {
+      // Present: what applies to the whole rig is above, and the picked light's own rows are the rest of the tab,
+      // under its name. The other lights are the Scene tab's to list; the Shadows master is Render's and the
+      // Environment light the Scene tab's.
       const lighting = this.viewer.lighting;
       const picked = settlePick((id) => lighting.hasSpot(id));
       this.pickedSection = section(body, LIGHT_NAMES[picked]);
       this.pickedSection.classList.add('section--light');
       this.pickedSection.appendChild(this.lightControls);
+    } else {
+      this.buildLights(body, this.lightControls);
+      if (this.env) {
+        body.appendChild(this.env.el);
+        this.env.rebuild();
+      }
     }
     this.rebuildLightControls();
   }
 
   protected sync(): void {
-    if (this.shadowsCheckbox) this.shadowsCheckbox.checked = this.viewer.lighting.getShadowsMaster();
-    // The Asset library's HDRIs tab sets the environment under the select.
-    if (this.envSelect && this.envSelect.value !== (this.viewer.environment.getState().id ?? '')) {
-      this.envSelect.value = this.viewer.environment.getState().id ?? '';
-      if (this.envRows) this.envRows.hidden = !this.envSelect.value;
-    }
+    if (this.shadowsCheckbox?.isConnected) this.shadowsCheckbox.checked = this.viewer.lighting.getShadowsMaster();
+    // The Environment light section reads its own select again (EnvironmentLightHost).
     // The light rows read their values when built, and the hold-L drag moves the key under them.
     if (this.lightControls?.isConnected) this.rebuildLightControls();
   }
@@ -302,6 +318,8 @@ class LightingPanel extends LookPanel {
       this.rebuildLightControls();
     });
     sec.appendChild(labelRow('Rig', select));
+    // The rig's own turn, with the rig (it stood in the Lights section; owner, 2026-12-04).
+    sec.appendChild(this.rotateRigRow());
 
     if (!this.shared.opts.rigLibrary) return;
     const row = div('rig-actions');
@@ -463,39 +481,38 @@ class LightingPanel extends LookPanel {
 
   // --- lights --------------------------------------------------------------------
 
-  private buildLights(body: HTMLElement): void {
+  /** The Lights section of the tab that lists every light (the public viewer's): the Shadows master, then each light. */
+  private buildLights(body: HTMLElement, controls: HTMLDivElement): void {
     const sec = section(body, 'Lights');
     // Master shadow switch (also shift+s in sculpt mode). Per-light shadow
     // config lives in the rig; this gates all of it at once.
     const shadows = checkbox('Shadows', this.viewer.lighting.getShadowsMaster(), (on) => this.viewer.lighting.setShadowsMaster(on));
     this.shadowsCheckbox = shadows.querySelector('input')!;
     sec.appendChild(shadows);
+    sec.appendChild(controls);
+  }
 
-    this.lightControls = div('light-controls');
-    // Present puts the picked light's rows under its own heading, last (build).
-    if (!this.shared.opts.oneLight) sec.appendChild(this.lightControls);
-
-    sec.appendChild(
-      labelled('Rotate rig', () => {
-        const out = document.createElement('span');
-        out.className = 'readout';
-        const start = this.viewer.lighting.getRigRotation();
-        const show = (v: number): void => {
-          out.textContent = `${formatSliderNumber(v, 1)}°`;
-        };
-        show(start);
-        const turn = (v: number): void => {
-          this.viewer.setRigRotation(v); // rotates the directional rig + HDRI
-          show(v);
-        };
-        const r = range(0, 360, 1, start, turn);
-        r.dataset.unit = '°';
-        typedSlider(r, { apply: turn, limits: DEGREES }, start);
-        const wrap = div('range-wrap');
-        wrap.append(r, out);
-        return wrap;
-      }),
-    );
+  /** Rotate rig, the Rig section's last row before the library's buttons: it turns the directional rig and the HDRI together. */
+  private rotateRigRow(): HTMLLabelElement {
+    return labelled('Rotate rig', () => {
+      const out = document.createElement('span');
+      out.className = 'readout';
+      const start = this.viewer.lighting.getRigRotation();
+      const show = (v: number): void => {
+        out.textContent = `${formatSliderNumber(v, 1)}°`;
+      };
+      show(start);
+      const turn = (v: number): void => {
+        this.viewer.setRigRotation(v); // rotates the directional rig + HDRI
+        show(v);
+      };
+      const r = range(0, 360, 1, start, turn);
+      r.dataset.unit = '°';
+      typedSlider(r, { apply: turn, limits: DEGREES }, start);
+      const wrap = div('range-wrap');
+      wrap.append(r, out);
+      return wrap;
+    });
   }
 
   private rebuildLightControls(): void {
@@ -711,33 +728,6 @@ class LightingPanel extends LookPanel {
     this.viewer.lighting.setAngles(id, az, el);
     this.syncRig();
   }
-
-  // --- the HDRI as a light -------------------------------------------------------
-
-  private buildEnvironment(body: HTMLElement): void {
-    const env = this.viewer.environment;
-    const state = env.getState();
-    const sec = section(body, 'Environment light');
-    const select = document.createElement('select');
-    select.appendChild(new Option('None', ''));
-    for (const e of env.list()) select.appendChild(new Option(e.label, e.id));
-    select.value = state.id ?? '';
-    select.addEventListener('change', () => void env.setEnvironment(select.value || null));
-    this.envSelect = select;
-    sec.appendChild(labelRow('HDRI', select));
-
-    // Intensity and rotation have nothing to act on under "None".
-    const rows = div('env-rows');
-    rows.appendChild(compactRange('Intensity', 0, HDRI_INTENSITY_MAX, 0.01, state.intensity, (v) => env.setIntensity(v), { limits: AMOUNT }));
-    rows.appendChild(compactRange('Rotation', 0, 360, 1, state.rotation, (v) => env.setOffset(v), { limits: DEGREES, unit: '°' }));
-    sec.appendChild(rows);
-    const sync = (): void => {
-      rows.hidden = !select.value;
-    };
-    this.envRows = rows;
-    select.addEventListener('change', sync);
-    sync();
-  }
 }
 
 // --- Camera -----------------------------------------------------------------
@@ -848,6 +838,7 @@ class RenderPanel extends LookPanel {
   private toneSelect?: HTMLSelectElement;
   private groundSelect?: HTMLSelectElement;
   private aoSelect?: HTMLSelectElement;
+  private shadowsCheckbox?: HTMLInputElement;
   private syncRows: (() => void) | null = null;
   /** The cavity strength to come back to after another model (zero is its "off"). */
   private cavityStrength: number = DEFAULT_CAVITY.strength;
@@ -857,8 +848,7 @@ class RenderPanel extends LookPanel {
   }
 
   protected build(body: HTMLElement): void {
-    const output = this.shared.opts.outputSections?.();
-    if (output) body.appendChild(output);
+    this.buildDisplay(body);
     this.buildTone(body);
     this.buildAO(body);
     // Present has the section in its Scene tab (ui/backgroundGround).
@@ -871,7 +861,31 @@ class RenderPanel extends LookPanel {
     body.appendChild(foot);
   }
 
+  /**
+   * A Present's Render starts with Display: the page's own section (displayControls), put here for as long as the tab
+   * shows it, with the Shadows master as its first row (the Lighting tab has it in the public viewer; View > Shadows
+   * and shift+s set the same switch, and sync reads it again). The row is a guest in the page's section: the section
+   * keeps it across its own rebuilds (MaterialControls), and each build here replaces the one before.
+   */
+  private buildDisplay(body: HTMLElement): void {
+    const display = this.shared.opts.displayControls?.() ?? null;
+    if (display) body.appendChild(display);
+    this.shadowsCheckbox = undefined;
+    if (!this.shared.opts.oneLight) return;
+    // With no section handed in (a view that is not up yet), the switch still has its place.
+    const host = display ?? section(body, 'Display');
+    for (const old of host.querySelectorAll(`:scope > [${DISPLAY_GUEST}]`)) old.remove();
+    const shadows = checkbox('Shadows', this.viewer.lighting.getShadowsMaster(), (on) => this.viewer.lighting.setShadowsMaster(on));
+    shadows.setAttribute(DISPLAY_GUEST, '');
+    shadows.dataset.role = 'shadows-master';
+    this.shadowsCheckbox = shadows.querySelector('input')!;
+    const heading = host.querySelector(':scope > h3');
+    if (heading) heading.after(shadows);
+    else host.prepend(shadows);
+  }
+
   protected sync(): void {
+    if (this.shadowsCheckbox) this.shadowsCheckbox.checked = this.viewer.lighting.getShadowsMaster();
     if (this.groundSelect) this.groundSelect.value = this.viewer.getGround();
     if (this.toneSelect) this.toneSelect.value = this.viewer.getToneMapping();
     if (this.aoSelect) this.aoSelect.value = this.aoModeOfLook();
@@ -1057,14 +1071,13 @@ function devMode(): boolean {
 }
 
 /**
- * Slider travel for the light and HDRI intensities (owner call: most of the
- * old 0..8 and 0..3 went unused at the top). A value past either is still
- * reached by typing it, and a look saved with one still renders as it was.
- * The HDRI's 0..2 is on its own scale (Environment's ENV_INTENSITY_SCALE),
- * the renderer's 0..0.4; the plate's brightness runs 0..2 around its 1.
+ * Slider travel for the lights' intensity (owner call: most of the old 0..8
+ * went unused at the top). A value past it is still reached by typing it,
+ * and a look saved with one still renders as it was. The HDRI's travel is
+ * with its section (ui/environmentLight); the plate's brightness runs 0..2
+ * around its 1 (ui/backgroundGround).
  */
 const LIGHT_INTENSITY_MAX = 5;
-const HDRI_INTENSITY_MAX = 2;
 
 /**
  * Ambient occlusion's travel. GTAO's strength runs to 2, all of it usable now

@@ -5,12 +5,14 @@ import { announceLightsChanged, setPickedLight } from '../ui/presentLights';
 import type { Lighting } from '../viewer/Lighting';
 import type { Viewer } from '../viewer/Viewer';
 import { BackgroundGroundHost } from '../ui/backgroundGround';
+import { EnvironmentLightHost } from '../ui/environmentLight';
 
 /**
  * The Scene tab of the owner's Present page (present/): Sculpt's Present Scene tab, as far as this page goes. It
  * has the Lights group (Key, Fill, Rim and the spot lights, an eye each, a tap picks the light the Lighting tab then
- * shows the rows of) and Create, which here makes a spot light. A frame project has no cameras or objects of its
- * own to list. The view is rebuilt as the frames change, so the lights are asked for each time.
+ * shows the rows of) and Create, which here makes a spot light, then Environment light (the HDRI as a light) and
+ * Background and ground. A frame project has no cameras or objects of its own to list. The view is rebuilt as the
+ * frames change, so the lights are asked for each time.
  */
 export class SceneLightsPanel extends SidePanel {
   private readonly group: LightsGroup;
@@ -23,6 +25,7 @@ export class SceneLightsPanel extends SidePanel {
   };
 
   private readonly background: BackgroundGroundHost;
+  private readonly environment: EnvironmentLightHost;
 
   constructor(
     private readonly lighting: () => Lighting | null,
@@ -71,13 +74,17 @@ export class SceneLightsPanel extends SidePanel {
     this.group = new LightsGroup(this.lighting, (id) => setPickedLight(id));
     list.appendChild(this.group.el);
     this.body.appendChild(list);
-    // Background and ground, under the lights (Present's Render tab no longer has them).
+    // Environment light, with the lights it is one of (Present's Lighting tab is the picked light's alone), and
+    // Background and ground under it (Present's Render tab no longer has them).
+    this.environment = new EnvironmentLightHost(viewer);
+    this.body.appendChild(this.environment.el);
     this.background = new BackgroundGroundHost(viewer, false);
     this.body.appendChild(this.background.el);
     this.onCollapsedChange = (collapsed) => {
       if (collapsed) this.closeMenu();
       else {
         this.group.refresh();
+        this.environment.rebuild();
         this.background.rebuild();
       }
     };
@@ -110,6 +117,7 @@ export class SceneLightsPanel extends SidePanel {
     this.closeMenu();
     this.group.dispose();
     this.background.dispose();
+    this.environment.dispose();
     this.menu.remove();
     super.dispose();
   }
