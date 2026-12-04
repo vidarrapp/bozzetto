@@ -40,9 +40,9 @@ export const suites = {
     // --- into Present: the panels -------------------------------------------------------------
     await page.evaluate(() => window.__sculpt.present.enter());
     await page.waitForFunction(() => document.body.classList.contains('presenting'), null, { timeout: 8000 });
-    t.eq(await tabRow(page), 'left:Scene,left:Camera,left:Lighting,right:Render,right:Output', 'Present from Sculpt: Scene, Camera, Lighting at the left; Render, Output at the right');
+    t.eq(await tabRow(page), 'left:Scene,left:Camera,left:Lighting,right:Material,right:Render,right:Output', 'Present from Sculpt: Scene, Camera, Lighting at the left; Material, Render, Output at the right');
     const view = (await viewLabels(page)).filter((l) => /panel$/.test(l));
-    t.eq(view.join(), 'Scene panel,Camera panel,Lighting panel,Render panel,Output panel', 'the View menu lists them in that order');
+    t.eq(view.join(), 'Scene panel,Camera panel,Lighting panel,Material panel,Render panel,Output panel', 'the View menu lists them in that order');
 
     // --- the Lights group ---------------------------------------------------------------------
     await tapTab(page, 'panel--scene');
@@ -191,12 +191,13 @@ export const suites = {
     const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 240_000 }), page.evaluate(() => document.querySelector('.panel--output .present-out__save').click())]);
     t.ok(/\.png$/.test(dl.suggestedFilename()), `Save image saves a PNG from the Output tab (${dl.suggestedFilename()})`);
     await page.screenshot({ path: `${SHOTS}/output.png` });
-    // Material and Reference are not Present's: no tab, and neither panel in view.
-    const away = await page.evaluate(() => ['.panel--material', '.panel--reference'].map((c) => {
-      const el = document.querySelector(c);
-      return el.querySelector('.panel__handle').getClientRects().length === 0 && getComputedStyle(el).visibility === 'hidden';
-    }));
-    t.ok(away.every(Boolean), `the Material and Reference panels and their tabs are put away in Present (${away})`);
+    // Reference is not Present's: no tab, and the panel out of sight (display none). Material stays, its tab in view.
+    const away = await page.evaluate(() => {
+      const ref = document.querySelector('.panel--reference .panel__handle');
+      const mat = document.querySelector('.panel--material .panel__handle');
+      return { reference: ref.getClientRects().length === 0, material: mat.getClientRects().length > 0 };
+    });
+    t.ok(away.reference && away.material, `the Reference panel and its tab are put away in Present, the Material tab stays (${away})`);
     await tapTab(page, 'panel--render');
 
     // --- leaving Present: Sculpt's Scene tab is whole again ------------------------------------------------

@@ -1600,8 +1600,9 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
    * the mask tint. Nothing here changes the scene; returns the way back.
    */
   const enterPresent = (): (() => void) => {
-    // The Material and Reference panels are put away with the tools (shell.css; Present's panel memory names
-    // neither, so one that stood open is shut by the switch and comes back with its workspace).
+    // Reference is put away with the tools (shell.css; the switch shuts one that stood open, and it comes
+    // back with its workspace). Material stays: its Surface section and its picture of the material are
+    // Present's too (0.7.37), its Display section is Render's.
     const was = {
       chrome: chrome.isHidden(),
       select: input.isSelecting(),
@@ -1633,12 +1634,13 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
     studio.material.setDisplayHosted(true);
     // The panels Present had open last time (what Sculpt or Paint had is put away, and comes back).
     studio.panels?.go('present');
-    // Material and Reference are out of sight for as long as Present is up, and so out of reach: silenced, neither
-    // opens behind the view when something asks for it by name (a picture pasted or dropped asks for Reference),
-    // which would shut Render or Output on its side with nothing to show for it.
-    for (const p of [studio.material, studio.reference.panel]) {
-      if (!p.isCollapsed()) p.setCollapsed(true);
-      p.setSuspended(true);
+    // Reference is out of sight for as long as Present is up, and so out of reach: silenced, it does not open
+    // behind the view when something asks for it by name (a picture pasted or dropped asks for it), which would
+    // shut Render or Output on its side with nothing to show for it.
+    {
+      const ref = studio.reference.panel;
+      if (!ref.isCollapsed()) ref.setCollapsed(true);
+      ref.setSuspended(true);
     }
     scenePanel?.setPresenting(true);
     window.dispatchEvent(new CustomEvent('bozzetto:present', { detail: { active: true } }));
@@ -1649,10 +1651,10 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
         viewer.materials.setPresenting(false);
         viewer.materials.setSculptMaskTint(was.maskTint);
       });
-      // The Display section is the Material panel's again, and both panels answer again, before either may open
+      // The Display section is the Material panel's again, and Reference answers again, before either may open
       // with its workspace.
       studio.material.setDisplayHosted(false);
-      for (const p of [studio.material, studio.reference.panel]) p.setSuspended(false);
+      studio.reference.panel.setSuspended(false);
       // The workspace it began in has its own panels back (or the one a key is going to): before the
       // look panels hear Present end and shut themselves, which would be written down as the person's doing.
       studio.panels?.go(presentLeavesTo ?? (paintOn ? 'paint' : 'sculpt'));

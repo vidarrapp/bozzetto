@@ -101,15 +101,15 @@ export const suites = {
     const ids = await page.evaluate(() => window.__bozzetto.lighting.presets().map((p) => p.id));
     t.ok(BUILT_IN.every((id) => ids.includes(id)), `the rig list has all the built-in rigs (${ids.join(',')})`);
 
-    // Present from Sculpt: Scene, Camera, Lighting at the left; Render, Output at the right (owner, 2026-12-04:
-    // Material and Reference are not Present's).
+    // Present from Sculpt: Scene, Camera, Lighting at the left; Material, Render, Output at the right (owner, 2026-12-04:
+    // Reference is for the working workspaces).
     await present(page);
-    t.eq(await tabRow(page), 'left:Scene,left:Camera,left:Lighting,right:Render,right:Output', 'Present from Sculpt: Scene, Camera, Lighting at the left; Render, Output at the right');
+    t.eq(await tabRow(page), 'left:Scene,left:Camera,left:Lighting,right:Material,right:Render,right:Output', 'Present from Sculpt: Scene, Camera, Lighting at the left; Material, Render, Output at the right');
     const pv = await viewLabels(page);
-    const want = ['Scene panel', 'Camera panel', 'Lighting panel', 'Render panel', 'Output panel'];
-    t.ok(want.every((w) => pv.includes(w)), `its View menu lists the five panels (${pv.join('|')})`);
+    const want = ['Scene panel', 'Camera panel', 'Lighting panel', 'Material panel', 'Render panel', 'Output panel'];
+    t.ok(want.every((w) => pv.includes(w)), `its View menu lists the six panels (${pv.join('|')})`);
     t.eq(pv.filter((w) => want.includes(w)).join(), want.join(), 'in that order');
-    t.ok(!pv.includes('Material panel') && !pv.includes('Reference panel'), 'and neither the Material nor the Reference panel');
+    t.ok(!pv.includes('Reference panel'), 'and not the Reference panel');
     t.ok(pv.includes('References') && pv.includes('Arrange references'), 'the View menu keeps References and Arrange references');
 
     // Lighting is the picked light's properties: Rig (with Rotate rig), then the light under its name.

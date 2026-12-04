@@ -260,7 +260,7 @@ export const suites = {
     await press(page, 'Shift+4');
     let now = await ui(page);
     t.ok(now.presenting && now.shown.bar && now.shown.render && now.shown.output && now.shown.menus, `Shift+4 presents: the bar and the Render and Output tabs up (${show(now.shown)})`);
-    t.ok(!now.shown.material && !now.shown.reference, `the Material and Reference tabs are put away in Present (${show(now.shown)})`);
+    t.ok(now.shown.material && !now.shown.reference, `the Material tab stays (its Display section is Render's) and the Reference tab is put away in Present (${show(now.shown)})`);
     t.ok(now.open.render && !now.open.output, `the Render panel opens with it, and Output waits to be asked (${show(now.open)})`);
     t.eq(now.path, 'Armature > Sculpt > Paint > Present*', 'the path shows Present as the current step');
     t.ok(
@@ -338,6 +338,14 @@ export const suites = {
       'Display',
       'Render starts with the Display section in Present',
     );
+    // The Material tab stays: its picture of the material and its Surface section, without the Display Render has.
+    await page.evaluate(() => document.querySelector('.panel--material .panel__handle').click());
+    t.eq(
+      JSON.stringify(await page.evaluate(() => [...document.querySelectorAll('.panel--material .section')].filter((s) => !s.hidden).map((s) => s.querySelector('h3').textContent))),
+      '["Surface"]',
+      "the Material panel keeps its Surface section in Present, its Display section being Render's",
+    );
+    await page.evaluate(() => document.querySelector('.panel--material .panel__handle').click());
     const plain = await page.evaluate(async () => {
       const mats = window.__sculpt.viewer.materials;
       const sel = [...document.querySelectorAll('.panel--render select')].find((x) => [...x.options].some((o) => o.textContent === 'Albedo only'));

@@ -107,12 +107,13 @@ export const suites = {
     await go(page, 'Present');
     t.eq(await openIds(page), 'lighting,render', 'Present reopens Lighting (and Render) as it was left');
     await setPanel(page, 'camera', true);
-    // Output is Present's other tab at the right (owner, 2026-12-04: Material and Reference are not Present's).
+    // Output is Present's other tab at the right (owner, 2026-12-04: Reference is not Present's; Material is, 0.7.37).
     await setPanel(page, 'output', true);
     t.eq(await openIds(page), 'camera,output', 'Camera and Output took their sides over');
-    await setPanel(page, 'material', true);
     await setPanel(page, 'reference', true);
-    t.eq(await openIds(page), 'camera,output', 'asking for the Material or the Reference panel in Present opens neither (a pasted picture asks for Reference)');
+    t.eq(await openIds(page), 'camera,output', 'asking for the Reference panel in Present opens nothing (a pasted picture asks for it)');
+    await setPanel(page, 'material', true);
+    t.eq(await openIds(page), 'camera,material', 'asking for the Material panel in Present opens it, as its own tab does');
     const inPresent = await openIds(page);
     await page.keyboard.press('Escape');
     await page.waitForTimeout(300);
@@ -141,7 +142,7 @@ export const suites = {
     t.eq(await openIds(page), 'reference', "after a reload Paint has its panels");
     t.eq(await page.evaluate(() => window.__sculpt.input.currentToolIndex()), 15, 'and its tool');
     await go(page, 'Present');
-    t.eq(await openIds(page), 'camera,output', 'Present has its panels after a reload');
+    t.eq(await openIds(page), 'camera,material', 'Present has its panels after a reload');
     await go(page, 'Sculpt');
     t.eq(await openIds(page), 'scene,sculpt', 'and Sculpt its own');
 
