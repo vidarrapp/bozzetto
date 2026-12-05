@@ -1,9 +1,9 @@
 import { Vector3 } from 'three';
 import type { Viewer } from '../../viewer/Viewer';
-import type { AnyLightId } from '../../viewer/Lighting';
+import type { AnyLightId, LightId } from '../../viewer/Lighting';
 
-/** How long the markers stay after a light is picked. */
-export const MARKERS_AFTER_PICK_MS = 1500;
+/** A press this close to a marker, in CSS pixels, is on it: a 44 px target for a finger and the Pencil (LightHandles' reach). */
+export const MARKER_PICK_REACH_PX = 22;
 
 /** Where a marker sits from the subject's centre, in the subject's radii. */
 export const MARKER_REACH = 1.3;
@@ -15,21 +15,22 @@ const QUIET = '#a3a3a3';
 const HALO = 'rgba(0, 0, 0, 0.35)';
 
 /**
- * The lights of the rig drawn around the subject while Present moves one
- * (L held or armed) and for a moment after one is picked: one marker for
- * each light that is on, in the direction the light comes from, a small
- * disc with a short line toward the subject, the picked one orange and the
- * others the interface's quiet grey. On a 2D canvas over the view, as the
- * calipers' lines are (MeasureOverlay), so no render pass draws them: they
- * are the same size on screen at any zoom, cast nothing, cannot be picked,
- * build no shader or pipeline, and a saved image, a published look, a
- * turntable or a thumbnail never holds them.
+ * The lights of the rig drawn around the subject for as long as Present is
+ * up (they used to go 1.5 s after a pick, which read as if the picked light
+ * were the only one): one marker for each light that is on, in the direction
+ * the light comes from, a small disc with a short line toward the subject,
+ * the picked one orange and the others the interface's quiet grey. A press
+ * on the marker of a light that is not the picked one picks it (lightAt; the
+ * input shell asks after the picked light's own handles, which keep the
+ * drag that turns it). On a 2D canvas over the view, as the calipers' lines
+ * are (MeasureOverlay), so no render pass draws them: they are the same size
+ * on screen at any zoom, cast nothing, build no shader or pipeline, and a
+ * saved image, a published look, a turntable or a thumbnail never holds
+ * them.
  */
 export class LightMarkers {
   private readonly root: HTMLDivElement;
   private readonly canvas: HTMLCanvasElement;
-  private shownUntil = 0;
-  private timer = 0;
   private seen = '';
   private readonly dir = new Vector3();
   private readonly centre = new Vector3();
@@ -40,8 +41,6 @@ export class LightMarkers {
     private readonly hooks: {
       /** Present is up: nothing is drawn otherwise. */
       presenting(): boolean;
-      /** L is held or armed. */
-      moving(): boolean;
       /** The light a drag moves. */
       picked(): AnyLightId;
     },
@@ -54,20 +53,46 @@ export class LightMarkers {
   }
 
   dispose(): void {
-    clearTimeout(this.timer);
     this.root.remove();
   }
 
-  /** A light was picked: the markers show for a moment, then go unless L is held. */
-  flash(): void {
-    this.shownUntil = performance.now() + MARKERS_AFTER_PICK_MS;
-    clearTimeout(this.timer);
-    this.timer = window.setTimeout(() => this.tick(), MARKERS_AFTER_PICK_MS + 30);
-    this.tick();
+  /** The markers stand for as long as Present is up. */
+  private shown(): boolean {
+    return this.hooks.presenting();
   }
 
-  private shown(): boolean {
-    return this.hooks.presenting() && (this.hooks.moving() || performance.now() < this.shownUntil);
+  /**
+   * The light whose marker is under a client point, if any: the nearest of the lights that are on, within a
+   * finger's reach, measured to the places draw() puts them (held inside the view's margin).
+   */
+  lightAt(x: number, y: number): AnyLightId | null {
+    if (!this.shown()) return null;
+    const cam = this.viewer.camera;
+    cam.updateMatrixWorld();
+    const r = this.viewer.captureCanvas.getBoundingClientRect();
+    const radius = this.viewer.lighting.subjectSphere(this.centre);
+    if (!this.project(this.centre, r)) return null;
+    let best: AnyLightId | null = null;
+    let bestPx = MARKER_PICK_REACH_PX;
+    for (const l of this.viewer.lighting.state()) {
+      if (!l.enabled) continue;
+      const at = this.place(l.id, r, radius);
+      if (!at) continue;
+      const d = Math.hypot(x - at[0], y - at[1]);
+      if (d <= bestPx) {
+        bestPx = d;
+        best = l.id;
+      }
+    }
+    return best;
+  }
+
+  /** Where a light's marker is drawn, in client pixels: its direction from the subject, held inside the view's margin. */
+  private place(id: LightId, r: DOMRect, radius: number): [number, number] | null {
+    this.viewer.lighting.directionOf(id, this.dir);
+    const raw = this.project(this.dir.multiplyScalar(radius * MARKER_REACH).add(this.centre), r);
+    if (!raw) return null;
+    return [Math.min(r.left + r.width - MARKER_MARGIN, Math.max(r.left + MARKER_MARGIN, raw[0])), Math.min(r.top + r.height - MARKER_MARGIN, Math.max(r.top + MARKER_MARGIN, raw[1]))];
   }
 
   /** Once a frame, after the view's camera and the light rig have moved for it. */
@@ -132,12 +157,10 @@ export class LightMarkers {
     const order = [...lights].sort((a, b) => Number(a.id === picked) - Number(b.id === picked));
     for (const l of order) {
       if (!l.enabled) continue;
-      this.viewer.lighting.directionOf(l.id, this.dir);
-      const world = this.dir.multiplyScalar(radius * MARKER_REACH).add(this.centre);
-      const raw = this.project(world, r);
-      if (!raw || !middle) continue;
-      const x = Math.min(r.left + r.width - MARKER_MARGIN, Math.max(r.left + MARKER_MARGIN, raw[0]));
-      const y = Math.min(r.top + r.height - MARKER_MARGIN, Math.max(r.top + MARKER_MARGIN, raw[1]));
+      if (!middle) break;
+      const at = this.place(l.id, r, radius);
+      if (!at) continue;
+      const [x, y] = at;
       const colour = l.id === picked ? orange : quiet;
       // The short line toward the subject.
       const dx = middle[0] - x;

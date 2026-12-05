@@ -2,8 +2,10 @@
 // the active object's Surface (Albedo, Roughness, Metalness) and the Display
 // (Mode and its matcap, Smooth shading, Wireframe, Wire opacity), both moved
 // out of the Model and Render panels. In Armature it is the right edge's first
-// tab; in the Present workspace it stands before Output, and in the public
-// viewer before Lighting.
+// tab, and in the public viewer it stands before Lighting. A Present has
+// Display at the top of its Render tab (owner, 2026-12-04), and keeps the
+// Material tab there too: its Surface alone, before Render, its open state
+// shut to the Present record.
 // Each gets (page, base, t).
 import { openArmature, openSculpt } from './lib.mjs';
 
@@ -144,23 +146,29 @@ export const suites = {
       return window.__sculpt.library.materialFor(window.__sculpt.session.getMesh()).roughness;
     });
     t.near(rough, 0.8, 1e-6, 'the Roughness slider changes the active object\'s roughness');
-    // Present shows the same Surface section, and it edits the same material.
+    // Present keeps the Material tab (owner, 2026-12-04): an open one is shut to the Present record,
+    // but its tab stays. Its Display section stands at the top of Render, working as it does here.
+    t.ok(await isOpen(page, 'panel--material'), 'the Material panel is open going into Present');
     await page.evaluate(() => window.__sculpt.present.enter());
     await settle(page, 300);
-    const inPresent = await sectionsOf(page, 'panel--material');
-    t.ok((inPresent.Surface ?? []).join(',').startsWith('Material,Albedo,Roughness,Metalness,Clear coat,Subsurface'), `in Present the Material panel has the same Surface section (${JSON.stringify(inPresent.Surface)})`);
-    const roughP = await page.evaluate(() => {
-      const row = [...document.querySelectorAll('.panel--material label.compact')].find((l) => l.firstElementChild?.textContent === 'Roughness' && l.offsetParent !== null);
-      const input = row?.querySelector('input[type=range]');
-      if (!input) return null;
-      input.value = '0.3';
-      input.dispatchEvent(new Event('input', { bubbles: true }));
-      input.dispatchEvent(new Event('change', { bubbles: true }));
-      return window.__sculpt.library.materialFor(window.__sculpt.session.getMesh()).roughness;
+    const put = await page.evaluate(() => {
+      const el = document.querySelector('.panel--material');
+      return { open: !el.classList.contains('panel--collapsed'), tab: el.querySelector('.panel__handle').getClientRects().length > 0, seen: getComputedStyle(el).visibility !== 'hidden' };
     });
-    t.near(roughP ?? -1, 0.3, 1e-6, 'and its Roughness slider changes the material there too');
+    t.ok(!put.open && put.tab && !put.seen, `in Present the Material panel is shut to the Present record: its body is away and its tab stays (${JSON.stringify(put)})`);
+    if (!(await isOpen(page, 'panel--render'))) await tab(page, 'panel--render');
+    const inPresent = await sectionsOf(page, 'panel--render');
+    t.eq(Object.keys(inPresent)[0], 'Display', 'Render starts with the Display section there');
+    t.eq((inPresent.Display ?? []).slice(0, 2).join(), 'Shadows,Mode', 'which starts with the Shadows master, then Mode');
+    t.ok(['Smooth shading', 'Wireframe', 'Wire opacity'].every((l) => (inPresent.Display ?? []).includes(l)), `and has Smooth shading, Wireframe and Wire opacity (${(inPresent.Display ?? []).join(', ')})`);
+    await page.click('.panel--render .checkbox:has-text("Wireframe")');
+    t.eq(await page.evaluate(() => window.__bozzetto.isWireframe()), true, 'the Wireframe switch works from Render');
+    await page.click('.panel--render .checkbox:has-text("Wireframe")');
+    t.eq(await page.evaluate(() => window.__bozzetto.isWireframe()), false, 'and off again');
     await page.evaluate(() => window.__sculpt.present.leave());
     await settle(page, 300);
+    const backIn = await sectionsOf(page, 'panel--material');
+    t.ok((await isOpen(page, 'panel--material')) && Object.keys(backIn).join(',') === 'Surface,Display' && !backIn.Display.includes('Shadows'), `back in Sculpt the Material panel is open again with Surface and Display, and no Shadows row (${JSON.stringify(Object.keys(backIn))})`);
     await page.evaluate(() => {
       const row = [...document.querySelectorAll('.panel--material label.compact')].find((l) => l.firstElementChild?.textContent === 'Roughness');
       const input = row.querySelector('input[type=range]');
@@ -337,39 +345,55 @@ export const suites = {
     await settle(page, 400);
     const row = await tabs(page);
     t.eq(row.filter((x) => x.side === 'left').map((x) => x.name).join(','), 'Scene,Camera,Lighting', 'Present has Scene, Camera, Lighting on the left');
-    t.eq(row.filter((x) => x.side === 'right').map((x) => x.name).join(','), 'Frames,Project,Material,Render', 'and Frames, Project, Material and Render on the right');
+    t.eq(row.filter((x) => x.side === 'right').map((x) => x.name).join(','), 'Frames,Project,Material,Render,Output', 'and Frames, Project, Material, Render and Output on the right');
     await tab(page, 'panel--material');
     t.ok(await isOpen(page, 'panel--material'), 'the Material tab opens');
     t.ok(!(await isOpen(page, 'panel--render')), 'and closes Render, on its side');
+    // Material is the picture of the model's material here (owner, 2026-12-04): Display is Render's.
     const mat = await sectionsOf(page, 'panel--material');
-    t.eq(Object.keys(mat).join(','), 'Display', 'its one section is Display (the model has no active object)');
-    t.eq(mat.Display.slice(0, 1).join(), 'Mode', 'with Mode first');
-    t.ok(['Smooth shading', 'Wireframe', 'Wire opacity'].every((l) => mat.Display.includes(l)), `and Smooth shading, Wireframe and Wire opacity (${mat.Display.join(', ')})`);
+    t.eq(Object.keys(mat).join(','), '', 'it has no section: Display is in Render');
+    t.ok(await page.evaluate(() => !!document.querySelector('.panel--material [data-role="material-preview"] canvas')), 'and holds the lit ball of the material');
+    await tab(page, 'panel--render');
+    const render = await sectionsOf(page, 'panel--render');
+    t.eq(Object.keys(render).join(','), 'Display,Tone,Ambient occlusion', 'Render has Display, Tone and Ambient occlusion');
+    t.eq(render.Display.slice(0, 2).join(), 'Shadows,Mode', 'Display starts with the Shadows master, then Mode');
+    t.ok(['Smooth shading', 'Wireframe', 'Wire opacity'].every((l) => render.Display.includes(l)), `and has Smooth shading, Wireframe and Wire opacity (${render.Display.join(', ')})`);
     // The published model's own Albedo, Roughness and Metalness, over Lit.
-    t.ok(['Albedo', 'Roughness', 'Metalness'].every((l) => mat.Display.includes(l)), `with the model's own Albedo, Roughness and Metalness, as the old Render panel had them (${mat.Display.join(', ')})`);
-    for (const cls of ['panel--lighting', 'panel--camera', 'panel--render']) {
+    t.ok(['Albedo', 'Roughness', 'Metalness'].every((l) => render.Display.includes(l)), `with the model's own Albedo, Roughness and Metalness (${render.Display.join(', ')})`);
+    await tab(page, 'panel--render');
+    for (const cls of ['panel--lighting', 'panel--camera']) {
       await tab(page, cls);
       const look = await sectionsOf(page, cls);
       const strays = Object.values(look).flat().filter((l) => /^(Mode$|Albedo|Roughness|Metalness|Smooth shading|Wire)/.test(l));
-      t.ok(!Object.keys(look).includes('Material') && !strays.length, `${cls} holds no Material controls (${strays.join(', ')})`);
+      t.ok(!Object.keys(look).includes('Material') && !Object.keys(look).includes('Display') && !strays.length, `${cls} holds no Display controls (${strays.join(', ')})`);
       await tab(page, cls);
     }
-    // The same controls work: Mode, Wireframe, Shift+W (Render shares the right side, so Material is opened again).
-    await tab(page, 'panel--material');
-    await page.selectOption('.panel--material select', 'matcap');
+    // The same controls work from Render: Mode, Wireframe, Shift+W.
+    await tab(page, 'panel--render');
+    await page.selectOption('.panel--render .section select', 'matcap');
     await settle(page);
     t.eq(await page.evaluate(() => window.__bozzetto.getMaterial()), 'matcap', 'Mode: Matcap changes the view');
-    await page.selectOption('.panel--material select', 'lit');
-    await page.click('.panel--material .checkbox:has-text("Wireframe")');
+    await page.selectOption('.panel--render .section select', 'lit');
+    await page.click('.panel--render .checkbox:has-text("Wireframe")');
     t.eq(await page.evaluate(() => window.__bozzetto.isWireframe()), true, 'the Wireframe switch turns it on');
     await page.evaluate(() => document.activeElement?.blur?.());
     await page.keyboard.press('Shift+W');
     await settle(page);
     t.eq(
-      JSON.stringify(await page.evaluate(() => ({ on: window.__bozzetto.isWireframe(), box: [...document.querySelectorAll('.panel--material .checkbox')].find((c) => c.textContent.startsWith('Wireframe')).querySelector('input').checked }))),
+      JSON.stringify(await page.evaluate(() => ({ on: window.__bozzetto.isWireframe(), box: [...document.querySelectorAll('.panel--render .checkbox')].find((c) => c.textContent.startsWith('Wireframe')).querySelector('input').checked }))),
       '{"on":false,"box":false}',
       'Shift+W turns it off and the switch follows',
     );
+    // Shift+S is the Shadows row's switch too.
+    const sh0 = await page.evaluate(() => window.__bozzetto.lighting.getShadowsMaster());
+    await page.keyboard.press('Shift+S');
+    await settle(page);
+    t.eq(
+      JSON.stringify(await page.evaluate(() => ({ on: window.__bozzetto.lighting.getShadowsMaster(), box: document.querySelector('.panel--render [data-role=shadows-master] input').checked }))),
+      JSON.stringify({ on: !sh0, box: !sh0 }),
+      'Shift+S flips the shadows and the Shadows row in Render follows',
+    );
+    await page.keyboard.press('Shift+S');
     // A rebuilt view (a frame added) keeps the tab, and the tab keeps its place.
     const dir2 = resolve('dist/timelapses/demo/frames/sd');
     await tab(page, 'panel--frames');
@@ -377,7 +401,7 @@ export const suites = {
     await page.waitForFunction(() => document.querySelector('.panel--frames .bz-rowline .bz-val')?.textContent === '4' && !!window.__bozzetto?.pipeline, null, { timeout: 90_000 });
     await settle(page, 400);
     const again = await tabs(page);
-    t.eq(again.map((x) => `${x.side}:${x.name}`).join(','), 'left:Scene,left:Camera,left:Lighting,right:Frames,right:Project,right:Material,right:Render', 'after the view is rebuilt for a new frame the seven tabs are still there');
+    t.eq(again.map((x) => `${x.side}:${x.name}`).join(','), 'left:Scene,left:Camera,left:Lighting,right:Frames,right:Project,right:Material,right:Render,right:Output', 'after the view is rebuilt for a new frame the eight tabs are still there');
     t.eq(await page.evaluate(() => document.querySelectorAll('.panel--material').length), 1, 'once');
     t.ok(!errors.length, `no page errors (${errors.join(' | ')})`);
 

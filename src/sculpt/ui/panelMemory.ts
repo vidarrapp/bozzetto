@@ -26,6 +26,7 @@ const SIDES: Record<string, 'left' | 'right'> = {
   lighting: 'left',
   camera: 'left',
   render: 'right',
+  output: 'right',
 };
 
 const key = (mode: string): string => `bz.panels.${mode}`;
@@ -67,6 +68,7 @@ const ROOT: Record<string, string> = {
   lighting: '.panel--lighting',
   camera: '.panel--camera',
   render: '.panel--render',
+  output: '.panel--output',
   frames: '.panel--frames',
   // The owner's Present of a published project (present/): its two own tabs.
   project: '.panel--project',
@@ -87,7 +89,8 @@ const OF: Record<WorkspaceKey, string[]> = {
   armature: ['armature', 'material', 'reference'],
   sculpt: ['scene', 'model', 'layers', 'sculpt', 'material', 'reference'],
   paint: ['scene', 'layers', 'sculpt', 'material', 'reference'],
-  present: ['scene', 'camera', 'lighting', 'material', 'reference', 'render'],
+  // Reference is put away in Present: a record from before that named it is not opened. Material stays.
+  present: ['scene', 'camera', 'lighting', 'material', 'render', 'output'],
 };
 
 /** What a workspace opens the first time (Sculpt as it always began: nothing). */

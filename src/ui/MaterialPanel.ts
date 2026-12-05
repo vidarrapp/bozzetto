@@ -1,6 +1,6 @@
 import { div } from './dom';
 import { colorPicker, type ColorPickerHandle } from './ColorPicker';
-import { compactRange, CONTROLS_REFRESH_EVENT, MaterialControls, section } from './Panel';
+import { compactRange, CONTROLS_REFRESH_EVENT, DISPLAY_GUEST, MaterialControls, section } from './Panel';
 import { setSliderValue, type Limits } from './sliderEntry';
 import { SidePanel } from '../sculpt/ui/SidePanel';
 import { materialKey, type PreviewMaterial } from '../viewer/MaterialPreview';
@@ -33,6 +33,11 @@ export interface MaterialPanelOptions {
    * mannequin's material; the public viewer, which has the Display section alone, has none.
    */
   preview?: boolean;
+  /**
+   * Whether the panel has the Display section (the default). The owner's Present page builds it without: Display is
+   * in its Render tab there (a MaterialControls of the page's own), and this panel is the picture of the material.
+   */
+  display?: boolean;
 }
 
 /** Whose values the Surface section shows when it is not the active object's: the scene's armature (its mannequin). */
@@ -53,12 +58,23 @@ export interface SurfaceSubject {
  * mode have this panel too, with the Display section alone, so Render never
  * holds Material anywhere. Each control is in one place only.
  *
+ * A Present has Display in its Render tab instead (owner, 2026-12-04). On the
+ * Sculpt page, where this one panel serves every workspace, the section is
+ * lent out while Present is up (setDisplayHosted, displayRoot) and comes back
+ * on the way out; the panel itself keeps its tab for that time (shell.css puts
+ * away only the Reference panel), its Surface section in view. The owner's
+ * Present page builds the panel with no Display at all (`display: false`):
+ * its picture of the material alone.
+ *
  * Surface drives the same viewer.materials setters it always did: Sculpt's
  * hooks on Materials route a change into the active object's material (and
  * its undo step), so the move changed no plumbing.
  */
 export class MaterialPanel extends SidePanel {
-  private readonly display: MaterialControls;
+  /** The Display section's controls; null where the panel was built without (the owner's Present page). */
+  private readonly display: MaterialControls | null;
+  /** The Display section is lent to another panel (Present's Render): it is not in this panel's body. */
+  private hosted = false;
   private readonly hasObject: (() => boolean) | null;
   private readonly materialName: (() => string) | null;
   private nameEl: HTMLSpanElement | null = null;
@@ -98,7 +114,7 @@ export class MaterialPanel extends SidePanel {
    */
   setSurfaceShown(shown: boolean): void {
     this.surfaceWanted = shown;
-    this.display.setColourOffered(shown);
+    this.display?.setColourOffered(shown);
     this.paintSurface();
   }
 
@@ -124,9 +140,11 @@ export class MaterialPanel extends SidePanel {
     if (opts.surface || opts.preview) this.buildPreview();
     this.materialName = opts.surface?.materialName ?? null;
     if (opts.surface) this.buildSurface(this.body);
-    this.display = new MaterialControls(viewer, { sculpting: opts.sculpting, heading: 'Display', cavity: opts.cavity, colour: opts.colour });
-    this.body.appendChild(this.display.root);
-    this.display.rebuild();
+    this.display = opts.display === false ? null : new MaterialControls(viewer, { sculpting: opts.sculpting, heading: 'Display', cavity: opts.cavity, colour: opts.colour });
+    if (this.display) {
+      this.body.appendChild(this.display.root);
+      this.display.rebuild();
+    }
     window.addEventListener('bozzetto:look-restored', this.onLookRestored);
     window.addEventListener(CONTROLS_REFRESH_EVENT, this.onControlsRefresh);
     if (this.previewBox && !this.isCollapsed()) this.startPreview();
@@ -325,23 +343,60 @@ export class MaterialPanel extends SidePanel {
    * (CONTROLS_REFRESH_EVENT).
    */
   private readonly onControlsRefresh = (): void => {
-    this.display.refresh();
+    this.display?.refresh();
   };
 
   /** A saved look was applied under us (opening a file): every control reads it again. */
   private readonly onLookRestored = (): void => {
-    this.display.rebuild();
+    this.display?.rebuild();
   };
+
+  /** The Display section's element, for the panel it is lent to (null: this panel has no Display). */
+  get displayRoot(): HTMLElement | null {
+    return this.display?.root ?? null;
+  }
+
+  /** Whether the Display section is out on loan (setDisplayHosted). */
+  get displayHosted(): boolean {
+    return this.hosted;
+  }
+
+  /** The Display section's popovers (its pickers, body-mounted), closed from its host (Present's Render tab). */
+  closeDisplayPopovers(): void {
+    this.display?.closePopovers();
+  }
+
+  /**
+   * Lend the Display section out, or take it back. Lent, it leaves this panel's body for whoever asks for
+   * displayRoot (Present's Render tab appends it each time it builds), still kept current from here: the hotkeys'
+   * refresh and a restored look reach it wherever it stands. Taken back, it is the last section of this panel
+   * again, without the rows its host put in it (DISPLAY_GUEST).
+   */
+  setDisplayHosted(hosted: boolean): void {
+    if (!this.display || hosted === this.hosted) return;
+    this.hosted = hosted;
+    const root = this.display.root;
+    this.display.closePopovers();
+    if (hosted) {
+      root.remove();
+    } else {
+      for (const guest of root.querySelectorAll(`:scope > [${DISPLAY_GUEST}]`)) guest.remove();
+      this.body.appendChild(root);
+    }
+    // What changed while it stood elsewhere (or before it left) is there where it lands.
+    this.display.refresh();
+  }
 
   private closePopovers(): void {
     this.albedoPicker?.close();
     this.subPicker?.close();
-    this.display.closePopovers();
+    // Lent out, the Display section stands in Present's Render tab, whose own collapse closes its popovers.
+    if (!this.hosted) this.display?.closePopovers();
   }
 
   override setCollapsed(collapsed: boolean): void {
     // What changed while it was tucked away (a hotkey, a look restore) is there when it opens.
-    if (!collapsed) this.display.refresh();
+    if (!collapsed) this.display?.refresh();
     super.setCollapsed(collapsed);
   }
 
@@ -353,7 +408,7 @@ export class MaterialPanel extends SidePanel {
     this.albedoPicker = null;
     this.subPicker?.dispose();
     this.subPicker = null;
-    this.display.dispose();
+    this.display?.dispose();
     super.dispose();
   }
 }

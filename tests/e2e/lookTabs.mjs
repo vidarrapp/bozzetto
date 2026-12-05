@@ -101,18 +101,46 @@ export const suites = {
     const ids = await page.evaluate(() => window.__bozzetto.lighting.presets().map((p) => p.id));
     t.ok(BUILT_IN.every((id) => ids.includes(id)), `the rig list has all the built-in rigs (${ids.join(',')})`);
 
-    // Present from Sculpt: Scene, Camera, Lighting at the left; Material, Reference, Render at the right (owner, 2026-12-01).
+    // Present from Sculpt: Scene, Camera, Lighting at the left; Material, Render, Output at the right (owner, 2026-12-04:
+    // Reference is for the working workspaces).
     await present(page);
-    t.eq(await tabRow(page), 'left:Scene,left:Camera,left:Lighting,right:Material,right:Reference,right:Render', 'Present from Sculpt: Scene, Camera, Lighting at the left; Material, Reference, Render at the right');
+    t.eq(await tabRow(page), 'left:Scene,left:Camera,left:Lighting,right:Material,right:Render,right:Output', 'Present from Sculpt: Scene, Camera, Lighting at the left; Material, Render, Output at the right');
     const pv = await viewLabels(page);
-    const want = ['Scene panel', 'Camera panel', 'Lighting panel', 'Material panel', 'Reference panel', 'Render panel'];
+    const want = ['Scene panel', 'Camera panel', 'Lighting panel', 'Material panel', 'Render panel', 'Output panel'];
     t.ok(want.every((w) => pv.includes(w)), `its View menu lists the six panels (${pv.join('|')})`);
     t.eq(pv.filter((w) => want.includes(w)).join(), want.join(), 'in that order');
+    t.ok(!pv.includes('Reference panel'), 'and not the Reference panel');
+    t.ok(pv.includes('References') && pv.includes('Arrange references'), 'the View menu keeps References and Arrange references');
 
+    // Lighting is the picked light's properties: Rig (with Rotate rig), then the light under its name.
     await tapTab(page, 'panel--lighting');
-    t.eq((await sectionsOf(page, 'panel--lighting')).join(), 'Rig,Lights,Environment light,Key', 'Lighting: Rig, Lights, Environment light, then the picked light (Key) under its name');
+    t.eq((await sectionsOf(page, 'panel--lighting')).join(), 'Rig,Key', 'Lighting: Rig, then the picked light (Key) under its name; no Lights and no Environment light section');
     const light = await rowsOf(page, 'panel--lighting');
-    t.ok(['Rig', 'Shadows', 'On', 'Intensity', 'Azimuth', 'Elevation', 'Colour', 'Casts shadow', 'Softness', 'Rotate rig', 'HDRI'].every((r) => light.includes(r)), `Lighting has the rig, shadows, the picked light's rows and Rotate rig (${light.join(', ')})`);
+    t.ok(['Rig', 'Rotate rig', 'On', 'Intensity', 'Azimuth', 'Elevation', 'Colour', 'Casts shadow', 'Softness'].every((r) => light.includes(r)), `Lighting has the rig, Rotate rig and the picked light's rows (${light.join(', ')})`);
+    t.ok(!light.includes('Shadows') && !light.includes('HDRI'), 'and neither the Shadows master nor the HDRI');
+    t.eq(
+      await page.evaluate(() => [...document.querySelectorAll('.panel--lighting .section')].find((s) => s.querySelector('h3').textContent === 'Rig').querySelector('.range-wrap')?.closest('label')?.firstElementChild?.textContent ?? ''),
+      'Rotate rig',
+      'Rotate rig is a row of the Rig section',
+    );
+    await page.keyboard.press('2');
+    await page.waitForFunction(() => [...document.querySelectorAll('.panel--lighting .section > h3')].some((h) => h.textContent === 'Fill'), null, { timeout: 5000 });
+    t.eq((await sectionsOf(page, 'panel--lighting')).join(), 'Rig,Fill', 'picking another light (2) heads the rows with its name');
+    await page.keyboard.press('1');
+    await page.waitForFunction(() => [...document.querySelectorAll('.panel--lighting .section > h3')].some((h) => h.textContent === 'Key'), null, { timeout: 5000 });
+
+    // The Environment light is the Scene tab's in Present, above Background and ground.
+    await tapTab(page, 'panel--scene');
+    const sceneSections = await sectionsOf(page, 'panel--scene');
+    t.ok(sceneSections.includes('Environment light') && sceneSections.indexOf('Environment light') < sceneSections.indexOf('Background and ground'), `the Scene tab has Environment light, above Background and ground (${sceneSections.join()})`);
+    await page.selectOption('.panel--scene [data-role=environment-light] select', { index: 1 });
+    await page.waitForFunction(() => !!window.__bozzetto.environment.getState().id, null, { timeout: 30_000 });
+    const envRows = await page.evaluate(() => [...document.querySelectorAll('.panel--scene [data-role=environment-light] label.compact')].filter((l) => !l.closest('[hidden]')).map((l) => l.firstElementChild.textContent));
+    t.eq(envRows.join(), 'Intensity,Rotation', 'with an HDRI picked there, Intensity and Rotation show');
+    await page.selectOption('.panel--scene [data-role=environment-light] select', '');
+    await page.waitForFunction(() => !window.__bozzetto.environment.getState().id, null, { timeout: 30_000 });
+    t.ok(await page.evaluate(() => document.querySelector('.panel--scene [data-role=environment-light] .env-rows').hidden), 'and under None they fold away');
+    await tapTab(page, 'panel--lighting');
     t.ok(await page.evaluate(() => ['Save rig…', 'Import rig…', 'Manage'].every((n) => [...document.querySelectorAll('.panel--lighting button')].some((b) => b.textContent === n))), 'Lighting has Save rig…, Import rig… and Manage');
     await page.mouse.move(640, 500);
     await page.screenshot({ path: `${SHOTS}/sculpt-present-lighting.png` });
@@ -124,10 +152,47 @@ export const suites = {
     t.eq((await rowsOf(page, 'panel--camera')).join(), 'Projection,Lens,Depth of field,Aperture,Focus', 'with Depth of field on, Aperture and Focus follow');
     await page.screenshot({ path: `${SHOTS}/sculpt-present-camera.png` });
 
-    await tapTab(page, 'panel--render');
-    t.eq((await sectionsOf(page, 'panel--render')).join(), 'Image,Turntable,Tone,Ambient occlusion', 'Render: Output\'s Image and Turntable, then Tone and Ambient occlusion (Background and ground are in the Scene tab, owner 2026-12-01)');
+    // Render opened with Present and may still stand open: a tap on its tab would shut it.
+    if (!(await isOpen(page, 'panel--render'))) await tapTab(page, 'panel--render');
+    t.ok(await isOpen(page, 'panel--render'), 'Render is open');
+    t.eq((await sectionsOf(page, 'panel--render')).join(), 'Display,Tone,Ambient occlusion', 'Render: Display, then Tone and Ambient occlusion (the saves are Output\'s; Background and ground are in the Scene tab)');
     const render = await rowsOf(page, 'panel--render');
     t.ok(['Tone mapping', 'Model'].every((r) => render.includes(r)) && !['Background', 'Ground'].some((r) => render.includes(r)), `Render has its rows, and not Background or Ground (${render.join(', ')})`);
+    t.eq(render.slice(0, 2).join(), 'Shadows,Mode', 'Display starts with the Shadows master, then Mode');
+    t.ok(['Smooth shading', 'Wireframe', 'Wire opacity'].every((r) => render.includes(r)), 'and has Smooth shading, Wireframe and Wire opacity');
+    t.ok(await page.evaluate(() => !document.querySelector('.panel--render .present-out__save') && !document.querySelector('.panel--render .present-output')), 'Render holds neither Save image nor the turntable');
+    // The Shadows master there is the one switch: it sets the lights' master, and follows View > Shadows.
+    const shadows0 = await page.evaluate(() => window.__bozzetto.lighting.getShadowsMaster());
+    await page.evaluate(() => document.querySelector('.panel--render [data-role=shadows-master] input').click());
+    t.eq(await page.evaluate(() => window.__bozzetto.lighting.getShadowsMaster()), !shadows0, 'the Shadows row in Render sets the shadows master');
+    await page.keyboard.press('Shift+S');
+    await page.waitForTimeout(200);
+    t.eq(
+      JSON.stringify(await page.evaluate(() => ({ on: window.__bozzetto.lighting.getShadowsMaster(), rows: [...document.querySelectorAll('.panel--render [data-role=shadows-master] input')].map((i) => i.checked) }))),
+      JSON.stringify({ on: shadows0, rows: [shadows0] }),
+      'Shift+S flips it back, and the one open row follows',
+    );
+    // View > Shadows is the same switch (a menu may put the open panel away: the row is read once Render is up again).
+    t.ok(await menuPick(page, 'View', 'Shadows'), 'View has Shadows in Present');
+    t.eq(await page.evaluate(() => window.__bozzetto.lighting.getShadowsMaster()), !shadows0, 'View > Shadows sets the same master');
+    if (!(await isOpen(page, 'panel--render'))) await tapTab(page, 'panel--render');
+    t.eq(await page.evaluate(() => document.querySelector('.panel--render [data-role=shadows-master] input').checked), !shadows0, 'and the Shadows row in Render shows it');
+    await menuPick(page, 'View', 'Shadows');
+    if (!(await isOpen(page, 'panel--render'))) await tapTab(page, 'panel--render');
+    // A change of mode there is the viewer's, and a restored look does not lose the Shadows row.
+    await page.selectOption('.panel--render .section select', 'matcap');
+    t.eq(await page.evaluate(() => window.__bozzetto.getMaterial()), 'matcap', 'Mode in Render sets how the model is drawn');
+    await page.selectOption('.panel--render .section select', 'lit');
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent('bozzetto:look-restored')));
+    t.eq((await rowsOf(page, 'panel--render')).slice(0, 2).join(), 'Shadows,Mode', 'after a look is restored Display still starts with Shadows, then Mode');
+
+    // Output, its own tab at the right: Save image and the turntable.
+    await tapTab(page, 'panel--output');
+    t.ok((await isOpen(page, 'panel--output')) && !(await isOpen(page, 'panel--render')), 'Output opens and Render closes (one panel a side)');
+    t.eq((await sectionsOf(page, 'panel--output')).join(), 'Image,Turntable', 'Output: Image and Turntable');
+    t.ok(await page.evaluate(() => ['Save image', 'Save turntable'].every((n) => [...document.querySelectorAll('.panel--output button')].some((b) => b.textContent === n && b.getClientRects().length > 0))), 'with Save image and Save turntable');
+    await page.screenshot({ path: `${SHOTS}/sculpt-present-output.png` });
+    await tapTab(page, 'panel--render');
     t.ok(await page.evaluate(() => {
       const foot = document.querySelector('.panel--render .panel__body').lastElementChild;
       return !!foot && !!foot.querySelector('button') && foot.querySelector('button').textContent === 'Reset look';
@@ -136,7 +201,13 @@ export const suites = {
 
     // Leaving Present puts the tabs away again.
     await page.evaluate(() => window.__sculpt.present.leave());
-    t.eq(await tabRow(page), 'left:Scene,left:Model,left:Layers,right:Tool,right:Material,right:Reference', 'leaving Present brings Sculpt\'s tabs back and puts Lighting, Camera, Render away');
+    t.eq(await tabRow(page), 'left:Scene,left:Model,left:Layers,right:Tool,right:Material,right:Reference', 'leaving Present brings Sculpt\'s tabs back and puts Lighting, Camera, Render and Output away');
+    // The Display section is the Material panel's again, without the row Render put in it.
+    await tapTab(page, 'panel--material');
+    const backSections = await sectionsOf(page, 'panel--material');
+    t.ok(backSections.includes('Display'), `back in Sculpt the Material panel has its Display section (${backSections.join()})`);
+    t.ok(await page.evaluate(() => !document.querySelector('[data-role=shadows-master]') && ![...document.querySelectorAll('.panel--render .section > h3')].some((h) => h.textContent === 'Display')), 'without the Shadows row, and Render keeps none of it');
+    await tapTab(page, 'panel--material');
 
     // Armature: left Armature; right Material, Reference.
     await openArmature(page, base);
@@ -452,6 +523,43 @@ export const suites = {
     await tapTab(page, 'panel--lighting');
     t.eq((await sectionsOf(page, 'panel--lighting')).join(), 'Rig,Lights,Environment light', 'Lighting has Rig, Lights and Environment light');
     t.ok(await page.evaluate(() => !!document.querySelector('.panel--lighting select') && !document.querySelector('.panel--lighting .rig-actions')), 'the visitor has the rig select and no Save, Import or Manage');
+    // The viewer's Lighting tab is as it was (owner, 2026-12-04: only Present's changed): Shadows heads the Lights
+    // section, every light follows with Add spot light, and the Environment light is here, not in a Scene tab.
+    const viewerLighting = await page.evaluate(() => {
+      const sec = (name) => [...document.querySelectorAll('.panel--lighting .section')].find((s) => s.querySelector('h3').textContent === name);
+      const captions = (s) => [...s.querySelectorAll(':scope > label > span:first-child, :scope > label.checkbox > span')].map((e) => e.textContent);
+      return {
+        rig: captions(sec('Rig')),
+        lightsFirst: sec('Lights').querySelector(':scope > label')?.textContent.trim(),
+        lights: [...sec('Lights').querySelectorAll('.light')].map((e) => e.dataset.light).join(),
+        addSpot: !!sec('Lights').querySelector('[data-role=spot-add]'),
+        env: captions(sec('Environment light')),
+        envSelect: !!sec('Environment light').querySelector('select'),
+        scene: !!document.querySelector('.panel--scene'),
+        render: !!document.querySelector('.panel--render'),
+      };
+    });
+    t.eq(viewerLighting.lightsFirst, 'Shadows', 'the Lights section starts with the Shadows master');
+    t.ok(viewerLighting.lights === 'key,fill,rim' && viewerLighting.addSpot, `then every light's rows and Add spot light (${viewerLighting.lights})`);
+    t.ok(viewerLighting.envSelect && viewerLighting.env[0] === 'HDRI', `the Environment light section has the HDRI select (${viewerLighting.env})`);
+    t.eq(viewerLighting.rig.join(), 'Rig,Rotate rig', 'the Rig section has the select and Rotate rig');
+    t.ok(!viewerLighting.scene && !viewerLighting.render, 'and the viewer has no Scene or Render tab for them to have moved to');
+    const master = await page.evaluate(() => window.__bozzetto.lighting.getShadowsMaster());
+    await page.evaluate(() => [...document.querySelectorAll('.panel--lighting .section')].find((s) => s.querySelector('h3').textContent === 'Lights').querySelector(':scope > label.checkbox input').click());
+    t.eq(await page.evaluate(() => window.__bozzetto.lighting.getShadowsMaster()), !master, 'the Shadows switch there sets the shadows master');
+    await page.evaluate(() => document.activeElement?.blur?.());
+    await page.keyboard.press('Shift+S');
+    await page.waitForTimeout(200);
+    t.eq(
+      await page.evaluate(() => [...document.querySelectorAll('.panel--lighting .section')].find((s) => s.querySelector('h3').textContent === 'Lights').querySelector(':scope > label.checkbox input').checked),
+      master,
+      'and Shift+S moves the switch with it',
+    );
+    await page.selectOption('.panel--lighting [data-role=environment-light] select', { index: 1 });
+    await page.waitForFunction(() => !!window.__bozzetto.environment.getState().id, null, { timeout: 30_000 });
+    t.eq(await page.evaluate(() => [...document.querySelectorAll('.panel--lighting [data-role=environment-light] label.compact')].filter((l) => !l.closest('[hidden]')).map((l) => l.firstElementChild.textContent).join()), 'Intensity,Rotation', 'an HDRI picked there shows Intensity and Rotation');
+    await page.selectOption('.panel--lighting [data-role=environment-light] select', '');
+    await page.waitForFunction(() => !window.__bozzetto.environment.getState().id, null, { timeout: 30_000 });
     const before = await page.evaluate(() => window.__bozzetto.lighting.activePreset());
     await page.selectOption('.panel--lighting select', 'built:rembrandt');
     t.eq(await page.evaluate(() => window.__bozzetto.lighting.activePreset()), 'rembrandt', `a visitor picks a built-in rig (it was ${before})`);

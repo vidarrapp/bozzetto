@@ -108,10 +108,15 @@ export interface InputShellHooks {
   toggleWireframe(): void;
   /** alt+r: arrange (unlock) or lock the reference pictures in the view. */
   toggleArrangeReferences(): void;
-  /** l + drag: move the key light (in Present, the light 1, 2 or 3 picked) by azimuth/elevation degree deltas. */
+  /** l + drag: move the key light (in Present, the light 1 to 5 picked) by azimuth/elevation degree deltas. */
   moveKeyLight(deltaAzimuth: number, deltaElevation: number): void;
   /** Present: 1 to 5 pick which light L moves (0 key, 1 fill, 2 rim, 3 and 4 the spots). */
   pickLight(index: number): void;
+  /**
+   * Present: a press at this point (client pixels) is on the drawn marker of a light that is not the picked one;
+   * true picks that light, and the press is spent on the pick (it turns nothing and orbits nothing).
+   */
+  markerPick(x: number, y: number): boolean;
   /** Present: a press at this point (client pixels) is on a spot light's drawn lamp; true picks that light for the drag. */
   lampAt(x: number, y: number): boolean;
   /** Present: a press at this point is on a handle of the picked light (an axis arrow, the aim ring, a marker); true begins that drag. */
@@ -1881,6 +1886,15 @@ export class InputShell {
         /* a pointer that is already gone */
       }
       this.verdict?.(`light handle drag ${e.pointerType}`);
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
+    // A press on the marker of a light that is not the picked one picks it, and is spent: after the picked light's
+    // own handles (its marker's drag turns it), ahead of the lamps and the view; a second finger while a handle or
+    // the view is under way does not switch lights.
+    if (!this.lKeyHeld && this.handlePointer === -1 && this.lampPointer === -1 && this.navTouches.size === 0 && this.hooks.markerPick(e.clientX, e.clientY)) {
+      this.verdict?.(`light marker pick ${e.pointerType}`);
       e.preventDefault();
       e.stopPropagation();
       return;

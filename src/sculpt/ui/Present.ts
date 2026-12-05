@@ -1,6 +1,7 @@
 import { div, labelRow, onTap, selectEl } from '../../ui/dom';
+import { SidePanel } from './SidePanel';
 import { numberedRange, section } from '../../ui/Panel';
-import { SHELL_LAYOUT_EVENT } from './shellLayout';
+import { SHELL_LAYOUT_EVENT, layoutShell } from './shellLayout';
 import { deviceStore } from '../../ui/deviceStorage';
 import { pickedLight } from '../../ui/presentLights';
 import type { AnyLightId } from '../../viewer/Lighting';
@@ -13,14 +14,14 @@ import type { AnyLightId } from '../../viewer/Lighting';
  * not: it keeps closing what is open and bringing a hidden interface back.
  *
  * Presenting hides what edits - the tool bar, the edge controls and their undo
- * chips, the Scene, Model and Tool panels and their tabs, the brush ring and
+ * chips, the Model and Tool panels and their tabs, the brush ring and
  * the object stats - and locks it: the brushes, the gizmo and the selection
  * do not answer (InputShell.presenting), while orbit, pan and zoom do,
  * fingers included, by the iPad's finger rules. The strip stays, with the
  * path showing Present, and Publish at its right (Present only); the notices
- * stay. Material, Reference and Render (which starts with the saves, below) stand at the right, and Scene, Camera
- * and Lighting (everything on the look) at the left. Nothing about the scene changes by going in or
- * out, and the autosave carries on. Each workspace keeps its own panels
+ * stay. Scene, Camera and Lighting (everything on the look) stand at the left, and
+ * Material, Render and Output (the saves, below) at the right; Reference is put away with the tools. Nothing
+ * about the scene changes by going in or out, and the autosave carries on. Each workspace keeps its own panels
  * (panelMemory's WorkspacePanels), so Present opens as it was left and leaving
  * puts the other's back; leaving also puts back the tool, the gizmo or the
  * Select tool, the mask tint and Tab's hidden state.
@@ -32,7 +33,7 @@ import type { AnyLightId } from '../../viewer/Lighting';
  * wheel on the view stops; it moves the camera only, so the scene and its
  * undo never see it.
  *
- * The top of the Render panel has the saves; Save image is there and nowhere else
+ * The Output panel has the saves; Save image is there and nowhere else
  * (Publish, in the strip, is Present's one orange action). Image: Save image, a PNG at twice the
  * window. Turntable: the format (MP4 or GIF), the size (the window at 1x or
  * 2x) and Save turntable, one full turn at the speed (36 degrees a second is
@@ -92,8 +93,9 @@ export class PresentMode {
   /** The bar at the bottom centre: the turntable's play button and its speed. */
   readonly bar: HTMLDivElement;
   /**
-   * What Output held: Save image, and the turntable's format, size and Save turntable. It is the top of the Render
-   * tab now (owner call, 2026-12-01; ui/lookPanels puts it there), so there is no Output tab.
+   * What the Output panel holds: Save image, and the turntable's format, size and Save turntable. The page puts it
+   * in its Output tab (PresentOutputPanel; owner call, 2026-12-04: a tab of its own again, after three days at the
+   * top of Render).
    */
   readonly outputEl: HTMLDivElement;
   private readonly playBtn: HTMLButtonElement;
@@ -171,7 +173,7 @@ export class PresentMode {
     this.bar.append(this.playBtn, speed.row);
     document.body.appendChild(this.bar);
 
-    // The saves, at the top of the Render tab.
+    // The saves: the Output tab's content.
     const out = div('present-output');
     this.outputEl = out;
     const image = section(out, 'Image');
@@ -262,6 +264,8 @@ export class PresentMode {
     this.bar.hidden = false;
     // Which panels stand open is Present's own memory (WorkspacePanels): the first time, Render.
     this.onChange?.(true);
+    // The tab rows are laid out now, not a timer later: Present's own tabs have never had a place until they show.
+    layoutShell();
     window.dispatchEvent(new Event(SHELL_LAYOUT_EVENT));
     return true;
   }
@@ -276,6 +280,7 @@ export class PresentMode {
     this.restore = null;
     restore?.();
     this.onChange?.(false);
+    layoutShell();
     window.dispatchEvent(new Event(SHELL_LAYOUT_EVENT));
   }
 
@@ -425,6 +430,27 @@ export class PresentMode {
     this.speedOut.textContent = `${Math.round(this.speed)}°/s`;
     const seconds = Math.round(360 / this.speed);
     this.clipNote.textContent = `One full turn, ${seconds} seconds.`;
+  }
+}
+
+/**
+ * The Output panel of Sculpt's Present: the right-hand tab after Render, in Present only (shell.css puts it away
+ * anywhere else), holding the saves PresentMode builds. It shuts when Present ends, as the look panels do.
+ */
+export class PresentOutputPanel extends SidePanel {
+  private readonly onPresent = (e: Event): void => {
+    if (!(e as CustomEvent<{ active?: boolean }>).detail?.active) this.setCollapsed(true);
+  };
+
+  constructor(content: HTMLElement) {
+    super({ id: 'output', title: 'Output', side: 'right', variant: 'panel--output', collapsed: true });
+    this.body.appendChild(content);
+    window.addEventListener('bozzetto:present', this.onPresent);
+  }
+
+  override dispose(): void {
+    window.removeEventListener('bozzetto:present', this.onPresent);
+    super.dispose();
   }
 }
 

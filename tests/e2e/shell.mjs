@@ -500,7 +500,7 @@ export const suites = {
       const tabs = [...document.querySelectorAll('.panel > .panel__handle')].filter((h) => h.getClientRects().length > 0).map((h) => ({ n: h.querySelector('.handle__label').textContent, l: h.getBoundingClientRect().left }));
       return { toolbar: vis('.sculpt-toolbar__brushes'), edge: vis('.bz-edge'), tabs: tabs.sort((a, b) => a.l - b.l).map((x) => x.n).join(), done: !!document.querySelector('.present-bar__done') };
     });
-    t.ok(!ws.toolbar && !ws.edge && ws.tabs === 'Scene,Camera,Lighting,Material,Reference,Render' && !ws.done, `no tool bar, no edge controls, no Model or Tool tabs; the tabs are Scene, Camera, Lighting, Material, Reference, Render, and there is no Done (${JSON.stringify(ws)})`);
+    t.ok(!ws.toolbar && !ws.edge && ws.tabs === 'Scene,Camera,Lighting,Material,Render,Output' && !ws.done, `no tool bar, no edge controls, no Model or Tool tabs; the tabs are Scene, Camera, Lighting, Material, Render, Output, and there is no Done (${JSON.stringify(ws)})`);
 
     // The bar: bottom centre, flush, the panel's colour.
     const bar = await page.evaluate(() => {
@@ -518,9 +518,15 @@ export const suites = {
     t.ok(await page.evaluate(() => /fi-ss-pause/.test(document.querySelector('.present-bar__play .fi').className) && window.__sculpt.present.isTurning()), 'play turns the turntable and the glyph becomes pause (fi-ss-pause)');
     await page.click('.present-bar__play');
 
-    // Render has Output's controls at its top (owner, 2026-12-01).
-    const out = await page.evaluate(() => {
+    // Render opens with Present and starts with Display; Output is its own tab again, with the saves (owner, 2026-12-04).
+    const render = await page.evaluate(() => {
       const p = document.querySelector('.panel--render');
+      return { open: !p.classList.contains('panel--collapsed'), heading: p.querySelector('.panel__title').textContent, sections: [...p.querySelectorAll('.section h3')].map((h) => h.textContent).join() };
+    });
+    t.ok(render.open && render.heading === 'Render' && render.sections.startsWith('Display,Tone'), `Render is open with the heading, and sections Display first, then Tone (${JSON.stringify(render)})`);
+    await tab(page, 'panel--output');
+    const out = await page.evaluate(() => {
+      const p = document.querySelector('.panel--output');
       return {
         open: !p.classList.contains('panel--collapsed'),
         heading: p.querySelector('.panel__title').textContent,
@@ -529,20 +535,19 @@ export const suites = {
         selects: [...p.querySelectorAll('select')].map((x) => [...x.options].map((o) => o.textContent).join('/')).join(' | '),
       };
     });
-    t.ok(out.open && out.heading === 'Render' && out.sections.startsWith('Image,Turntable,Tone'), `Render is open with the heading, and sections Image and Turntable first, then Tone (${JSON.stringify(out)})`);
-    t.ok(out.buttons.startsWith('Save image,Save turntable') && out.buttons.endsWith('Reset look') && out.selects.startsWith('MP4/GIF | Window, 1x/Window, 2x'), `with Save image, the format and size choices and Save turntable (${out.buttons}; ${out.selects})`);
+    t.ok(out.open && out.heading === 'Output' && out.sections === 'Image,Turntable', `Output opens with the heading, and sections Image and Turntable (${JSON.stringify(out)})`);
+    t.ok(out.buttons.startsWith('Save image,Save turntable') && out.selects.startsWith('MP4/GIF | Window, 1x/Window, 2x'), `with Save image, the format and size choices and Save turntable (${out.buttons}; ${out.selects})`);
     await page.selectOption('.present-out__format', 'gif');
     await page.selectOption('.present-out__size', '2');
     t.ok(await page.evaluate(() => window.__sculpt.present.getClipFormat() === 'gif' && window.__sculpt.present.getClipScale() === 2), 'the format and size selects set the clip');
     await page.selectOption('.present-out__format', 'mp4');
     await page.selectOption('.present-out__size', '1');
     const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 240_000 }), page.click('.present-out__save', { timeout: 240_000 })]);
-    t.eq(dl.suggestedFilename(), 'Sculpt.png', 'Save image in the Render panel saves the PNG');
-    // Material and Reference are the other tabs at the right; opening one closes Render.
-    await tab(page, 'panel--material');
-    t.ok((await isOpen(page, 'panel--material')) && !(await isOpen(page, 'panel--render')), 'the Material tab opens Material and closes Render');
+    t.eq(dl.suggestedFilename(), 'Sculpt.png', 'Save image in the Output panel saves the PNG');
+    // Render and Output are the tabs at the right; opening one closes the other.
+    t.ok((await isOpen(page, 'panel--output')) && !(await isOpen(page, 'panel--render')), 'the Output tab opened Output and closed Render');
     await tab(page, 'panel--render');
-    t.ok((await isOpen(page, 'panel--render')) && !(await isOpen(page, 'panel--material')), 'and Render takes it back');
+    t.ok((await isOpen(page, 'panel--render')) && !(await isOpen(page, 'panel--output')), 'and Render takes it back');
 
     // --- Present > Sculpt, and Esc --------------------------------------------
     await step('sculpt');

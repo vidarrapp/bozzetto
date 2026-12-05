@@ -1346,10 +1346,12 @@ body.bz-shell.armature-ws:not(.presenting) :is(.panel--scene, .panel--model, .pa
 /* --- Present, the third workspace (sculpt/ui/Present.ts) -----------------------
    What edits is put away and locked: the tool bar, the edge controls, the
    brush ring, and the Scene, Model and Tool panels with
-   their tabs (display, so their tabs leave no gap in the row). Material
-   stays as a right-hand tab (its Surface section goes, its Display stays);
-   Reference and Render stand beside it as right-hand tabs (Render holds what Output did, at its top), and Scene, Camera and Lighting
-   at the left. */
+   their tabs (display, so their tabs leave no gap in the row). Reference goes
+   with them (owner, 2026-12-04: the references are for the working
+   workspaces). Material stays as a right-hand tab, its Surface section and
+   its picture of the material; its Display section is Render's in Present,
+   which stands beside it with Output. Scene, Camera and Lighting are at the
+   left. The Output tab and panel exist in Present only. */
 body.presenting .sculpt-toolbar__brushes,
 body.presenting .sculpt-sliders,
 body.presenting .bz-edge,
@@ -1360,11 +1362,11 @@ body.presenting .sculpt-cursor {
   opacity: 0;
 }
 
-body.bz-shell.presenting .panel:not(.panel--lighting):not(.panel--camera):not(.panel--render):not(.panel--reference):not(.panel--material):not(.panel--scene) {
+body.bz-shell.presenting .panel:not(.panel--lighting):not(.panel--camera):not(.panel--render):not(.panel--output):not(.panel--scene):not(.panel--material) {
   visibility: hidden !important;
 }
 
-body.bz-shell.presenting .panel:not(.panel--lighting):not(.panel--camera):not(.panel--render):not(.panel--reference):not(.panel--material):not(.panel--scene) > .panel__handle {
+body.bz-shell.presenting .panel:not(.panel--lighting):not(.panel--camera):not(.panel--render):not(.panel--output):not(.panel--scene):not(.panel--material) > .panel__handle {
   display: none;
 }
 
@@ -1373,9 +1375,16 @@ body.bz-shell:not(.presenting):not(.bz-frames):not(.bz-viewer) :is(.panel--light
   display: none;
 }
 
-/* What Output held, at the top of the Render tab (owner, 2026-12-01): the Image and Turntable sections' controls. */
-body.bz-shell .present-output .section + .section,
-body.bz-shell .present-output + .section {
+body.bz-shell:not(.presenting):not(.bz-frames) .panel--output {
+  display: none;
+}
+
+body.bz-shell .panel--output {
+  z-index: 15;
+}
+
+/* The Output panel: the Image and Turntable (or Reel) sections' controls. */
+body.bz-shell .present-output .section + .section {
   margin-top: 16px;
 }
 

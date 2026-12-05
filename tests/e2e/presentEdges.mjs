@@ -77,6 +77,9 @@ export const suites = {
     await page.evaluate(() => window.__sculpt.viewer.setFocalLength(50));
 
     // --- One home for Save image; Publish stays the one orange action --------------------------
+    // Save image is the Output tab's (owner, 2026-12-04), which opens when asked.
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent('bozzetto:panel-set', { detail: { id: 'output', open: true } })));
+    await page.waitForFunction(() => !document.querySelector('.panel--output').classList.contains('panel--collapsed'), null, { timeout: 5000 });
     const act = await page.evaluate(() => {
       const shown = (e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
       const saves = [...document.querySelectorAll('button')].filter((b) => shown(b) && b.textContent.trim() === 'Save image');
@@ -86,17 +89,17 @@ export const suites = {
       const chip = document.querySelector('.publish-window__chip');
       return {
         saves: saves.length,
-        home: saves[0]?.closest('.panel--render') ? 'render' : saves[0]?.className,
+        home: saves[0]?.closest('.panel--output') ? 'output' : saves[0]?.className,
         orange,
         inBar: !!document.querySelector('.present-bar .present-bar__save, .present-bar [class*="save"]'),
         publishBg: chip ? getComputedStyle(chip).backgroundColor : null,
       };
     });
-    t.ok(act.saves === 1 && act.home === 'render' && !act.inBar, `one Save image, in the Render panel, none in the bar (${JSON.stringify(act)})`);
+    t.ok(act.saves === 1 && act.home === 'output' && !act.inBar, `one Save image, in the Output panel, none in the bar (${JSON.stringify(act)})`);
     // Publish, in the strip, is Present's one orange action where it is offered; Save image is a plain button.
     t.ok(act.orange.every((o) => o.startsWith('Publish')) && act.orange.length <= 1, `nothing but Publish is orange in Present, and Save image is a plain button (${act.orange})`);
     await page.screenshot({ path: `${SHOTS}/present-output.png` });
-    const [download] = await Promise.all([page.waitForEvent('download', { timeout: 180_000 }), page.click('.panel--render .present-out__save', { timeout: 240_000 })]);
+    const [download] = await Promise.all([page.waitForEvent('download', { timeout: 180_000 }), page.click('.panel--output .present-out__save', { timeout: 240_000 })]);
     t.eq(download.suggestedFilename(), 'Sculpt.png', 'Save image still saves the picture');
   },
 

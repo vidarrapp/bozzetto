@@ -84,7 +84,9 @@ export const suites = {
     // --- Fill: drag the marker --------------------------------------------------------------------------
     await page.keyboard.press('2');
     await page.waitForFunction(() => document.querySelector('.light-handles')?.dataset.shown === 'fill:marker', null, { timeout: 5000 });
-    await page.waitForFunction(() => (document.querySelector('.light-markers')?.dataset.shown ?? '') === '', null, { timeout: 6000 });
+    // The markers stay for as long as Present is up (owner, 2026-12-04): Fill's is the picked one, under its handle.
+    await page.waitForTimeout(2000);
+    t.ok((await page.evaluate(() => document.querySelector('.light-markers')?.dataset.shown ?? '')).includes('fill*'), 'the markers are still up two seconds after the pick, Fill marked as picked');
     const a0 = await angles(page);
     const m0 = await tip(page, 'marker');
     t.ok(!!m0, `Fill's marker is at ${m0?.x.toFixed(0)}, ${m0?.y.toFixed(0)}`);

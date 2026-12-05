@@ -137,10 +137,14 @@ no separate touch density. An earlier draft of this spec had one, with
   drag. Depth of field (Enabled, then Aperture and Focus) is part of the
   Camera panel's one section, not a section of its own.
 - **Present's panels** (owner call, 2026-11-17: Sculpt had too many tabs; changed
-  2026-12-01). **Scene**, **Camera** and **Lighting** are Present's tabs at the
-  left, and **Material**, **Reference** and **Render** at the right, in Sculpt's
-  Present and in the Present workspace (Frames and Project come before Material
-  there); Sculpt and Armature have none of Camera, Lighting and Render.
+  2026-12-01 and 2026-12-04). **Scene**, **Camera** and **Lighting** are Present's
+  tabs at the left, and **Material**, **Render** and **Output** at the right, in
+  Sculpt's Present and in the Present workspace (Frames and Project come before
+  Material there; its Material is the lit ball alone). Sculpt's Present keeps
+  the Material tab, with its Surface section (its Display section stands at the
+  top of Render) and puts away the Reference tab: it is shut on the way in and
+  comes back on the way out. Sculpt and
+  Armature have none of Camera, Lighting, Render and Output.
   **Scene** in Present is Sculpt's Scene panel for lights and cameras only. A
   Lights group lists Key, Fill and Rim and the spot lights, each with an eye (on or
   off, as the Lighting tab's On switch). A tap on a light row picks it: it is the
@@ -152,27 +156,31 @@ no separate touch density. An earlier draft of this spec had one, with
   answer a tap. **Create** there offers Spot light and Camera only; Spot light is
   greyed, with its reason, once there are two. Delete or Backspace on a picked spot
   light or camera takes it out, and undo brings it back (Key, Fill and Rim only turn
-  off). Under the list is **Background and ground** (Background, Bg colour or Bg
+  off). Under the list are **Environment light** (HDRI, Intensity, Rotation; the
+  last two only with a map; src/ui/environmentLight.ts) and **Background and ground** (Background, Bg colour or Bg
   blur and Bg brightness, Ground, the surface rows, Pedestal width; Floor offset is
   the Scene panel's own row in Sculpt's Present, and in the section in the Present
   workspace). The Present workspace's Scene tab has the Lights group, Create (Spot
-  light) and that section; a frame project has no cameras or objects to list.
-  **Lighting**: at the top what applies to the whole rig, Rig (the select, grouped
-  Built in and My rigs, reading Custom when the lights match none; Save rig…, Import
-  rig…, Manage in one row), Lights (Shadows, Rotate rig) and Environment light (HDRI,
-  Intensity, Rotation); under them the picked light alone, with its name as the
-  heading (On, Intensity, Azimuth, Elevation, Colour, Casts shadow and Softness; a
+  light) and those two sections; a frame project has no cameras or objects to list.
+  **Lighting** is the picked light's properties: at the top what applies to the
+  whole rig, Rig (the select, grouped Built in and My rigs, reading Custom when the
+  lights match none; Rotate rig; Save rig…, Import rig…, Manage in one row); under
+  it the picked light alone, with its name as the heading (the Scene tab lists all
+  the lights; Shadows is Render's and Environment light the Scene tab's) (On, Intensity, Azimuth, Elevation, Colour, Casts shadow and Softness; a
   spot has Remove, Intensity, Colour, Position X, Y and Z, Aim X, Y and Z, Cone angle,
   Penumbra, Casts shadow and Softness). There is no Add spot light: Create in the
   Scene tab makes the spots. **Camera**: Projection (Perspective or Orthographic;
   `view.projection`, P), Lens (greyed in Orthographic), Depth of field with Aperture
-  and Focus. **Render**: first what Output held (Image with Save image, Turntable with its format, size and Save turntable; in the Present workspace Reel and Image), then Tone (Tone mapping), Ambient occlusion (Model, Strength,
+  and Focus. **Render**: first Display (the Shadows master, then Mode and its matcap or colour rows, Smooth shading, Wireframe, Wire opacity and, from Sculpt, the Cavity: the Material panel's Display section, lent to Render while Present is up; in the Present workspace a section of the page's own), then Tone (Tone mapping), Ambient occlusion (Model, Strength,
   Radius), Developer with ?dev, and Reset look at the foot, which puts everything
   back to the look the scene or project opened with, the background and ground
   included (in the viewer, the published look; the view stays, and a visitor's
-  changes are never saved). The public viewer and review mode have the Lighting tab
-  alone, at the right after Material, with every light's rows, Add spot light, the
-  rig select and no Save, Import or Manage. Material is never in these panels.
+  changes are never saved). **Output**: Image (Save image) and Turntable (its
+  format, size and Save turntable); in the Present workspace Reel and Image. The
+  public viewer and review mode have the Lighting tab alone, at the right after
+  Material, with Rig (the select and Rotate rig, no Save, Import or Manage),
+  Lights (Shadows, every light's rows, Add spot light) and Environment light.
+  Material is never in the viewer's Lighting tab.
 - **The environment background.** With Background on HDRI the picture is drawn
   apart from the scene, sharp, and blurred as a picture: **Bg blur** (0 to 1,
   `environment.blur`) is the sigma of a Gaussian, 0 the sharp picture, smooth
@@ -211,16 +219,21 @@ no separate touch density. An earlier draft of this spec had one, with
   **In Present** the keys 1 to 5 (keymap actions `present.light1` to `5`,
   group Lighting, rebindable) pick which light L and Move light turn: Key, Fill,
   Rim, Spot 1 and Spot 2, as the Lighting tab lists them; Key when Present is
-  entered. 4 or 5 with no such spot says "No Spot 1 light. Add one in the
-  Lighting tab." and picks nothing. A pick says
+  entered. 4 or 5 with no such spot says "No Spot 1 light. Add one with Create
+  in the Scene tab." and picks nothing. A pick says
   "Key light", "Fill light" or "Rim light" on the status line, or "Fill is off"
-  for a light that is off (it still turns, the tab shows its angles). While L is
-  held or Move light is armed, and for 1.5 s after a pick, one marker per light
-  that is on is drawn on a 2D canvas over the view (src/sculpt/ui/LightMarkers.ts,
+  for a light that is off (it still turns, the tab shows its angles). For as long as
+  Present is up (owner call, 2026-12-04; until then only while L was held and for
+  1.5 s after a pick, which read as if the picked light were the only one), one
+  marker per light that is on is drawn on a 2D canvas over the view (src/sculpt/ui/LightMarkers.ts,
   like the calipers' lines, so no render pass draws it and no saved picture holds
   it): a disc with a short line toward the subject, in the direction the light
   comes from, the same size on screen at any zoom; the picked one orange
-  (`--bz-orange`), the others `--bz-text-hint`. Sculpt and Paint show no markers.
+  (`--bz-orange`), the others `--bz-text-hint`. A press (any pointer) within 22 px
+  of the marker of a light that is not the picked one picks that light and is
+  spent on the pick; the picked light's own marker is its handle (below), which
+  is asked first, and a double-tap on a marker never sets the focus. Sculpt and
+  Paint show no markers.
   **Spot lights** are drawn in the scene instead (src/viewer/SpotLamps.ts), in
   Present only and all the time: a lamp (a short shade, 9 cm long, 4 cm across
   at the front) at the spot's position pointing along its aim, and the outline
@@ -430,7 +443,7 @@ place, each only where the place has it.
 - Material panel
 - Tool panel
 - Reference panel
-- Scene, Camera, Lighting and Render panels (in Present)
+- Scene, Camera, Lighting, Material, Render and Output panels (in Present)
 - Move light
 - Hide interface
 
@@ -560,14 +573,14 @@ document itself scrolls, and there is no CSS switch to turn that off.
   Sculpt: left Scene, Model, Layers; right Tool, Material, Reference.
   Armature: left Armature; right Material, Reference (the page's own, the
   same as in Sculpt and Paint). Present from Sculpt:
-  left Scene, Camera, Lighting; right Material, Reference, Render (owner call,
-  2026-12-01; Render holds what Output did, at its top, and there is no Output
-  tab). The Present
+  left Scene, Camera, Lighting; right Material, Render, Output (owner call,
+  2026-12-04; the Material tab keeps its Surface section, its Display stands at
+  the top of Render, and Reference is not Present's). The Present
   workspace (owner): left Scene, Camera, Lighting; right Frames, Project,
-  Material, Render (the page has no Reference panel, so none there). The viewer and review mode: right Material, Lighting,
+  Material, Render, Output (the page has no Reference panel). The viewer and review mode: right Material, Lighting,
   nothing at the left. The View menu lists the panels in this order (in
   Sculpt, the set that is showing). One panel is open per side.
-- **Save image** has one button, at the top of Present's Render panel. Publish, in the
+- **Save image** has one button, in Present's Output panel. Publish, in the
   strip, stays Present's one orange main action. The
   bar along the bottom holds the turntable's play and Speed only. The
   viewer's and the published Present's transport shortens, evenly, while a

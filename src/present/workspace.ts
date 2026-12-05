@@ -2,6 +2,7 @@ import '../sculpt/ui/shell.css';
 import type { LookState, Viewer } from '../viewer/Viewer';
 import { HttpSource } from '../viewer/AssetSource';
 import { MaterialPanel } from '../ui/MaterialPanel';
+import { MaterialControls } from '../ui/Panel';
 import { mountViewerParts, type ViewerParts } from '../viewer/mountViewer';
 import { validateManifest, type Manifest, type ProjectMode } from '../types/manifest';
 import { api, failureText, type Visibility } from '../admin/api';
@@ -32,7 +33,7 @@ import type { PathStep, Workspace } from '../sculpt/ui/TitleStrip';
 import { layoutShell } from '../sculpt/ui/shellLayout';
 import type { ScaleBanner } from '../sculpt/ui/SetScale';
 import { ProjectPanel } from './ProjectPanel';
-import { OutputSections } from './OutputPanel';
+import { OutputPanel } from './OutputPanel';
 import { FramesPanel } from './FramesPanel';
 import { SceneLightsPanel } from './SceneLightsPanel';
 import { isSpotId, pickedLight, setPickedLight } from '../ui/presentLights';
@@ -55,8 +56,9 @@ import { originOf } from '../ui/origin';
  * the one place that makes one and edits one (owner decision, 2026-11-12,
  * folding the Create page and the owner's frame editor into it). It is the
  * page's viewer and Render panel under Sculpt's shell - the title strip,
- * folder tabs and panels (sculpt/ui) - with Frames and Project at the
- * left, Material and Render at the right, and the transport at the foot.
+ * folder tabs and panels (sculpt/ui) - with Scene, Camera and Lighting at
+ * the left, Frames, Project, Material, Render and Output at the right, and
+ * the transport at the foot.
  *
  * Two ways in. `/?tl=<id>&present=1` (open.ts) is a published project, for
  * the owner only; `/create/` (create/main.ts) is a project that is not on
@@ -107,9 +109,14 @@ interface Saved {
 /** What a view held up for the sequence has: taken down and put up again as the sequence changes. */
 interface Mounted {
   parts: ViewerParts;
-  output: OutputSections;
-  /** The right-hand Material tab: how the model is drawn. */
+  /** The right-hand Output tab: the reel and Save image. */
+  output: OutputPanel;
+  /** The right-hand Material tab: the picture of the model's material (its Display section is Render's here). */
   material: MaterialPanel;
+  /** The Display section, which stands at the top of Render (the look panels ask for its element as they build). */
+  display: MaterialControls;
+  /** Stops the Display section following the hotkeys and a restored look. */
+  offDisplay: () => void;
   banner: ScaleBanner<string> | null;
 }
 
@@ -258,11 +265,13 @@ export async function mountWorkspace(opts: WorkspaceOptions): Promise<Viewer | n
 
   const takeDown = (): void => {
     if (!current) return;
-    const { parts, output, material, banner } = current;
+    const { parts, output, material, display, offDisplay, banner } = current;
     banner?.dispose();
     output.dispose();
     material.dispose();
-    if (rightOpen === 'material' || rightOpen === 'render') rightOpen = null;
+    offDisplay();
+    display.dispose();
+    if (rightOpen === 'material' || rightOpen === 'render' || rightOpen === 'output') rightOpen = null;
     parts.dispose();
     current = null;
     // The console's handle on the view goes with it; the next view sets its own.
@@ -285,7 +294,7 @@ export async function mountWorkspace(opts: WorkspaceOptions): Promise<Viewer | n
 
   /** The look the project opened with: what Reset look in Render goes back to, through every remount of the view. */
   let openedLook: LookState | null = null;
-  // The look panels at the left (Render is at the right, with Material, and comes back as Material does).
+  // The look panels at the left (Render is at the right, with Material and Output, and comes back as they do).
   const LOOK_IDS = ['lighting', 'camera'];
   const mountView = async (): Promise<void> => {
     const old = current;
@@ -296,6 +305,7 @@ export async function mountWorkspace(opts: WorkspaceOptions): Promise<Viewer | n
     const wasOpen = rightOpen;
     const leftWasOpen = leftOpen;
     const materialWasOpen = wasOpen === 'material';
+    const outputWasOpen = wasOpen === 'output';
     let renderWasOpen = wasOpen === 'render';
     takeDown();
     source.entries = items;
@@ -315,7 +325,8 @@ export async function mountWorkspace(opts: WorkspaceOptions): Promise<Viewer | n
     source.setManifest(manifest);
     const parts = await mountViewerParts(viewport, manifest, source, opts.onStatus, {
       shell: true,
-      look: { owner: 'viewer', side: 'left', tabs: ['lighting', 'camera', 'render'], rigLibrary: true, oneLight: true, outputSections: () => current?.output.el ?? null },
+      // Render starts with the Display section of this view (built below, once there is a viewer to build it from).
+      look: { owner: 'viewer', side: 'left', tabs: ['lighting', 'camera', 'render'], rigLibrary: true, oneLight: true, displayControls: () => current?.display.root ?? null, displayClose: () => current?.display.closePopovers() },
       openedLook: openedLook ?? undefined,
       preserveDrawingBuffer: true,
     });
@@ -325,10 +336,22 @@ export async function mountWorkspace(opts: WorkspaceOptions): Promise<Viewer | n
       await view.applyLook(look);
       parts.panel?.refreshControls();
     }
-    const output = new OutputSections(view, { timelapse: timelapse(), title: () => projectPanel.values.title.trim() || id || 'Bozzetto' });
-    // Mode, shading and wireframe sit in this tab, not in Render (the Render panel is built without them).
-    const material = new MaterialPanel(view, { sculpting: false, preview: true });
-    current = { parts, output, material, banner: null };
+    const output = new OutputPanel(view, { timelapse: timelapse(), title: () => projectPanel.values.title.trim() || id || 'Bozzetto' });
+    // Material is the picture of the model's material here. Mode, the model's colour, shading and wireframe are the
+    // Display section, a MaterialControls of this view's own that Render shows at its top; it follows the hotkeys
+    // and a restored look as the Material panel's own section does elsewhere.
+    const material = new MaterialPanel(view, { sculpting: false, preview: true, display: false });
+    const display = new MaterialControls(view, { sculpting: false, heading: 'Display' });
+    display.rebuild();
+    const refreshDisplay = (): void => display.refresh();
+    const rebuildDisplay = (): void => display.rebuild();
+    window.addEventListener(CONTROLS_REFRESH_EVENT, refreshDisplay);
+    window.addEventListener('bozzetto:look-restored', rebuildDisplay);
+    const offDisplay = (): void => {
+      window.removeEventListener(CONTROLS_REFRESH_EVENT, refreshDisplay);
+      window.removeEventListener('bozzetto:look-restored', rebuildDisplay);
+    };
+    current = { parts, output, material, display, offDisplay, banner: null };
     // The frame moves: the transport has the viewer's hook, so this rides on it.
     const frameHook = view.onFrame;
     view.onFrame = (n) => {
@@ -339,9 +362,10 @@ export async function mountWorkspace(opts: WorkspaceOptions): Promise<Viewer | n
     projectPanel.refreshFrames();
     // Frames and Project share this edge with Render: a first view leaves the one open as it is.
     if (leftWasOpen && (LOOK_IDS.includes(leftWasOpen) || leftWasOpen === 'scene')) window.dispatchEvent(new CustomEvent('bozzetto:panel-set', { detail: { id: leftWasOpen, open: true } }));
-    // Render (with what Output held at its top) stands open as drawn, the first time; after that, as it was left.
+    // Render stands open as drawn, the first time; after that, as it was left. Output opens when asked.
     if (wasOpen === 'render' || (!old && !wasOpen)) renderWasOpen = true;
     if (materialWasOpen) material.setCollapsed(false);
+    if (outputWasOpen) output.setCollapsed(false);
     if (renderWasOpen) window.dispatchEvent(new CustomEvent('bozzetto:panel-set', { detail: { id: 'render', open: true } }));
     // A project from before real units: the Set scale offer (owner tool).
     if (id) {
@@ -694,13 +718,14 @@ export async function mountWorkspace(opts: WorkspaceOptions): Promise<Viewer | n
       ['project', 'Project'],
       ['material', 'Material'],
       ['render', 'Render'],
+      ['output', 'Output'],
     ],
     hideInterface: () => chrome.set(true),
     workspace: workspaceNow,
   });
-  // Material and Render are the view's: with no frames there is no view to have them.
+  // Material, Render and Output are the view's: with no frames there is no view to have them.
   for (const item of viewItems) {
-    if (!('separator' in item) && (item.label === 'Shadows' || ['Scene panel', 'Lighting panel', 'Camera panel', 'Render panel', 'Material panel'].includes(String(item.label)))) item.enabled = () => !!current;
+    if (!('separator' in item) && (item.label === 'Shadows' || ['Scene panel', 'Lighting panel', 'Camera panel', 'Render panel', 'Material panel', 'Output panel'].includes(String(item.label)))) item.enabled = () => !!current;
   }
   new TopMenu('View', viewItems, 'file-menu--view', strip.menus, true);
   new TopMenu('Help', helpMenuItems(), 'file-menu--help', strip.menus, true);
