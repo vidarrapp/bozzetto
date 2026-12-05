@@ -1891,8 +1891,9 @@ export class InputShell {
       return;
     }
     // A press on the marker of a light that is not the picked one picks it, and is spent: after the picked light's
-    // own handles (its marker's drag turns it), ahead of the lamps and the view.
-    if (!this.lKeyHeld && this.lampPointer === -1 && this.hooks.markerPick(e.clientX, e.clientY)) {
+    // own handles (its marker's drag turns it), ahead of the lamps and the view; a second finger while a handle or
+    // the view is under way does not switch lights.
+    if (!this.lKeyHeld && this.handlePointer === -1 && this.lampPointer === -1 && this.navTouches.size === 0 && this.hooks.markerPick(e.clientX, e.clientY)) {
       this.verdict?.(`light marker pick ${e.pointerType}`);
       e.preventDefault();
       e.stopPropagation();

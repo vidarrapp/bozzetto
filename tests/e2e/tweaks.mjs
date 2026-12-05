@@ -339,9 +339,10 @@ export const suites = {
       await page.goto(`${base}/create/`, { waitUntil: 'domcontentloaded' });
       await page.setInputFiles('.panel--frames input[type="file"]', file);
       await page.waitForFunction(() => !!document.querySelector('.panel--render') && !!window.__bozzetto?.pipeline, null, { timeout: 90_000 });
-      await page.evaluate(() => document.querySelector('.panel--material.panel--collapsed')?.querySelector('.panel__handle').click());
+      // The Display section (the Colour switch) is the Render tab's in this workspace; its Material tab is Surface alone.
+      await page.evaluate(() => document.querySelector('.panel--render.panel--collapsed')?.querySelector('.panel__handle').click());
       rows = await materialRows(page);
-      t.ok(rows.colour === 'sculpt' && !rows.albedo, `the Create workspace's Material panel offers the switch for a painted model (${JSON.stringify(rows)})`);
+      t.ok(rows.colour === 'sculpt' && !rows.albedo, `the Create workspace's Render tab offers the switch for a painted model (${JSON.stringify(rows)})`);
       await pickColour(page, 'plain');
       await page.evaluate(() => window.__bozzetto.materials.setAlbedo('#2a5cff'));
       t.ok(bluish(await middle(page)), 'and renders Plain colour in its albedo');

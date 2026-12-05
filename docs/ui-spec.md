@@ -138,11 +138,12 @@ no separate touch density. An earlier draft of this spec had one, with
   Camera panel's one section, not a section of its own.
 - **Present's panels** (owner call, 2026-11-17: Sculpt had too many tabs; changed
   2026-12-01 and 2026-12-04). **Scene**, **Camera** and **Lighting** are Present's
-  tabs at the left, and **Render** and **Output** at the right, in Sculpt's
-  Present and in the Present workspace (Frames, Project and Material come before
-  Render there; its Material is the lit ball alone). Sculpt's Present has no
-  Material and no Reference tab: both are put away with the tools, and one that
-  stood open is shut on the way in and comes back on the way out. Sculpt and
+  tabs at the left, and **Material**, **Render** and **Output** at the right, in
+  Sculpt's Present and in the Present workspace (Frames and Project come before
+  Material there; its Material is the lit ball alone). Sculpt's Present keeps
+  the Material tab, with its Surface section (its Display section stands at the
+  top of Render) and puts away the Reference tab: it is shut on the way in and
+  comes back on the way out. Sculpt and
   Armature have none of Camera, Lighting, Render and Output.
   **Scene** in Present is Sculpt's Scene panel for lights and cameras only. A
   Lights group lists Key, Fill and Rim and the spot lights, each with an eye (on or
@@ -572,8 +573,9 @@ document itself scrolls, and there is no CSS switch to turn that off.
   Sculpt: left Scene, Model, Layers; right Tool, Material, Reference.
   Armature: left Armature; right Material, Reference (the page's own, the
   same as in Sculpt and Paint). Present from Sculpt:
-  left Scene, Camera, Lighting; right Render, Output (owner call,
-  2026-12-04; Material and Reference are not Present's). The Present
+  left Scene, Camera, Lighting; right Material, Render, Output (owner call,
+  2026-12-04; the Material tab keeps its Surface section, its Display stands at
+  the top of Render, and Reference is not Present's). The Present
   workspace (owner): left Scene, Camera, Lighting; right Frames, Project,
   Material, Render, Output (the page has no Reference panel). The viewer and review mode: right Material, Lighting,
   nothing at the left. The View menu lists the panels in this order (in

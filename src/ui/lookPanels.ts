@@ -102,6 +102,11 @@ export interface LookPanelsOptions {
    * stands at the top, above Tone. Null: the page has none to give now.
    */
   displayControls?: () => HTMLElement | null;
+  /**
+   * Closes the popovers of the section `displayControls` hands over (its pickers, body-mounted): the LookPanels
+   * panel collapses, and the section's own panel is not the one that takes them along.
+   */
+  displayClose?: () => void;
 }
 
 export class LookPanels {
@@ -187,6 +192,7 @@ abstract class LookPanel extends SidePanel {
     this.shared.bgPicker?.close();
     this.shared.stagePicker?.close();
     for (const p of this.shared.lightPickers.values()) p.close();
+    this.shared.opts.displayClose?.();
   }
 
   rebuild(): void {
@@ -315,6 +321,8 @@ class LightingPanel extends LookPanel {
         const rig = myRigs().find((r) => r.id === v.slice(MINE.length));
         if (rig) this.viewer.lighting.applyRig(rig.rig);
       } else return;
+      // The Scene tab's Lights group listens for it and stays with the rig.
+      announceLightsChanged();
       this.rebuildLightControls();
     });
     sec.appendChild(labelRow('Rig', select));
@@ -421,6 +429,8 @@ class LightingPanel extends LookPanel {
     const imported = saveRig(name, parsed.value.rig);
     if (imported) void makeRigThumb(this.viewer, imported);
     else await this.notKept();
+    // The Scene tab's Lights group listens for it and stays with the rig.
+    announceLightsChanged();
     this.rebuildLightControls();
     this.syncRig();
   }

@@ -146,8 +146,8 @@ export const suites = {
       return window.__sculpt.library.materialFor(window.__sculpt.session.getMesh()).roughness;
     });
     t.near(rough, 0.8, 1e-6, 'the Roughness slider changes the active object\'s roughness');
-    // Present puts the Material panel away (owner, 2026-12-04): an open one is shut, its tab goes, and its
-    // Display section stands at the top of Render, working as it does here.
+    // Present keeps the Material tab (owner, 2026-12-04): an open one is shut to the Present record,
+    // but its tab stays. Its Display section stands at the top of Render, working as it does here.
     t.ok(await isOpen(page, 'panel--material'), 'the Material panel is open going into Present');
     await page.evaluate(() => window.__sculpt.present.enter());
     await settle(page, 300);
@@ -155,7 +155,7 @@ export const suites = {
       const el = document.querySelector('.panel--material');
       return { open: !el.classList.contains('panel--collapsed'), tab: el.querySelector('.panel__handle').getClientRects().length > 0, seen: getComputedStyle(el).visibility !== 'hidden' };
     });
-    t.ok(!put.open && !put.tab && !put.seen, `in Present the Material panel is shut and put away, tab and all (${JSON.stringify(put)})`);
+    t.ok(!put.open && put.tab && !put.seen, `in Present the Material panel is shut to the Present record: its body is away and its tab stays (${JSON.stringify(put)})`);
     if (!(await isOpen(page, 'panel--render'))) await tab(page, 'panel--render');
     const inPresent = await sectionsOf(page, 'panel--render');
     t.eq(Object.keys(inPresent)[0], 'Display', 'Render starts with the Display section there');

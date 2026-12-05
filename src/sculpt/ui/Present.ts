@@ -19,9 +19,9 @@ import type { AnyLightId } from '../../viewer/Lighting';
  * do not answer (InputShell.presenting), while orbit, pan and zoom do,
  * fingers included, by the iPad's finger rules. The strip stays, with the
  * path showing Present, and Publish at its right (Present only); the notices
- * stay. Render and Output (the saves, below) stand at the right, and Scene, Camera and Lighting (everything on the
- * look) at the left; Material and Reference are put away with the tools. Nothing about the scene changes by going in or
- * out, and the autosave carries on. Each workspace keeps its own panels
+ * stay. Scene, Camera and Lighting (everything on the look) stand at the left, and
+ * Material, Render and Output (the saves, below) at the right; Reference is put away with the tools. Nothing
+ * about the scene changes by going in or out, and the autosave carries on. Each workspace keeps its own panels
  * (panelMemory's WorkspacePanels), so Present opens as it was left and leaving
  * puts the other's back; leaving also puts back the tool, the gizmo or the
  * Select tool, the mask tint and Tab's hidden state.

@@ -1420,7 +1420,8 @@ export const suites = {
     await page.evaluate(() => window.__sculpt.studio.library.open('lighting'));
     await page.waitForSelector('.lib-window:not([hidden])');
     await wait(page, 300);
-    const ENV_SELECT = '.panel--lighting select:has(option[value="plaza"])';
+    // Present: the Rig select is the Lighting tab's, and the HDRI select (Environment light) is the Scene tab's.
+    const ENV_SELECT = '.panel--scene [data-role="environment-light"] select:has(option[value="plaza"])';
 
     // --- Lighting: the Rig select's built-in rigs ---
     const select = (sel) => page.evaluate((s) => [...document.querySelector(s).options].map((o) => ({ value: o.value, label: o.textContent })), sel);
@@ -1471,9 +1472,12 @@ export const suites = {
 
     // --- HDRIs ---
     await showTab(page, 'HDRIs');
+    // The HDRI select is the Scene tab's: that tab up, as Lighting was for the rigs.
+    await page.evaluate(() => document.querySelector('.panel--scene.panel--collapsed > .panel__handle')?.click());
+    await wait(page, 500);
     const panelEnvs = await select(ENV_SELECT);
     const envs = await tabTiles(page, 'hdris');
-    t.eq(JSON.stringify(envs.map(({ id, label }) => ({ id, label }))), JSON.stringify(panelEnvs.map((o) => ({ id: o.value, label: o.label }))), "HDRIs lists None and the six, as the Lighting tab's HDRI select does (same ids, labels, order)");
+    t.eq(JSON.stringify(envs.map(({ id, label }) => ({ id, label }))), JSON.stringify(panelEnvs.map((o) => ({ id: o.value, label: o.label }))), "HDRIs lists None and the six, as the Scene tab's HDRI select does (same ids, labels, order)");
     t.eq(envs[0].label, 'None', 'None first');
     t.eq(JSON.stringify(await thumbsLoad(page, 'hdris')), '[]', 'every HDRI tile shows its picture');
     t.eq(hdrs.length, 0, `no .hdr file is fetched by looking (${hdrs.join()})`);
@@ -1503,7 +1507,7 @@ export const suites = {
     t.eq(hdrs.join(), 'studio-photo.hdr', 'only the tapped file was fetched');
     t.eq(await page.evaluate(() => window.__bozzetto.environment.getState().id), 'studio-photo', "the scene's environment is set");
     await page.evaluate(() => window.dispatchEvent(new Event('bozzetto:controls-refresh')));
-    t.eq(await page.evaluate((s) => document.querySelector(s).value, ENV_SELECT), 'studio-photo', "and the Lighting tab's select follows");
+    t.eq(await page.evaluate((s) => document.querySelector(s).value, ENV_SELECT), 'studio-photo', "and the Scene tab's select follows");
     await page.selectOption(ENV_SELECT, 'overcast');
     await page.waitForFunction(() => document.querySelector('.lib-body[data-tab="hdris"] .lib-tile[data-asset="overcast"]')?.dataset.state === 'use', null, { timeout: 15000 });
     t.ok(true, 'and the other way, the window follows the select');

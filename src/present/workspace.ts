@@ -326,7 +326,7 @@ export async function mountWorkspace(opts: WorkspaceOptions): Promise<Viewer | n
     const parts = await mountViewerParts(viewport, manifest, source, opts.onStatus, {
       shell: true,
       // Render starts with the Display section of this view (built below, once there is a viewer to build it from).
-      look: { owner: 'viewer', side: 'left', tabs: ['lighting', 'camera', 'render'], rigLibrary: true, oneLight: true, displayControls: () => current?.display.root ?? null },
+      look: { owner: 'viewer', side: 'left', tabs: ['lighting', 'camera', 'render'], rigLibrary: true, oneLight: true, displayControls: () => current?.display.root ?? null, displayClose: () => current?.display.closePopovers() },
       openedLook: openedLook ?? undefined,
       preserveDrawingBuffer: true,
     });

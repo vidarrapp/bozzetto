@@ -61,9 +61,10 @@ export interface SurfaceSubject {
  * A Present has Display in its Render tab instead (owner, 2026-12-04). On the
  * Sculpt page, where this one panel serves every workspace, the section is
  * lent out while Present is up (setDisplayHosted, displayRoot) and comes back
- * on the way out; the panel itself is put away for that time (shell.css), its
- * Surface section with it. The owner's Present page builds the panel with no
- * Display at all (`display: false`): its picture of the material alone.
+ * on the way out; the panel itself keeps its tab for that time (shell.css puts
+ * away only the Reference panel), its Surface section in view. The owner's
+ * Present page builds the panel with no Display at all (`display: false`):
+ * its picture of the material alone.
  *
  * Surface drives the same viewer.materials setters it always did: Sculpt's
  * hooks on Materials route a change into the active object's material (and
@@ -358,6 +359,11 @@ export class MaterialPanel extends SidePanel {
   /** Whether the Display section is out on loan (setDisplayHosted). */
   get displayHosted(): boolean {
     return this.hosted;
+  }
+
+  /** The Display section's popovers (its pickers, body-mounted), closed from its host (Present's Render tab). */
+  closeDisplayPopovers(): void {
+    this.display?.closePopovers();
   }
 
   /**

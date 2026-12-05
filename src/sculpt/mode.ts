@@ -2371,6 +2371,7 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
     rigLibrary: true,
     oneLight: true,
     displayControls: () => (studio.material.displayHosted ? studio.material.displayRoot : null),
+    displayClose: () => studio.material.closeDisplayPopovers(),
   });
   // Output, Present's own tab at the right after Render: the saves PresentMode builds.
   const outputPanel = new PresentOutputPanel(present.outputEl);

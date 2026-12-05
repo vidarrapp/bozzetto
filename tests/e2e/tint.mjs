@@ -237,7 +237,8 @@ export const suites = {
       page.evaluate(() => {
         const has = (el) => !!el && [...el.querySelectorAll('select')].some((s) => [...s.options].some((o) => o.textContent === 'Paint only'));
         const panels = [...document.querySelectorAll('.panel')].filter((p) => has(p)).map((p) => p.dataset.panel);
-        const sel = [...document.querySelectorAll('.panel--material select')].find((s) => [...s.options].some((o) => o.textContent === 'Paint only'));
+        // Read from whichever tab holds it: Material in Sculpt and Paint, Present's Render tab (its Display section).
+        const sel = [...document.querySelectorAll('.panel select')].find((s) => [...s.options].some((o) => o.textContent === 'Paint only'));
         const order = sel ? [...sel.closest('.section').children].map((c) => c.firstElementChild?.textContent ?? c.querySelector('h3')?.textContent) : [];
         return { panels, options: sel ? [...sel.options].map((o) => o.textContent).join(' / ') : null, value: sel?.value ?? null, order: order.join() };
       });
@@ -314,7 +315,7 @@ export const suites = {
     t.ok(pAlb && Math.abs(pAlb[0] - k[0]) < 0.01, `Albedo only publishes the product too, and the look says Plain colour (${pAlb})`);
     t.ok(pPaint && pPaint[0] > 0.99 && pPaint[1] < 0.01, `Paint only publishes the paint alone (${pPaint})`);
 
-    // Save and reopen keeps it; it is there in Sculpt and in Present, and not in the Render tab.
+    // Save and reopen keeps it; it is in the Material tab in Sculpt, and in Present in the Render tab alone (its Display section).
     await pick('paint');
     await page.evaluate(async () => {
       window.__bytes = await window.__sculpt.file.pack();
@@ -330,9 +331,10 @@ export const suites = {
     t.ok(JSON.stringify(w.panels) === '["Material"]' && w.value === 'paint', `in Sculpt it is in the Material tab, on Paint only (${JSON.stringify(w)})`);
     await page.evaluate(() => window.__sculpt.present.enter());
     await page.waitForTimeout(500);
-    await openPanel(page, 'Material');
+    // Present's Material tab is Surface alone: the Display section, with the Colour choice, is its Render tab's.
+    await openPanel(page, 'Render tab');
     w = await where();
-    t.ok(JSON.stringify(w.panels) === '["Material"]' && w.value === 'paint', `and in Present (${JSON.stringify(w)})`);
+    t.ok(JSON.stringify(w.panels) === '["Render"]' && w.value === 'paint', `and in Present it is in the Render tab, with Display (${JSON.stringify(w)})`);
   },
 
   // Objects with dynamic topology on: the tint rule holds on them (white colours, the albedo times the

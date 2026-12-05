@@ -83,8 +83,8 @@ const GAP = 16;
 export const SHELL_LAYOUT_EVENT = 'bozzetto:shell-layout';
 
 /** The tabs, left to right on each side: the panel's variant class gives its place. */
-// Present has Scene, Camera and Lighting at the left, and Render and Output at the right (the owner's Present of a
-// published project has Material there too, before Render). The public
+// Present has Scene, Camera and Lighting at the left, and Material, Render and Output at the right (in the
+// owner's Present of a published project, Material stands before Render, the lit ball alone). The public
 // viewer has Lighting at the right, where it follows Material.
 const LEFT_ORDER = ['panel--scene', 'panel--model', 'panel--layers', 'panel--armature', 'panel--camera', 'panel--lighting'];
 const RIGHT_ORDER = ['panel--frames', 'panel--project', 'panel--sculpt', 'panel--material', 'panel--reference', 'panel--lighting', 'panel--render', 'panel--output'];
