@@ -103,8 +103,9 @@ export interface LookPanelsOptions {
    */
   displayControls?: () => HTMLElement | null;
   /**
-   * Closes the popovers of the section `displayControls` hands over (its pickers, body-mounted): the LookPanels
-   * panel collapses, and the section's own panel is not the one that takes them along.
+   * Closes the popovers of the section `displayControls` hands over (its pickers, body-mounted): the panel whose
+   * body shows the section collapses or is disposed, and the section's own panel is not the one that takes them
+   * along (neither does a collapse of another look panel reach into them).
    */
   displayClose?: () => void;
 }
@@ -192,7 +193,6 @@ abstract class LookPanel extends SidePanel {
     this.shared.bgPicker?.close();
     this.shared.stagePicker?.close();
     for (const p of this.shared.lightPickers.values()) p.close();
-    this.shared.opts.displayClose?.();
   }
 
   rebuild(): void {
@@ -321,9 +321,10 @@ class LightingPanel extends LookPanel {
         const rig = myRigs().find((r) => r.id === v.slice(MINE.length));
         if (rig) this.viewer.lighting.applyRig(rig.rig);
       } else return;
-      // The Scene tab's Lights group listens for it and stays with the rig.
+      // The rig may have taken the picked spot: settle it (as Remove does), then tell the Scene tab's Lights
+      // group - the rows follow through the same event.
+      settlePick((sid) => this.viewer.lighting.hasSpot(sid));
       announceLightsChanged();
-      this.rebuildLightControls();
     });
     sec.appendChild(labelRow('Rig', select));
     // The rig's own turn, with the rig (it stood in the Lights section; owner, 2026-12-04).
@@ -429,9 +430,10 @@ class LightingPanel extends LookPanel {
     const imported = saveRig(name, parsed.value.rig);
     if (imported) void makeRigThumb(this.viewer, imported);
     else await this.notKept();
-    // The Scene tab's Lights group listens for it and stays with the rig.
+    // The rig may have taken the picked spot: settle it (as Remove does), then tell the Scene tab's Lights
+    // group - the rows follow through the same event.
+    settlePick((sid) => this.viewer.lighting.hasSpot(sid));
     announceLightsChanged();
-    this.rebuildLightControls();
     this.syncRig();
   }
 
@@ -542,9 +544,10 @@ class LightingPanel extends LookPanel {
         checkbox(one ? 'On' : light.label, light.enabled, (on) => {
           this.viewer.lighting.setEnabled(light.id, on);
           // A disabled light's settings drive nothing; fold them away and
-          // rebuild on re-enable so the rows come back with live values.
-          this.rebuildLightControls();
+          // rebuild on re-enable so the rows come back with live values. The
+          // announce rebuilds the rows (the Lights group answers it too).
           if (one) announceLightsChanged();
+          else this.rebuildLightControls();
         }),
       );
       box.appendChild(head);
@@ -855,6 +858,17 @@ class RenderPanel extends LookPanel {
 
   constructor(shared: Shared) {
     super(shared, 'render', 'Render', 'right');
+  }
+
+  /**
+   * The Display section shows in this panel's body for as long as the page hands it in (displayControls): a
+   * collapse or a dispose closes the section's popovers with the panel. The other look panels do not reach
+   * into them.
+   */
+  override closePopovers(): void {
+    super.closePopovers();
+    const display = this.shared.opts.displayControls?.();
+    if (display && this.body.contains(display)) this.shared.opts.displayClose?.();
   }
 
   protected build(body: HTMLElement): void {

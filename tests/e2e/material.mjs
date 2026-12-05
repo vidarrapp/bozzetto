@@ -3,9 +3,9 @@
 // (Mode and its matcap, Smooth shading, Wireframe, Wire opacity), both moved
 // out of the Model and Render panels. In Armature it is the right edge's first
 // tab, and in the public viewer it stands before Lighting. A Present has
-// Display at the top of its Render tab (owner, 2026-12-04): from Sculpt the
-// Material tab is put away there, and in the Present workspace it is the lit
-// ball alone, before Render.
+// Display at the top of its Render tab (owner, 2026-12-04), and keeps the
+// Material tab there too: its Surface alone, before Render, its open state
+// shut to the Present record.
 // Each gets (page, base, t).
 import { openArmature, openSculpt } from './lib.mjs';
 

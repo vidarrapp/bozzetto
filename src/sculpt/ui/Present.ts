@@ -14,7 +14,7 @@ import type { AnyLightId } from '../../viewer/Lighting';
  * not: it keeps closing what is open and bringing a hidden interface back.
  *
  * Presenting hides what edits - the tool bar, the edge controls and their undo
- * chips, the Scene, Model and Tool panels and their tabs, the brush ring and
+ * chips, the Model and Tool panels and their tabs, the brush ring and
  * the object stats - and locks it: the brushes, the gizmo and the selection
  * do not answer (InputShell.presenting), while orbit, pan and zoom do,
  * fingers included, by the iPad's finger rules. The strip stays, with the

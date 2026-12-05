@@ -219,8 +219,8 @@ no separate touch density. An earlier draft of this spec had one, with
   **In Present** the keys 1 to 5 (keymap actions `present.light1` to `5`,
   group Lighting, rebindable) pick which light L and Move light turn: Key, Fill,
   Rim, Spot 1 and Spot 2, as the Lighting tab lists them; Key when Present is
-  entered. 4 or 5 with no such spot says "No Spot 1 light. Add one in the
-  Lighting tab." and picks nothing. A pick says
+  entered. 4 or 5 with no such spot says "No Spot 1 light. Add one with Create
+  in the Scene tab." and picks nothing. A pick says
   "Key light", "Fill light" or "Rim light" on the status line, or "Fill is off"
   for a light that is off (it still turns, the tab shows its angles). For as long as
   Present is up (owner call, 2026-12-04; until then only while L was held and for
@@ -443,7 +443,7 @@ place, each only where the place has it.
 - Material panel
 - Tool panel
 - Reference panel
-- Scene, Camera, Lighting and Render panels (in Present)
+- Scene, Camera, Lighting, Material, Render and Output panels (in Present)
 - Move light
 - Hide interface
 

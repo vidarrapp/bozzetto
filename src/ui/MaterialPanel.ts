@@ -390,7 +390,8 @@ export class MaterialPanel extends SidePanel {
   private closePopovers(): void {
     this.albedoPicker?.close();
     this.subPicker?.close();
-    this.display?.closePopovers();
+    // Lent out, the Display section stands in Present's Render tab, whose own collapse closes its popovers.
+    if (!this.hosted) this.display?.closePopovers();
   }
 
   override setCollapsed(collapsed: boolean): void {

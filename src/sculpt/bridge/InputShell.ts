@@ -108,7 +108,7 @@ export interface InputShellHooks {
   toggleWireframe(): void;
   /** alt+r: arrange (unlock) or lock the reference pictures in the view. */
   toggleArrangeReferences(): void;
-  /** l + drag: move the key light (in Present, the light 1, 2 or 3 picked) by azimuth/elevation degree deltas. */
+  /** l + drag: move the key light (in Present, the light 1 to 5 picked) by azimuth/elevation degree deltas. */
   moveKeyLight(deltaAzimuth: number, deltaElevation: number): void;
   /** Present: 1 to 5 pick which light L moves (0 key, 1 fill, 2 rim, 3 and 4 the spots). */
   pickLight(index: number): void;
