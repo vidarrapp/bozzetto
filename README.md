@@ -180,6 +180,10 @@ The size and strength keys, symmetry, the mask, undo and redo, subdivision and t
 
 ## Changelog
 
+### v0.7.43
+
+- **A new scene starts its materials over.** A material you made in an earlier scene stayed in the library and carried into the next scene, and the mannequin in a new armature, which takes the library's first material, wore it. A new scene now gives the library back to its one Clay.
+
 ### v0.7.42
 
 - **The light markers stay in Present.** A marker for each light that is on shows for as long as you are in Present: orange for the picked light, grey for the others. They used to fade a moment after a pick, which looked as if only the picked light was there. Tap or click a grey marker to pick its light.
