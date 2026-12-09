@@ -336,7 +336,7 @@ export const suites = {
     t.eq((await names(page)).join(','), 'Sphere,Cube', '?start=sphere does nothing to a kept scene');
   },
 
-  // A new scene gives the material library back to its one Clay, so a material made in an earlier
+  // A new scene gives the material library back to its one Plasteline, so a material made in an earlier
   // scene does not carry over. The mannequin takes the library's first material, and would
   // otherwise inherit whatever the last scene kept.
   async newSceneResetsMaterials(page, base, t) {
@@ -344,11 +344,11 @@ export const suites = {
     page.on('pageerror', (e) => errors.push(String(e)));
     await openSculpt(page, base);
     await page.evaluate(() => window.__sculpt.library.create('Steel'));
-    t.eq(await page.evaluate(() => window.__sculpt.library.list().map((m) => m.name).join(',')), 'Clay,Steel', 'a material made in the scene joins the library');
+    t.eq(await page.evaluate(() => window.__sculpt.library.list().map((m) => m.name).join(',')), 'Plasteline,Steel', 'a material made in the scene joins the library');
     await page.evaluate(() => window.__sculpt.fileActions.newScene());
     await page.waitForTimeout(300);
-    t.eq(await page.evaluate(() => window.__sculpt.library.list().map((m) => m.name).join(',')), 'Clay', 'a new scene gives the library back to its one Clay');
-    t.eq(await page.evaluate(() => window.__sculpt.library.list()[0].albedo), '#fed9a8', 'and that Clay is the one a new scene starts with');
+    t.eq(await page.evaluate(() => window.__sculpt.library.list().map((m) => m.name).join(',')), 'Plasteline', 'a new scene gives the library back to its one Plasteline');
+    t.eq(await page.evaluate(() => window.__sculpt.library.list()[0].albedo), '#8b917c', 'and that Plasteline is the one a new scene starts with');
     t.eq(errors.length, 0, `a new scene throws nothing${errors.length ? `: ${errors.join(' | ')}` : ''}`);
   },
 };

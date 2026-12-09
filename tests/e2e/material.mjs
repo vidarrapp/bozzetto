@@ -116,7 +116,7 @@ export const suites = {
       const r = document.querySelector('.panel--material [data-role="material-name"]');
       return { label: r.children[0].textContent, value: r.children[1].textContent, editable: !!r.querySelector('select, input') };
     });
-    t.eq(JSON.stringify(await nameRow()), '{"label":"Material","value":"Clay","editable":false}', 'Surface opens with a plain Material row naming the assigned material');
+    t.eq(JSON.stringify(await nameRow()), '{"label":"Material","value":"Plasteline","editable":false}', 'Surface opens with a plain Material row naming the assigned material');
     await page.evaluate(() => {
       const { library, session } = window.__sculpt;
       const m = library.create('Bronze');

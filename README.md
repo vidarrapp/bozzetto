@@ -180,6 +180,11 @@ The size and strength keys, symmetry, the mask, undo and redo, subdivision and t
 
 ## Changelog
 
+### v0.7.44
+
+- **A new armature starts its scene over.** New armature used to clear only the armature record, so the sculpt scene and its materials carried into the new armature, and the mannequin, which takes the library's first material, wore the old one. It now clears the scene, the armature and the look, asking first when work is at risk, so a new armature opens with only its mannequin.
+- **A new scene starts with Plasteline.** The default material is Plasteline, the grey-green clay, instead of Clay. It keeps Clay's plainness: no clear coat and no subsurface, so the four physical values stay off until a material asks for them.
+
 ### v0.7.43
 
 - **A new scene starts its materials over.** A material you made in an earlier scene stayed in the library and carried into the next scene, and the mannequin in a new armature, which takes the library's first material, wore it. A new scene now gives the library back to its one Clay.
