@@ -1030,8 +1030,9 @@ const cachedProbe = (page) =>
  * (CF_PAGES_COMMIT_SHA). The second changes only what a version changes -
  * the main chunk that carries it, the chunks that import that, index.html
  * and the worker's list - which is an update as small as they come. Built
- * side by side, without source maps (nothing here reads them), into a
- * scratch folder the caller removes.
+ * one after the other - Vite's per-project command lock refuses two builds
+ * of the same project at once - without source maps (nothing here reads
+ * them), into a scratch folder the caller removes.
  */
 async function twoBuilds(oldSha, newSha) {
   const repo = fileURLToPath(new URL('../..', import.meta.url));
@@ -1048,7 +1049,8 @@ async function twoBuilds(oldSha, newSha) {
       p.on('exit', (code) => (code === 0 ? ok(outDir) : fail(new Error(`the ${name} build failed (${code}): ${err.slice(-1500)}`))));
     });
   try {
-    const [older, newer] = await Promise.all([build('old', oldSha), build('new', newSha)]);
+    const older = await build('old', oldSha);
+    const newer = await build('new', newSha);
     return { dir, older, newer };
   } catch (e) {
     rmSync(dir, { recursive: true, force: true });
@@ -7697,10 +7699,16 @@ export const suites = {
         const back = await d.p.evaluate(() => !document.querySelector('.update-notice').hidden);
         t.ok(away && back && again === 'Update ready', `dismissed it goes, and Check for updates brings it back (${again})`);
         await d.p.evaluate(() => document.activeElement?.blur?.());
-        await d.p.keyboard.press('Tab');
+        // The Tab is staged: it dismisses an open panel first, and the bare
+        // screen is the deliberate second press - and the crowded loop above
+        // may leave one open. Tab until the interface is hidden.
+        for (let i = 0; i < 2 && !(await d.p.evaluate(() => document.body.classList.contains('chrome-hidden'))); i++) {
+          await d.p.keyboard.press('Tab');
+          await d.p.waitForTimeout(150);
+        }
         const hid = await eventually(d.p, () => d.p.evaluate(() => document.body.classList.contains('chrome-hidden') && getComputedStyle(document.querySelector('.update-notice')).visibility === 'hidden'), 5000);
         await d.p.keyboard.press('Tab');
-        const shows = await d.p.evaluate(() => getComputedStyle(document.querySelector('.update-notice')).visibility === 'visible');
+        const shows = await eventually(d.p, () => d.p.evaluate(() => getComputedStyle(document.querySelector('.update-notice')).visibility === 'visible'), 5000);
         t.ok(hid && shows, 'it goes with the interface on Tab, and comes back with it');
 
         // The autosave stopped with work unsaved: Reload asks first, and
