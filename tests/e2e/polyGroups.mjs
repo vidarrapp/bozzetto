@@ -62,6 +62,7 @@
 // - timings on a 393k-face sphere.
 import { devices, emptySpot, openForInput, openPanel, settle } from './smoke.mjs';
 import { along, frames, gridDrag, mouseDrag, view } from './loopMask.mjs';
+import { SELECT_ALL } from './lib.mjs';
 
 const CTRL = 2;
 const SHIFT = 8;
@@ -1058,7 +1059,7 @@ export const suites = {
       await dev.tap([box.x + box.width / 2, box.y + box.height / 2]);
     };
     await tapIn('[data-role="groups-list"] .groups-row[data-group="1"] .groups-row__name');
-    await page.keyboard.press('Control+a');
+    await page.keyboard.press(SELECT_ALL);
     await page.keyboard.type('Left side');
     await page.keyboard.press('Enter');
     g = await groupsOf(page);

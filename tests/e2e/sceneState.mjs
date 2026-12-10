@@ -17,7 +17,7 @@
 //   scene's armature and the device's record go, the library's armatures are not touched, Undo brings
 //   it back as it was and Redo takes it out again, and a reload has none;
 // - every way to a new scene starts clean: File > New scene, Create > New scene, Create > Import model.
-import { openSculpt } from './lib.mjs';
+import { openSculpt, SELECT_ALL } from './lib.mjs';
 import { chooseFile, fakeProjects, savedToast } from './smoke.mjs';
 
 const KEYS = { Armature: 'Shift+1', Sculpt: 'Shift+2' };
@@ -338,7 +338,7 @@ export const suites = {
       // A rename in the library reaches the scene that is that project's.
       list = await gallery(p, base, TEMPLATE);
       await p.dblclick(`#landing-grid .card[data-project="${idB}"] .card__title`);
-      await p.keyboard.press('Control+a');
+      await p.keyboard.press(SELECT_ALL);
       await p.keyboard.type('Study B renamed');
       await p.keyboard.press('Enter');
       await p.waitForTimeout(800);
