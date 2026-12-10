@@ -435,7 +435,7 @@ const loopRate = (page, ms, working) =>
   );
 
 export const suites = {
-  // The frame meter (P): it starts hidden, P shows it and the choice is
+  // The frame meter (Shift+P): it starts hidden, Shift+P shows it and the choice is
   // kept across a reload; it names the refresh it measured, splits the
   // CPU's time into the stroke, the loop and the encode, times the GPU
   // only while it is up, says which side is short, and reports what the
@@ -445,7 +445,7 @@ export const suites = {
     const dev = await devices(page);
     t.ok(!(await meterUp(page)), 'the meter starts hidden');
     t.ok(!(await page.evaluate(() => window.__bozzetto.gpuTiming)), 'and the GPU is not timed while it is');
-    await page.keyboard.press('p');
+    await page.keyboard.press('Shift+P');
     // The refresh needs about thirty frames, and the verdict a few more.
     await page
       .waitForFunction(
@@ -458,7 +458,7 @@ export const suites = {
       )
       .catch(() => {});
     let r = await meterRows(page);
-    t.ok(await meterUp(page), 'P shows it');
+    t.ok(await meterUp(page), 'Shift+P shows it');
     t.eq((await stored(page)).meter, 'on', 'and the choice is kept in this browser');
     t.ok(await page.evaluate(() => window.__bozzetto.gpuTiming), 'while it is up the GPU is timed');
     t.ok(/^\d+ · refresh \d+ Hz · missed \d+\/\d+$/.test(r.fps ?? ''), `the fps row names the refresh it measured: "${r.fps}"`);
@@ -499,6 +499,10 @@ export const suites = {
     await page.keyboard.press('3');
     await page.keyboard.press('f');
     await settle(page);
+    // 'f' reframes the camera, and a projection reads the camera's drawn
+    // matrices, which only a drawn frame updates: wait for two drawn
+    // frames so the stroke below starts on the mesh and not off it.
+    await page.evaluate(() => window.__sculpt.viewer.whenFramesDrawn(2));
     const [cx, cy] = await screenOf(page, 'Sphere');
     const during = await dev.penDrag(line([cx - 80, cy], [cx + 80, cy + 20], 6), async () => {
       await frames(page, 2);
@@ -510,14 +514,21 @@ export const suites = {
     t.ok(/^[\d.]+ per frame$/.test(during.moves ?? ''), `the moves handled per frame: "${during.moves}"`);
     t.ok(/^input to submit [\d.]+/.test(during.latency ?? ''), `and the input-to-frame time: "${during.latency}"`);
     await frames(page, 3);
+    // The meter redraws on a 250 ms timer (FpsMeter), so the builds row can
+    // lag the stroke's last frame by up to a quarter of a second: wait for
+    // the row itself, not a frame count.
+    await page.waitForFunction(() => {
+      const row = [...document.querySelectorAll('.fps-meter__row')].find((x) => x.children[0].textContent === 'builds');
+      return !!row && !row.children[1].textContent.startsWith('no stroke');
+    }, null, { timeout: 5_000 });
     r = await meterRows(page);
     t.eq(r.builds, 'last stroke or drag: 0 builds · 0 allocations', 'after the stroke the meter reports what it built: nothing');
 
     // Kept across a reload, and P puts it away for good.
     await openForInput(page, base);
     t.ok(await meterUp(page), 'after a reload the meter is still up');
-    await page.keyboard.press('p');
-    t.ok(!(await meterUp(page)), 'P hides it');
+    await page.keyboard.press('Shift+P');
+    t.ok(!(await meterUp(page)), 'Shift+P hides it');
     t.eq((await stored(page)).meter, undefined, 'and forgets it (off is the default, so nothing is stored)');
     t.ok(
       await page.evaluate(() => !window.__bozzetto.gpuTiming && !window.__bozzetto.renderer.backend.trackTimestamp),
@@ -801,7 +812,7 @@ export const suites = {
       `the viewer owns the frame clock: three's own loop is stopped and every render is a frame (${show(clock)})`,
     );
 
-    await page.keyboard.press('p');
+    await page.keyboard.press('Shift+P');
     await settle(page);
     await stillAgain(page);
     await watchResets(page);
@@ -1080,7 +1091,7 @@ export const suites = {
       });
     let s = await state();
     t.ok(!s.pacing.uncapped && !s.paced, `in a browser the loop is never paced: the browser holds each frame for the display (${show(s.pacing)})`);
-    await page.keyboard.press('p');
+    await page.keyboard.press('Shift+P');
     await page.evaluate(() => {
       const v = window.__bozzetto;
       v.debugSkipRender = true;
