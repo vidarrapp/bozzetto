@@ -2549,7 +2549,13 @@ export const suites = {
       const before = await page.evaluate(() => {
         const a = window.__armature;
         a.commit();
-        return { state: a.state(), ball: a.ballOnScreen('root') };
+        const st = a.state();
+        const d0 = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+        return {
+          state: st,
+          ball: a.ballOnScreen('root'),
+          feet0: ['foot.L', 'foot.R'].map((id) => d0(a.handlePosition(id), st.pins[id])),
+        };
       });
       const [x, y] = before.ball;
       await page.mouse.move(x, y);
@@ -2557,7 +2563,7 @@ export const suites = {
       await page.mouse.move(x, y + dy, { steps: 12 });
       await page.mouse.up();
       return page.evaluate(
-        ([was, end]) => {
+        ([was, end, feet0]) => {
           const a = window.__armature;
           const dist = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
           const feet = () => ['foot.L', 'foot.R'].map((id) => dist(a.handlePosition(id), was.pins[id]));
@@ -2569,6 +2575,7 @@ export const suites = {
             moved: dist(after.root.position, was.root.position),
             underPointer: Math.hypot(ball[0] - end[0], ball[1] - end[1]),
             feet: feet(),
+            feet0,
             pinsKept: ['foot.L', 'foot.R'].every((id) => dist(after.pins[id], was.pins[id]) < 1e-9),
           };
           a.undo();
@@ -2576,7 +2583,7 @@ export const suites = {
           out.feetBack = feet();
           return out;
         },
-        [before.state, [x, y + dy]],
+        [before.state, [x, y + dy], before.feet0],
       );
     };
     const rise = await dragRoot(-40);
@@ -2593,9 +2600,14 @@ export const suites = {
       Math.max(...crouch.feet) <= 2 && crouch.pinsKept,
       `and both pinned feet stay on their pins (${crouch.feet.map((v) => v.toFixed(2)).join(' and ')} cm off)`,
     );
+    // Undo restores the pre-drag state exactly, so the feet come back to
+    // where they were - not necessarily to the pins: the solver settles a
+    // pinned foot a centimetre or so off its pin, and the drag checks above
+    // hold it to 2 cm. What undo owes is the state it took.
+    const backBy = (r) => Math.max(...r.feetBack.map((v, i) => Math.abs(v - r.feet0[i])));
     t.ok(
-      rise.undone < 1e-4 && crouch.undone < 1e-4 && Math.max(...rise.feetBack, ...crouch.feetBack) < 0.02,
-      `one undo after each drag puts the root back (${rise.undone.toExponential(1)}, ${crouch.undone.toExponential(1)} off), and the feet on their pins`,
+      rise.undone < 1e-4 && crouch.undone < 1e-4 && Math.max(backBy(rise), backBy(crouch)) < 0.02,
+      `one undo after each drag puts the root back (${rise.undone.toExponential(1)}, ${crouch.undone.toExponential(1)} off), and the feet back where they were (before: ${[...rise.feet0, ...crouch.feet0].map((v) => v.toFixed(3)).join(', ')} cm, after undo: ${[...rise.feetBack, ...crouch.feetBack].map((v) => v.toFixed(3)).join(', ')} cm)`,
     );
 
     // Pinned feet hold their ground as the pelvis is dragged, with no snap.
