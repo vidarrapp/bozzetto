@@ -180,6 +180,10 @@ The size and strength keys, symmetry, the mask, undo and redo, subdivision and t
 
 ## Changelog
 
+### v0.7.46
+
+- **The default material matches the library's Plasteline.** A new scene's first material now carries Plasteline's subsurface (0.2), so it is the library's grey-green clay exactly. The two are identical now, so tapping the Plasteline tile marks this material in use rather than adding a second one. Scenes saved earlier keep their own values; one saved without subsurface still loads without it.
+
 ### v0.7.45
 
 - **New armature on the armature page starts its scene over.** The File menu's New armature used to reset the armature alone and keep the scene and its materials. It now does the gallery's full reset: the scene, the armature and the look go, asking first when work is at risk, and the page opens clean with only its mannequin.

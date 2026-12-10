@@ -41,12 +41,14 @@ export interface SculptMaterial {
 /** What a material id looks like: `m` and its sequence number. */
 export const MATERIAL_ID = /^m\d{1,9}$/;
 
-/** Plasteline's base values, the grey-green clay a new scene starts with. No clear coat and no
- * subsurface, so the default stays a plain material carrying none of the four physical values. */
+/** Plasteline's base values, the grey-green clay a new scene starts with. They match the library's
+ * Plasteline preset (subsurface 0.2, no clear coat), so tapping that tile marks this material in use
+ * rather than adding a duplicate. */
 export const DEFAULT_MATERIAL: Omit<SculptMaterial, 'id' | 'name'> = {
   albedo: '#8b917c',
   roughness: 0.55,
   metalness: 0,
+  subsurface: 0.2,
 };
 
 export class MaterialLibrary {

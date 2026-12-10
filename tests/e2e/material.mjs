@@ -77,7 +77,7 @@ export const suites = {
     // Its sections.
     const mat = await sectionsOf(page, 'panel--material');
     t.eq(Object.keys(mat).join(','), 'Surface,Display', 'Material has two sections, Surface and Display');
-    t.eq(mat.Surface.join(','), 'Material,Albedo,Roughness,Metalness,Clear coat,Subsurface', 'Surface: the assigned Material, Albedo, Roughness, Metalness, Clear coat, Subsurface (the coat roughness and subsurface colour wait for their strength)');
+    t.eq(mat.Surface.join(','), 'Material,Albedo,Roughness,Metalness,Clear coat,Subsurface,Subsurface colour', 'Surface: the assigned Material, Albedo, Roughness, Metalness, Clear coat, Subsurface and its colour (the coat roughness waits for its strength)');
     t.eq(mat.Display.join(','), 'Mode,Colour,Smooth shading,Wireframe,Wire opacity,Cavity,Strength,Radius,Softness', `Display: Mode, Colour, Smooth shading, Wireframe, Wire opacity, Cavity with its Strength, Radius and Softness (${mat.Display.join(',')})`);
 
     // Gone from Model: a control is shown once.
