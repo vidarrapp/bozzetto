@@ -180,6 +180,11 @@ The size and strength keys, symmetry, the mask, undo and redo, subdivision and t
 
 ## Changelog
 
+### v0.7.45
+
+- **New armature on the armature page starts its scene over.** The File menu's New armature used to reset the armature alone and keep the scene and its materials. It now does the gallery's full reset: the scene, the armature and the look go, asking first when work is at risk, and the page opens clean with only its mannequin.
+- **Help describes it as it is.** Armature mode's help said New armature "asks first if the pose and proportions would be lost"; it now says it starts over with a clean scene and asks first when work on this device would be replaced.
+
 ### v0.7.44
 
 - **A new armature starts its scene over.** New armature used to clear only the armature record, so the sculpt scene and its materials carried into the new armature, and the mannequin, which takes the library's first material, wore the old one. It now clears the scene, the armature and the look, asking first when work is at risk, so a new armature opens with only its mannequin.
