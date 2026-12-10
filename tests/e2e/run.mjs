@@ -226,6 +226,17 @@ browser.newContext = async ({ askAboutDevice = false, ...options } = {}) => {
       }
     });
   }
+  // The boot splash plays once per session and lies over the canvas while it
+  // does, and every suite here wants the canvas: the seen flag is pre-seeded,
+  // so no suite meets the splash and none races it. Suites that once opted out
+  // with ?nosplash=1 keep working; the flag is belt and braces for them.
+  await ctx.addInitScript(() => {
+    try {
+      if (location.protocol.startsWith('http')) sessionStorage.setItem('bozzetto-splash-seen', '1');
+    } catch {
+      /* no storage on this page */
+    }
+  });
   return ctx;
 };
 let failed = 0;
