@@ -143,11 +143,22 @@ export function rigFromGLTF(gltf: GLTF, id = 'imported', label = 'Imported figur
    * tail is where the next joint is - the child that carries on straightest
    * when there are several, and a step along the bone's own axis when there
    * are none.
+   *
+   * The root is the exception, for a reason the Blender rig itself states:
+   * its frame is the figure's frame, "straight up ... whatever the spine
+   * above it leans" (tools/build-mannequins.py). Deriving the root's tail
+   * from its straightest child would tilt the whole figure - the hip box,
+   * the part highlight and the turn gizmo with it - by the spine's lean,
+   * which on the mannequins is 10 to 24 degrees forward, the spine joint
+   * sitting forward of the hip centre line. So the root keeps a step along
+   * the bone's own axis, the direction the file carries, whatever its
+   * children do.
    */
   const tailOf = (bone: Bone): Vector3 => {
     const kids = childrenOf.get(bone)!;
     const from = head(bone);
     const y = axisOf(bone, 1);
+    if (!boneParent(bone)) return from.clone().addScaledVector(y, 0.1);
     if (kids.length === 1) return head(kids[0]);
     if (kids.length > 1) {
       let best = kids[0];
@@ -161,8 +172,8 @@ export function rigFromGLTF(gltf: GLTF, id = 'imported', label = 'Imported figur
       }
       return head(best);
     }
-    const parent = boneParent(bone);
-    const len = parent ? head(bone).distanceTo(head(parent)) * 0.6 : 0.1;
+    const parent = boneParent(bone)!;
+    const len = head(bone).distanceTo(head(parent)) * 0.6;
     return from.clone().addScaledVector(y, Math.max(len, 1e-3));
   };
 
