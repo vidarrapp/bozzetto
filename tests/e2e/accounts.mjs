@@ -686,6 +686,41 @@ async function openAccount(a) {
 
 const passkeyNames = (p) => p.evaluate(() => [...document.querySelectorAll('[data-section="passkeys"] .account-item .account-item__title')].map((n) => n.textContent));
 
+// The app names a passkey after the browser that made it, as its user agent
+// says ("Chrome on Linux"). Which platform that is depends on where the suite
+// runs - CI is Linux, a local run is a Mac or a Windows box - so read the name
+// off the page's own user agent rather than hardcoding a host. This mirrors the
+// app's deviceOf(); if the app's naming changes, this is what flags it.
+const expectedPasskeyName = (p) =>
+  p.evaluate(() => {
+    const s = navigator.userAgent;
+    const device = /iPad/.test(s)
+      ? 'iPad'
+      : /iPhone/.test(s)
+        ? 'iPhone'
+        : /Android/.test(s)
+          ? 'Android'
+          : /CrOS/.test(s)
+            ? 'ChromeOS'
+            : /Macintosh|Mac OS X/.test(s)
+              ? 'Mac'
+              : /Windows/.test(s)
+                ? 'Windows'
+                : /Linux/.test(s)
+                  ? 'Linux'
+                  : null;
+    const browser = /Edg(A|iOS)?\//.test(s)
+      ? 'Edge'
+      : /Firefox\/|FxiOS\//.test(s)
+        ? 'Firefox'
+        : /Chrome\/|CriOS\//.test(s)
+          ? 'Chrome'
+          : /Safari\//.test(s)
+            ? 'Safari'
+            : null;
+    return browser && device ? `${browser} on ${device}` : (device ?? browser ?? 'A browser');
+  });
+
 async function accountPasskeys(server, a, t) {
   const p = a.page;
   await openAccount(a);
@@ -702,7 +737,7 @@ async function accountPasskeys(server, a, t) {
   t.eq(show(legal), show([]), 'and no legal links of its own: they stand in the foot');
 
   // Rename.
-  t.eq(show(await passkeyNames(p)), show(['Chrome on Linux']), 'one passkey, named after the browser that made it');
+  t.eq(show(await passkeyNames(p)), show([await expectedPasskeyName(p)]), 'one passkey, named after the browser that made it');
   await p.click('[data-section="passkeys"] .account-item button:text-is("Rename")');
   await p.fill('[data-section="passkeys"] input[name=name]', 'Work laptop');
   await p.click('[data-section="passkeys"] .account-rename button:text-is("Save")');
