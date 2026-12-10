@@ -6,17 +6,30 @@
 // arrow keys nudging; several objects selected, a shared value showing and
 // a differing one blank, a typed value set on them all; the box only for
 // the Select tool and the gizmo; hidden with the chrome and in Present.
-import { openSculpt } from './lib.mjs';
+import { openSculpt, SELECT_ALL } from './lib.mjs';
 import { openPanel } from './smoke.mjs';
 
+/**
+ * Wait for the viewer to actually draw n frames. The channel box follows
+ * the objects by being polled once a frame from the viewer's tick
+ * (SculptPanel.tickChannels), and a tick under GPU backpressure is
+ * skipped: counting rAF callbacks here proved nothing - a read could see
+ * fields that had not been polled since the change. frameNo only advances
+ * on a drawn frame, and every drawn frame runs the tick, so this is the
+ * wait that matters. The timeout turns a viewer that stopped drawing into
+ * a loud failure instead of a stale read.
+ */
 const frames = (page, n = 2) =>
   page.evaluate(
-    (count) =>
-      new Promise((ok) => {
-        let left = count;
-        const step = () => (--left <= 0 ? ok() : requestAnimationFrame(step));
-        requestAnimationFrame(step);
-      }),
+    async (count) => {
+      const viewer = window.__sculpt.viewer;
+      await Promise.race([
+        viewer.whenFramesDrawn(count),
+        new Promise((_, no) =>
+          setTimeout(() => no(new Error(`the viewer drew no ${count} frame(s) in 15s`)), 15000),
+        ),
+      ]);
+    },
     n,
   );
 
@@ -67,7 +80,7 @@ const setMatrix = (page, name, m) =>
 
 const type = async (page, ch, text, key = 'Enter') => {
   await page.click(field(ch));
-  await page.keyboard.press('Control+a');
+  await page.keyboard.press(SELECT_ALL);
   await page.keyboard.type(text);
   await page.keyboard.press(key);
   await frames(page);
@@ -156,7 +169,7 @@ export const suites = {
 
     // Tab commits and moves to the next field; Escape cancels.
     await page.click(field('tx'));
-    await page.keyboard.press('Control+a');
+    await page.keyboard.press(SELECT_ALL);
     await page.keyboard.type('1');
     await page.keyboard.press('Tab');
     await frames(page);
@@ -165,7 +178,7 @@ export const suites = {
     t.ok(tabbed === 'ty' && !chromeAfterTab, `Tab commits and moves to Translate Y, the interface stays (${tabbed})`);
     t.eq((await shown(page))?.[0], '1', 'the value Tab left behind was set');
     const d1 = await undoDepth(page);
-    await page.keyboard.press('Control+a');
+    await page.keyboard.press(SELECT_ALL);
     await page.keyboard.type('99');
     await page.keyboard.press('Escape');
     await frames(page);
