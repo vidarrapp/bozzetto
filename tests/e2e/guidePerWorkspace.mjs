@@ -29,8 +29,8 @@ async function go(page, to, name) {
   await page.waitForTimeout(300);
 }
 
-/** What the keys of Present are by default: the keys that did something there before, and the light keys. */
-const PRESENT_DEFAULT_KEYS = ['Space', 'Shift+1', 'Shift+2', 'Shift+3', 'Shift+4', 'Ctrl+S', 'Tab', 'Esc', 'H', 'P', 'Shift+P', 'Ctrl+,', 'F', 'A', '←', '→', 'Shift+S', 'Shift+W', 'L', '1', '2', '3', '4', '5'];
+/** What the keys of Present are by default: the keys that did something there before, the light keys, and the undo, redo and focus-point keys added with the light handles. */
+const PRESENT_DEFAULT_KEYS = ['Space', 'Shift+1', 'Shift+2', 'Shift+3', 'Shift+4', 'Ctrl+S', 'Ctrl+Z', 'Ctrl+Shift+Z', 'Tab', 'Esc', 'H', 'P', 'Shift+P', 'Ctrl+,', 'F', 'A', '←', '→', 'Shift+S', 'Shift+W', 'L', '1', '2', '3', '4', '5', 'Double-click'];
 
 export const suites = {
   async guidePerWorkspace(page, base, t) {
@@ -77,7 +77,7 @@ export const suites = {
     t.ok(fromSculpt.rows.some((r) => /^Drag: Orbit/.test(r)) && fromSculpt.rows.some((r) => /^Scroll \/ pinch: Zoom/.test(r)), 'with the navigation gestures');
     t.ok(fromSculpt.rows.includes('Space: Turntable: start and stop') && fromSculpt.rows.some((r) => r.startsWith('L: Move the picked light')), 'Space is the turntable and L moves the picked light there');
     t.ok(['1: Pick the key light for L', '2: Pick the fill light for L', '3: Pick the rim light for L', '4: Pick spot light 1 for L', '5: Pick spot light 2 for L'].every((r) => fromSculpt.rows.includes(r)), '1 to 5 pick the lights there');
-    t.ok(!fromSculpt.rows.some((r) => /Tool bar|Brush|Mask|Undo|gizmo/i.test(r)), 'and no tool, brush, mask, undo or gizmo row');
+    t.ok(!fromSculpt.rows.some((r) => /Tool bar|Brush|Mask|gizmo/i.test(r)), 'and no tool, brush, mask or gizmo row');
 
     // --- a rebind shows ----------------------------------------------------------------------
     await page.keyboard.press('Control+Comma');
