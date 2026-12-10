@@ -1622,7 +1622,11 @@ export const suites = {
     const r = await page.evaluate(async () => {
       const { viewer, sync, session } = window.__sculpt;
       viewer.setWireframe(true);
-      await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+      // The wire geometry is rebuilt when the viewer asks for it before a
+      // render, and a render is what puts the lines on screen: rAF ticks can
+      // pass with the loop held, leaving an object whose geometry is still
+      // the empty one it was created with.
+      await viewer.whenFramesDrawn(2);
       const g = sync.wireGeometry();
       const lines = [];
       viewer.scene.traverse((o) => {
@@ -1645,14 +1649,25 @@ export const suites = {
     const r2 = await page.evaluate(async () => {
       const { viewer, session } = window.__sculpt;
       session.addPrimitive('cube');
-      await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+      await viewer.whenFramesDrawn(2);
+      // The new object's line starts with the empty geometry it was created
+      // with; the viewer fills it before the next render. Wait for the lines
+      // to be built rather than trusting a fixed frame count.
+      const unbuilt = () => {
+        let n = 0;
+        viewer.scene.traverse((o) => {
+          if (o.isLineSegments && o.name === 'sculpt-wire' && o.visible && !o.geometry.index) n++;
+        });
+        return n;
+      };
+      for (let i = 0; i < 30 && unbuilt() > 0; i++) await viewer.whenFramesDrawn(1);
       const visible = [];
       viewer.scene.traverse((o) => {
-        if (o.isLineSegments && o.name === 'sculpt-wire' && o.visible) visible.push(o.geometry.index.count / 2);
+        if (o.isLineSegments && o.name === 'sculpt-wire' && o.visible) visible.push(o.geometry.index ? o.geometry.index.count / 2 : -1);
       });
       const cube = session.getMesh().getNbFaces();
       viewer.setWireframe(false);
-      await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+      await viewer.whenFramesDrawn(2);
       let shown = 0;
       viewer.scene.traverse((o) => {
         if (o.isLineSegments && o.name === 'sculpt-wire' && o.visible) shown++;
