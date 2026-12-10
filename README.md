@@ -180,6 +180,10 @@ The size and strength keys, symmetry, the mask, undo and redo, subdivision and t
 
 ## Changelog
 
+### v0.7.47
+
+- **The hip box stands level on the mannequins.** The box round the hips, its highlight and the turn gizmo follow the pelvis bone's frame, and the rig reader took that frame from the spine joint, which sits forward of the hip centre line: on the four mannequins it pitched the figure's frame, and the box with it, 10 to 24 degrees forward in the default pose. The root bone's tail is now a step along the bone's own axis, the direction the file itself carries, the convention the block presets and the Blender rig that builds the mannequins already use, so the figure's frame stands upright on every figure. Saved projects pick it up the same way when they load.
+
 ### v0.7.46
 
 - **The default material matches the library's Plasteline.** A new scene's first material now carries Plasteline's subsurface (0.2), so it is the library's grey-green clay exactly. The two are identical now, so tapping the Plasteline tile marks this material in use rather than adding a second one. Scenes saved earlier keep their own values; one saved without subsurface still loads without it.
