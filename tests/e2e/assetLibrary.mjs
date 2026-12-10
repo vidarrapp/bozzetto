@@ -471,10 +471,19 @@ export const suites = {
     await boot(page, base, null, 'not json {');
     await viewItem(page, 'Asset library', true);
     t.ok(await isOpen(page), 'a record that is not JSON leaves the default place');
-    // The view is resized: it keeps inside.
-    const r4 = await winRect(page);
+    // The view is resized: it keeps inside. The resize event lands when the
+    // renderer gets to it, so wait for the clamp rather than a fixed sleep.
     await page.setViewportSize({ width: 800, height: 600 });
-    await wait(page, 250);
+    await page.waitForFunction(
+      () => {
+        const w = document.querySelector('.lib-window');
+        if (!w || w.hidden) return false;
+        const r = w.getBoundingClientRect();
+        return r.x >= 0 && r.y >= 0 && r.right <= window.innerWidth && r.bottom <= window.innerHeight;
+      },
+      null,
+      { timeout: 5000 },
+    );
     const small = await winRect(page);
     t.ok(small.x >= 0 && small.y >= 0 && small.x + small.w <= 800 && small.y + small.h <= 600, `a smaller view keeps it inside (${JSON.stringify(small)})`);
   },
@@ -1374,9 +1383,16 @@ export const suites = {
     await page.evaluate(() => document.querySelectorAll('.matcap-grid--pop .matcap-swatch')[0].click());
     await page.waitForFunction(() => document.querySelector('.lib-body[data-tab="materials"] .lib-tile[data-asset="vr01"]')?.dataset.state === 'use', null, { timeout: 5000 });
     t.eq((await tabTiles(page, 'materials')).filter((c) => c.state === 'use').map((c) => c.id).join(), 'vr01', 'picking in the panel moves the mark in the window');
+    // Lit takes the matcap mark away; the scene wears Plasteline, and since the
+    // default material carries the library preset's values, the Plasteline tile
+    // is the one shown in use.
     await page.evaluate(() => window.__sculpt.viewer.setMaterial('lit'));
-    await page.waitForFunction(() => !document.querySelector('.lib-body[data-tab="materials"] .lib-tile[data-state="use"]'), null, { timeout: 5000 });
-    t.ok(true, 'Lit takes the mark away');
+    await page.waitForFunction(
+      () => document.querySelector('.lib-body[data-tab="materials"] .lib-tile[data-asset="plasteline"]')?.dataset.state === 'use',
+      null,
+      { timeout: 5000 },
+    );
+    t.eq((await tabTiles(page, 'materials')).filter((c) => c.state === 'use').map((c) => c.id).join(), 'plasteline', 'Lit takes the matcap mark and shows the scene material in use');
     // --- Materials: Scene lists the scene's materials; a tap assigns them to the active object ---
     await page.click('.lib-where:text-is("Scene")');
     const sceneList = await page.evaluate(() => [...document.querySelector('.outliner__material select').options].filter((o) => o.value !== '__new__' && o.value !== '__matcap__' && o.value !== '__browse__').map((o) => ({ id: o.value, name: o.textContent })));
