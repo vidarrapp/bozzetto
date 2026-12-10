@@ -1964,6 +1964,9 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
     onSceneClean: markSceneClean,
     // The old scene's view would leave the new sphere off screen or tiny.
     onNewScene: async () => {
+      // A new scene starts with a clean library: the old scene's materials go with it, or they
+      // carry over and the mannequin (which takes the library's first material) inherits them.
+      library.reset();
       frameAll();
       // The empty scene is not written (ScenePersist), so the old record must go or a reload would bring it back.
       if (session.getMeshes().length === 0) {

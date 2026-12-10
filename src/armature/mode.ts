@@ -37,6 +37,7 @@ import { AuthExpiredError, checkSignIn, failureText, roleOf, type Role } from '.
 import { suspensionText } from '../net/account';
 import { signInAgain, signInButton } from '../ui/signIn';
 import { sceneStateWord } from '../ui/sceneState';
+import { startArmature } from '../ui/startWork';
 import { defaultSceneName, newSceneName } from '../sculpt/bridge/SceneLibrary';
 import type { BoneFrames, Vec3 as Point } from '../sculpt/bridge/measure';
 import {
@@ -2240,32 +2241,9 @@ export async function mountArmatureMode(viewer: Viewer, host: ArmatureHost): Pro
     fileMenuItems({
       start: [
         {
+          // The same full reset as the gallery's (ui/startWork): scene, armature and look go, and this page reloads clean.
           label: 'New armature',
-          action: async () => {
-            if (
-              undoStack.length &&
-              !(await askWindow({
-                title: 'Start a new armature?',
-                text: 'The current pose and proportions go.',
-                yes: 'Start new',
-                danger: true,
-              }))
-            ) {
-              return;
-            }
-            name = 'Armature';
-            // A new armature is nobody's project, with a history of its own.
-            link = null;
-            syncedAt = -1;
-            void newSceneName().then((fresh) => {
-              name = fresh;
-              return replaceFigure(armature.rig.id, undefined, true).then(() => {
-                frame();
-                clearHistory();
-                scheduleSave();
-              });
-            });
-          },
+          action: () => startArmature(),
         },
         { label: 'Open…', action: () => openInput.click() },
         recentMenuItem(() => undoStack.length > 0),

@@ -118,12 +118,14 @@ export const suites = {
   async materialPhys(page, base, t) {
     await openSculpt(page, base);
     await page.waitForFunction(() => !document.getElementById('overlay'), null, { timeout: 60000 }).catch(() => {});
-    // A matte clay, so the plain picture has no highlight to speak of.
-    await setMaterial(page, { roughness: 0.7 });
+    // The default material is the library's Plasteline now: the same grey-green clay, subsurface 0.2.
+    t.ok(await page.evaluate(() => { const m = window.__sculpt.library.list()[0]; return m.name === 'Plasteline' && m.subsurface === 0.2; }), 'the default material is the library Plasteline (subsurface 0.2)');
+    // A matte clay, so the plain picture has no highlight to speak of. The default is no longer
+    // value-less, so the four physical values are cleared to give the plain picture its baseline.
+    await setMaterial(page, { roughness: 0.7, clearcoat: undefined, clearcoatRoughness: undefined, subsurface: undefined, subsurfaceColor: undefined });
     await keep(page, 'plain');
 
     // --- no value, and strength 0, draw the same -------------------------------------------------
-    t.ok(await page.evaluate(() => { const m = window.__sculpt.library.list()[0]; return m.clearcoat === undefined && m.subsurface === undefined; }), 'a new material has none of the four values');
     await setMaterial(page, { clearcoat: 0, clearcoatRoughness: 0.3, subsurface: 0, subsurfaceColor: '#ff0000' });
     await keep(page, 'zero');
     const zero = await compare(page, 'plain', 'zero');

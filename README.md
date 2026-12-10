@@ -180,6 +180,24 @@ The size and strength keys, symmetry, the mask, undo and redo, subdivision and t
 
 ## Changelog
 
+### v0.7.46
+
+- **The default material matches the library's Plasteline.** A new scene's first material now carries Plasteline's subsurface (0.2), so it is the library's grey-green clay exactly. The two are identical now, so tapping the Plasteline tile marks this material in use rather than adding a second one. Scenes saved earlier keep their own values; one saved without subsurface still loads without it.
+
+### v0.7.45
+
+- **New armature on the armature page starts its scene over.** The File menu's New armature used to reset the armature alone and keep the scene and its materials. It now does the gallery's full reset: the scene, the armature and the look go, asking first when work is at risk, and the page opens clean with only its mannequin.
+- **Help describes it as it is.** Armature mode's help said New armature "asks first if the pose and proportions would be lost"; it now says it starts over with a clean scene and asks first when work on this device would be replaced.
+
+### v0.7.44
+
+- **A new armature starts its scene over.** New armature used to clear only the armature record, so the sculpt scene and its materials carried into the new armature, and the mannequin, which takes the library's first material, wore the old one. It now clears the scene, the armature and the look, asking first when work is at risk, so a new armature opens with only its mannequin.
+- **A new scene starts with Plasteline.** The default material is Plasteline, the grey-green clay, instead of Clay. It keeps Clay's plainness: no clear coat and no subsurface, so the four physical values stay off until a material asks for them.
+
+### v0.7.43
+
+- **A new scene starts its materials over.** A material you made in an earlier scene stayed in the library and carried into the next scene, and the mannequin in a new armature, which takes the library's first material, wore it. A new scene now gives the library back to its one Clay.
+
 ### v0.7.42
 
 - **The light markers stay in Present.** A marker for each light that is on shows for as long as you are in Present: orange for the picked light, grey for the others. They used to fade a moment after a pick, which looked as if only the picked light was there. Tap or click a grey marker to pick its light.

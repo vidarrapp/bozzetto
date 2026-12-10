@@ -212,12 +212,26 @@ export async function armatureHistory(page, base, t) {
   });
   t.ok(walked.n === 100 && walked.redo === 100, `and 100 undos walk them all back (${JSON.stringify(walked)})`);
 
-  // New starts the history over.
+  // New starts the history over. It is the gallery's startArmature(): it clears the
+  // scene, the armature and the look, then reloads the page. The page is briefly
+  // without window.__armature while it re-boots, so wait for the reload, then poll
+  // for the fresh armature instead of reading it mid-reload.
   await page.evaluate(() => window.__armature.turn('upperarm.R', 15, 0, 0));
   page.once('dialog', (d) => void d.accept());
   await page.click('.file-menu--file__chip');
+  const reloaded = page.waitForNavigation({ timeout: 90_000 });
   await page.click('.file-menu--file button:has-text("New armature")');
-  await page.waitForFunction(() => window.__armature.history().undo === 0 && window.__armature.history().redo === 0, null, { timeout: 30_000 }).catch(() => {});
+  await reloaded;
+  await page.waitForFunction(
+    () => {
+      const a = window.__armature;
+      if (!a) return false;
+      const h = a.history();
+      return h.undo === 0 && h.redo === 0;
+    },
+    null,
+    { timeout: 90_000 },
+  );
   const fresh = await st();
   t.ok(fresh.undo === 0 && fresh.redo === 0, `New armature starts the history over (${fresh.undo}, ${fresh.redo})`);
 

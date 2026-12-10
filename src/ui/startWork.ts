@@ -93,24 +93,35 @@ export async function startSculpt(): Promise<void> {
   window.location.href = '/?sculpt=1';
 }
 
-/** Start a fresh armature, replacing the one in progress after asking. */
+/**
+ * Start a fresh armature. A full reset, as a new scene is: the sculpt scene,
+ * the armature and the look all go, so the new armature opens with only its
+ * mannequin on a clean scene. Ask first when there is work to lose.
+ */
 export async function startArmature(): Promise<void> {
-  const store = await import('../armature/persist');
-  const hasWork = await store.hasArmature().catch(() => false);
-  // One that is its project's as saved loses nothing.
-  const atRisk = hasWork && (await store.armatureSafe()) === false;
+  const store = await import('../sculpt/bridge/ScenePersist');
+  const armatures = await import('../armature/persist');
+  const hasWork = (await store.hasSavedScene().catch(() => false)) || (await armatures.hasArmature().catch(() => false));
+  // Only work that exists nowhere else is asked about (ui/workAtRisk); work that
+  // is its project's as saved loses nothing, so there is no question for it.
+  const replaceWords = replaceText(await workAtRisk());
   if (
-    atRisk &&
+    replaceWords &&
     !(await askWindow({
       title: 'Start a new armature?',
-      text: 'The one in progress on this device will be replaced.',
+      text: replaceWords,
       yes: 'Start new',
       danger: true,
     }))
   ) {
     return;
   }
-  if (hasWork) await store.clearArmature();
+  if (hasWork) {
+    await store.clearSavedScene(true);
+    await armatures.clearArmature();
+    // The look too: "new" has to mean new, as it does for a new scene.
+    await store.clearSculptLook();
+  }
   window.location.href = '/?armature=1';
 }
 

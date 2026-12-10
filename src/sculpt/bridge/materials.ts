@@ -41,11 +41,14 @@ export interface SculptMaterial {
 /** What a material id looks like: `m` and its sequence number. */
 export const MATERIAL_ID = /^m\d{1,9}$/;
 
-/** SculptGL's own starting values, so an untouched object matches upstream. */
+/** Plasteline's base values, the grey-green clay a new scene starts with. They match the library's
+ * Plasteline preset (subsurface 0.2, no clear coat), so tapping that tile marks this material in use
+ * rather than adding a duplicate. */
 export const DEFAULT_MATERIAL: Omit<SculptMaterial, 'id' | 'name'> = {
-  albedo: '#fed9a8',
-  roughness: 0.5,
+  albedo: '#8b917c',
+  roughness: 0.55,
   metalness: 0,
+  subsurface: 0.2,
 };
 
 export class MaterialLibrary {
@@ -60,7 +63,7 @@ export class MaterialLibrary {
   onChange: (() => void) | null = null;
 
   constructor(private readonly session: SculptSession) {
-    this.create('Clay');
+    this.create('Plasteline');
   }
 
   list(): SculptMaterial[] {
@@ -210,7 +213,7 @@ export class MaterialLibrary {
     this.assigned.clear();
     this.painted.clear();
     this.initialised.clear();
-    this.create('Clay');
+    this.create('Plasteline');
   }
 
   /**

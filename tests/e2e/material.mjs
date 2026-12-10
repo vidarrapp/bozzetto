@@ -77,7 +77,7 @@ export const suites = {
     // Its sections.
     const mat = await sectionsOf(page, 'panel--material');
     t.eq(Object.keys(mat).join(','), 'Surface,Display', 'Material has two sections, Surface and Display');
-    t.eq(mat.Surface.join(','), 'Material,Albedo,Roughness,Metalness,Clear coat,Subsurface', 'Surface: the assigned Material, Albedo, Roughness, Metalness, Clear coat, Subsurface (the coat roughness and subsurface colour wait for their strength)');
+    t.eq(mat.Surface.join(','), 'Material,Albedo,Roughness,Metalness,Clear coat,Subsurface,Subsurface colour', 'Surface: the assigned Material, Albedo, Roughness, Metalness, Clear coat, Subsurface and its colour (the coat roughness waits for its strength)');
     t.eq(mat.Display.join(','), 'Mode,Colour,Smooth shading,Wireframe,Wire opacity,Cavity,Strength,Radius,Softness', `Display: Mode, Colour, Smooth shading, Wireframe, Wire opacity, Cavity with its Strength, Radius and Softness (${mat.Display.join(',')})`);
 
     // Gone from Model: a control is shown once.
@@ -116,7 +116,7 @@ export const suites = {
       const r = document.querySelector('.panel--material [data-role="material-name"]');
       return { label: r.children[0].textContent, value: r.children[1].textContent, editable: !!r.querySelector('select, input') };
     });
-    t.eq(JSON.stringify(await nameRow()), '{"label":"Material","value":"Clay","editable":false}', 'Surface opens with a plain Material row naming the assigned material');
+    t.eq(JSON.stringify(await nameRow()), '{"label":"Material","value":"Plasteline","editable":false}', 'Surface opens with a plain Material row naming the assigned material');
     await page.evaluate(() => {
       const { library, session } = window.__sculpt;
       const m = library.create('Bronze');

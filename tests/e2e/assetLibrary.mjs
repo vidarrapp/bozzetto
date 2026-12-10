@@ -510,7 +510,7 @@ export const suites = {
     let st = await state();
     t.ok(st.name === 'Bronze' && st.albedo === '#cd9a6a' && Math.abs(st.rough - 0.4) < 1e-4 && st.metal === 1, `a tap assigns Bronze with its values (${JSON.stringify([st.name, st.albedo, st.rough, st.metal])})`);
     t.ok(lin(st.albedo).every((v, i) => Math.abs(v - st.disp[i]) < 0.01), `and the display albedo is its albedo (${st.disp.map((v) => v.toFixed(3))})`);
-    t.eq(st.count, 2, 'the scene has Clay and Bronze');
+    t.eq(st.count, 2, 'the scene has Plasteline and Bronze');
     const id1 = st.id;
     await page.waitForFunction(() => document.querySelector('.lib-body[data-tab="materials"] .lib-tile[data-asset="bronze"]')?.dataset.state === 'use', null, { timeout: 5000 });
     t.eq((await tabTiles(page, 'materials')).filter((c) => c.state === 'use').map((c) => c.id).join(), 'bronze', 'the Bronze tile is marked in use');
