@@ -568,6 +568,10 @@ export const suites = {
     const before = { c: await counters(page), p: await passes(page) };
     await snapshot(page, 'before');
     const mid = await dev.penDrag(path, async () => {
+      // The frame model's kind, AO hold and shadow schedule are set by
+      // updateFrameMode, which runs on rendered frames only: wait for the
+      // frames that put the model into the stroke before reading it.
+      await frames(page, 2);
       const m = { mode: await frameMode(page), p: await passes(page) };
       await snapshot(page, 'during');
       m.p2 = await passes(page);

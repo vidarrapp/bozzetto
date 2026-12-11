@@ -40,7 +40,11 @@
 import { mkdirSync } from 'node:fs';
 import { devices, meshSum, openForInput, openPanel, probe, settle } from './smoke.mjs';
 
-const frames = (page) => page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
+// The measure labels and the overlay's canvas are drawn on rendered frames
+// only (MeasureOverlay.tick runs from the viewer's post-controls path), so
+// wait for the frames themselves: a bare refresh can be observed before the
+// frame that draws the thing read.
+const frames = (page) => page.evaluate(() => window.__sculpt.viewer.whenFramesDrawn(2));
 const dist3 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
 // The sphere's middle and radius on the page, in client px.
@@ -120,7 +124,7 @@ const pinned = (page) =>
     const { session } = window.__sculpt;
     return session.measure.all().map(({ measure }) => ({ name: measure.name, visible: measure.visible, mirror: !!measure.mirror }));
   });
-const labels = (page) => page.evaluate(async () => { for (let i = 0; i < 8; i++) await new Promise((r) => requestAnimationFrame(r)); return [...document.querySelectorAll('.measure-label__value')].map((e) => e.textContent); });
+const labels = (page) => page.evaluate(async () => { await window.__sculpt.viewer.whenFramesDrawn(2); return [...document.querySelectorAll('.measure-label__value')].map((e) => e.textContent); });
 const click = (page, sel) => page.evaluate((s) => document.querySelector(s).click(), sel);
 
 /** Two taps with the pen on the sphere: at these shares of its radius from the middle. */
@@ -345,7 +349,7 @@ export const suites = {
       const [x, y] = await midOf(idx);
       return page.evaluate(
         async ([px, py]) => {
-          for (let i = 0; i < 6; i++) await new Promise((r) => requestAnimationFrame(r));
+          await window.__sculpt.viewer.whenFramesDrawn(2);
           const c = document.querySelector('.measure-overlay canvas');
           const k = c.width / innerWidth;
           const d = c.getContext('2d').getImageData(Math.round((px - 4) * k), Math.round((py - 4) * k), Math.round(8 * k), Math.round(8 * k)).data;
@@ -395,7 +399,7 @@ export const suites = {
       const [x, y] = await midOf(idx);
       return page.evaluate(
         async ([px, py]) => {
-          for (let i = 0; i < 6; i++) await new Promise((r) => requestAnimationFrame(r));
+          await window.__sculpt.viewer.whenFramesDrawn(2);
           const c = document.querySelector('.measure-overlay canvas');
           const k = c.width / innerWidth;
           const d = c.getContext('2d').getImageData(Math.round((px - 3) * k), Math.round((py - 3) * k), Math.round(6 * k), Math.round(6 * k)).data;
