@@ -734,6 +734,15 @@ export const suites = {
     t.ok(tip[0].state === 0 && tip[2].state === -1 && dist({ p: tip[5].p, t: tip[5].t }, { p: tip[3].p, t: tip[3].t }) < 1e-9, `Sculpt: a pen tip orbit off the model ends on a buttons-0 move too (state ${tip[0].state} then ${tip[2].state})`);
     await page.evaluate(sendPointers, { pointerType: 'pen', steps: [['pointerup', 260, 200, 0, 0]] });
 
+    // The pen sequence above ran its updates synchronously, between rendered
+    // frames. The pivot orbit re-centres on rendered frames only, so it has
+    // not seen those moves and its record of the orbit is stale; the next
+    // rendered frame would apply the whole stale delta at once, wherever it
+    // happens to fall. Drawing two frames here spends that delta before the
+    // real-input regression reads the camera, and leaves the re-centring
+    // keeping up frame by frame from then on.
+    await page.evaluate(() => window.__sculpt.viewer.whenFramesDrawn(2));
+
     // Mouse middle-drag regression, with real input: pans, ends on release.
     const rect = await page.evaluate(() => {
       const r = window.__bozzetto.controls.controls.domElement.getBoundingClientRect();
