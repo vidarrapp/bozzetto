@@ -46,6 +46,12 @@ const MIME = {
   '.txt': 'text/plain; charset=utf-8',
 };
 
+// Select-all as this platform's keyboard sends it. macOS binds select-all to
+// Meta+a; pressing Control+a there moves the caret to the line start instead,
+// and typed text then inserts into the old value rather than replacing it.
+// Linux (CI) and Windows select all with Control+a.
+export const SELECT_ALL = process.platform === 'darwin' ? 'Meta+a' : 'Control+a';
+
 /**
  * Serve a folder on a free localhost port.
  *

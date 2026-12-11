@@ -1030,8 +1030,9 @@ const cachedProbe = (page) =>
  * (CF_PAGES_COMMIT_SHA). The second changes only what a version changes -
  * the main chunk that carries it, the chunks that import that, index.html
  * and the worker's list - which is an update as small as they come. Built
- * side by side, without source maps (nothing here reads them), into a
- * scratch folder the caller removes.
+ * one after the other - Vite's per-project command lock refuses two builds
+ * of the same project at once - without source maps (nothing here reads
+ * them), into a scratch folder the caller removes.
  */
 async function twoBuilds(oldSha, newSha) {
   const repo = fileURLToPath(new URL('../..', import.meta.url));
@@ -1048,7 +1049,8 @@ async function twoBuilds(oldSha, newSha) {
       p.on('exit', (code) => (code === 0 ? ok(outDir) : fail(new Error(`the ${name} build failed (${code}): ${err.slice(-1500)}`))));
     });
   try {
-    const [older, newer] = await Promise.all([build('old', oldSha), build('new', newSha)]);
+    const older = await build('old', oldSha);
+    const newer = await build('new', newSha);
     return { dir, older, newer };
   } catch (e) {
     rmSync(dir, { recursive: true, force: true });
@@ -1620,7 +1622,11 @@ export const suites = {
     const r = await page.evaluate(async () => {
       const { viewer, sync, session } = window.__sculpt;
       viewer.setWireframe(true);
-      await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+      // The wire geometry is rebuilt when the viewer asks for it before a
+      // render, and a render is what puts the lines on screen: rAF ticks can
+      // pass with the loop held, leaving an object whose geometry is still
+      // the empty one it was created with.
+      await viewer.whenFramesDrawn(2);
       const g = sync.wireGeometry();
       const lines = [];
       viewer.scene.traverse((o) => {
@@ -1643,14 +1649,25 @@ export const suites = {
     const r2 = await page.evaluate(async () => {
       const { viewer, session } = window.__sculpt;
       session.addPrimitive('cube');
-      await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+      await viewer.whenFramesDrawn(2);
+      // The new object's line starts with the empty geometry it was created
+      // with; the viewer fills it before the next render. Wait for the lines
+      // to be built rather than trusting a fixed frame count.
+      const unbuilt = () => {
+        let n = 0;
+        viewer.scene.traverse((o) => {
+          if (o.isLineSegments && o.name === 'sculpt-wire' && o.visible && !o.geometry.index) n++;
+        });
+        return n;
+      };
+      for (let i = 0; i < 30 && unbuilt() > 0; i++) await viewer.whenFramesDrawn(1);
       const visible = [];
       viewer.scene.traverse((o) => {
-        if (o.isLineSegments && o.name === 'sculpt-wire' && o.visible) visible.push(o.geometry.index.count / 2);
+        if (o.isLineSegments && o.name === 'sculpt-wire' && o.visible) visible.push(o.geometry.index ? o.geometry.index.count / 2 : -1);
       });
       const cube = session.getMesh().getNbFaces();
       viewer.setWireframe(false);
-      await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+      await viewer.whenFramesDrawn(2);
       let shown = 0;
       viewer.scene.traverse((o) => {
         if (o.isLineSegments && o.name === 'sculpt-wire' && o.visible) shown++;
@@ -2549,7 +2566,13 @@ export const suites = {
       const before = await page.evaluate(() => {
         const a = window.__armature;
         a.commit();
-        return { state: a.state(), ball: a.ballOnScreen('root') };
+        const st = a.state();
+        const d0 = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+        return {
+          state: st,
+          ball: a.ballOnScreen('root'),
+          feet0: ['foot.L', 'foot.R'].map((id) => d0(a.handlePosition(id), st.pins[id])),
+        };
       });
       const [x, y] = before.ball;
       await page.mouse.move(x, y);
@@ -2557,7 +2580,7 @@ export const suites = {
       await page.mouse.move(x, y + dy, { steps: 12 });
       await page.mouse.up();
       return page.evaluate(
-        ([was, end]) => {
+        ([was, end, feet0]) => {
           const a = window.__armature;
           const dist = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
           const feet = () => ['foot.L', 'foot.R'].map((id) => dist(a.handlePosition(id), was.pins[id]));
@@ -2569,6 +2592,7 @@ export const suites = {
             moved: dist(after.root.position, was.root.position),
             underPointer: Math.hypot(ball[0] - end[0], ball[1] - end[1]),
             feet: feet(),
+            feet0,
             pinsKept: ['foot.L', 'foot.R'].every((id) => dist(after.pins[id], was.pins[id]) < 1e-9),
           };
           a.undo();
@@ -2576,7 +2600,7 @@ export const suites = {
           out.feetBack = feet();
           return out;
         },
-        [before.state, [x, y + dy]],
+        [before.state, [x, y + dy], before.feet0],
       );
     };
     const rise = await dragRoot(-40);
@@ -2593,9 +2617,14 @@ export const suites = {
       Math.max(...crouch.feet) <= 2 && crouch.pinsKept,
       `and both pinned feet stay on their pins (${crouch.feet.map((v) => v.toFixed(2)).join(' and ')} cm off)`,
     );
+    // Undo restores the pre-drag state exactly, so the feet come back to
+    // where they were - not necessarily to the pins: the solver settles a
+    // pinned foot a centimetre or so off its pin, and the drag checks above
+    // hold it to 2 cm. What undo owes is the state it took.
+    const backBy = (r) => Math.max(...r.feetBack.map((v, i) => Math.abs(v - r.feet0[i])));
     t.ok(
-      rise.undone < 1e-4 && crouch.undone < 1e-4 && Math.max(...rise.feetBack, ...crouch.feetBack) < 0.02,
-      `one undo after each drag puts the root back (${rise.undone.toExponential(1)}, ${crouch.undone.toExponential(1)} off), and the feet on their pins`,
+      rise.undone < 1e-4 && crouch.undone < 1e-4 && Math.max(backBy(rise), backBy(crouch)) < 0.02,
+      `one undo after each drag puts the root back (${rise.undone.toExponential(1)}, ${crouch.undone.toExponential(1)} off), and the feet back where they were (before: ${[...rise.feet0, ...crouch.feet0].map((v) => v.toFixed(3)).join(', ')} cm, after undo: ${[...rise.feetBack, ...crouch.feetBack].map((v) => v.toFixed(3)).join(', ')} cm)`,
     );
 
     // Pinned feet hold their ground as the pelvis is dragged, with no snap.
@@ -7685,10 +7714,16 @@ export const suites = {
         const back = await d.p.evaluate(() => !document.querySelector('.update-notice').hidden);
         t.ok(away && back && again === 'Update ready', `dismissed it goes, and Check for updates brings it back (${again})`);
         await d.p.evaluate(() => document.activeElement?.blur?.());
-        await d.p.keyboard.press('Tab');
+        // The Tab is staged: it dismisses an open panel first, and the bare
+        // screen is the deliberate second press - and the crowded loop above
+        // may leave one open. Tab until the interface is hidden.
+        for (let i = 0; i < 2 && !(await d.p.evaluate(() => document.body.classList.contains('chrome-hidden'))); i++) {
+          await d.p.keyboard.press('Tab');
+          await d.p.waitForTimeout(150);
+        }
         const hid = await eventually(d.p, () => d.p.evaluate(() => document.body.classList.contains('chrome-hidden') && getComputedStyle(document.querySelector('.update-notice')).visibility === 'hidden'), 5000);
         await d.p.keyboard.press('Tab');
-        const shows = await d.p.evaluate(() => getComputedStyle(document.querySelector('.update-notice')).visibility === 'visible');
+        const shows = await eventually(d.p, () => d.p.evaluate(() => getComputedStyle(document.querySelector('.update-notice')).visibility === 'visible'), 5000);
         t.ok(hid && shows, 'it goes with the interface on Tab, and comes back with it');
 
         // The autosave stopped with work unsaved: Reload asks first, and

@@ -1,7 +1,8 @@
 # Checks on every push and every pull request: both typechecks and the
 # production build, the Functions against the local Workers runtime, and a
 # few of the browser suites, the accounts suite among them. The whole
-# browser suite (about 50 minutes) is e2e-full.yml, weekly and on demand.
+# browser suite is run where it is needed, locally on Mac and Windows, not
+# in CI.
 #
 # A read-only token, no install scripts, and no pull_request_target: a
 # pull request from a fork runs here with nothing worth taking.

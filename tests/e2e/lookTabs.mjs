@@ -457,13 +457,13 @@ export const suites = {
     t.ok(r7.azimuth > r6.azimuth, 'and right still swings it the way it did');
     await page.keyboard.up('l');
 
-    // Cavity: a switch with Strength and Radius under it, on the Material tab.
+    // Cavity: a switch with Strength, Radius and Softness under it, on the Material tab.
     await tapTab(page, 'panel--material');
     const cav = await page.evaluate(() => ({
       on: window.__bozzetto.getSculptAO().strength > 0,
       rows: [...document.querySelectorAll('.panel--material .cavity-rows label.checkbox > span, .panel--material .cavity-rows label.compact > span:first-child')].map((s) => s.textContent),
     }));
-    t.ok(cav.on && cav.rows.join() === 'Cavity,Strength,Radius', `the Material tab has Cavity on with Strength and Radius (${cav.rows})`);
+    t.ok(cav.on && cav.rows.join() === 'Cavity,Strength,Radius,Softness', `the Material tab has Cavity on with Strength, Radius and Softness (${cav.rows})`);
     await page.evaluate(() => document.querySelector('.panel--material [data-role=cavity] input').click());
     t.eq(await page.evaluate(() => window.__bozzetto.getSculptAO().strength), 0, 'Cavity off sets no cavity');
     t.eq(await page.evaluate(() => [...document.querySelectorAll('.panel--material .cavity-rows label.checkbox > span, .panel--material .cavity-rows label.compact > span:first-child')].map((s) => s.textContent).join()), 'Cavity', 'and folds its Strength and Radius away');

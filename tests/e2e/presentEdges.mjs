@@ -175,6 +175,14 @@ export const suites = {
     // Hold the splash: the clip never plays and its 4 second cap is a minute, so the
     // overlay stays up for as long as the shell takes to build, and a tap on it ends it.
     await page.addInitScript(() => {
+      // The runner seeds the seen flag into every context so no suite races the
+      // splash; this suite is the exception - it exists to test the splash - so
+      // it takes the flag back out before the app reads it at mount.
+      try {
+        sessionStorage.removeItem('bozzetto-splash-seen');
+      } catch {
+        /* no storage on this page */
+      }
       HTMLMediaElement.prototype.play = () => new Promise(() => {});
       // Nor does a clip that cannot be decoded here end it: ended and error are not heard.
       const listen = HTMLMediaElement.prototype.addEventListener;

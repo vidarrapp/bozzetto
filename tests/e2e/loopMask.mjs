@@ -165,13 +165,21 @@ const setMask = (page, fn) =>
     session.render();
   }, fn);
 
-export const view = (page, position, target) =>
-  page.evaluate(
+export const view = async (page, position, target) => {
+  await page.evaluate(
     ([p, tg]) => {
       window.__sculpt.viewer.controls.setState(p, tg);
     },
     [position, target],
   );
+  // A projection reads the camera's drawn matrices (matrixWorldInverse),
+  // which only a drawn frame updates, and the loop draws on demand: right
+  // after a boot with no splash to pass, no frame has drawn yet and a
+  // screen coordinate computed now would use the boot camera's matrices -
+  // a drag across the mesh then lands off it. Wait for two drawn frames so
+  // anything projected after this is current.
+  await page.evaluate(() => window.__sculpt.viewer.whenFramesDrawn(2));
+};
 
 export const suites = {
   async loopMask(page, base, t) {

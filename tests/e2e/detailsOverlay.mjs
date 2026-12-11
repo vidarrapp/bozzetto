@@ -339,6 +339,11 @@ export const suites = {
       viewer.controls.setState([c[0], c[1], c[2] + r * 1.25], c);
     });
     await settle(page);
+    // The stroke raycasts through the camera's world matrix, and a render is
+    // what refreshes it: on the software renderer a frame can be a second
+    // away, so a press begun before one is drawn raycasts against the boot
+    // camera, misses the model, and the shell orbits the press instead.
+    await page.evaluate(() => window.__sculpt.viewer.whenFramesDrawn(1));
     const at = await page.evaluate(() => {
       const row = document.querySelector('.bz-details__line');
       const r = row.getBoundingClientRect();
@@ -354,7 +359,8 @@ export const suites = {
     await d.penDrag(line([at.x, at.y], [at.x + 160, at.y + 90], 6));
     await page.waitForTimeout(400);
     const after = await meshSum(page);
-    t.ok((await page.evaluate(() => window.__sculpt.input.strokeCount())) > strokes && after !== before, 'a pen stroke begun on its text sculpts the model');
+    const afterStrokes = await page.evaluate(() => window.__sculpt.input.strokeCount());
+    t.ok(afterStrokes > strokes && after !== before, 'a pen stroke begun on its text sculpts the model');
   },
 
   async detailsPlace(page, base, t) {
