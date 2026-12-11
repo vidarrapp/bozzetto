@@ -15,15 +15,17 @@ import { mkdirSync } from 'node:fs';
 import { devices, openForInput, openPanel } from './smoke.mjs';
 
 const SHOTS = '/tmp/claude-0/-home-user-bozzetto/6fb1e4da-2bbc-5c1e-9aed-93e15a9835c4/scratchpad/app/propguide';
-const frames = (page) => page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
+// The guide's buttons, ticks and labels are drawn on rendered frames only
+// (MeasureOverlay.tick runs from the viewer's post-controls path), so waiting
+// for bare refreshes can observe the interface before the frame that updates
+// it has been drawn; wait for the frames themselves.
+const frames = (page) => page.evaluate(() => window.__sculpt.viewer.whenFramesDrawn(2));
 const click = (page, sel) => page.evaluate((s) => document.querySelector(s).click(), sel);
 const text = (page, sel) => page.evaluate((s) => document.querySelector(s)?.textContent ?? null, sel);
 const guideState = (page) => page.evaluate(() => ({ on: window.__sculpt.session.guide.on, head: window.__sculpt.session.guide.head, canon: window.__sculpt.session.guide.canon, landmarks: window.__sculpt.session.guide.landmarks, heads: window.__sculpt.session.guide.customHeads }));
 /** The guide's labels as drawn, read after the view has drawn again. */
 const drawn = async (page) => {
-  await page.evaluate(async () => {
-    for (let i = 0; i < 6; i++) await new Promise((r) => requestAnimationFrame(r));
-  });
+  await page.evaluate(() => window.__sculpt.viewer.whenFramesDrawn(2));
   return page.evaluate(() => ({
     value: document.querySelector('[data-role=guide-value]')?.textContent ?? null,
     heads: document.querySelector('[data-role=guide-heads]')?.textContent ?? null,
