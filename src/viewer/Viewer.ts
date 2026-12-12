@@ -41,6 +41,8 @@ import { Timeline } from './Timeline';
 import type { AssetSource } from './AssetSource';
 import type { Manifest, StageEntry, Tier } from '../types/manifest';
 import { detectQuality, isSoftwareRenderer, qualityOverride, SHADOW_TIERS } from './quality';
+import { makeRigThumb } from '../ui/rigThumbs';
+import type { SavedRig } from '../ui/rigLibrary';
 import { formatMs, perfLog, STALL_MS } from './perfLog';
 import { FrameStats, ms, type FrameSummary } from './frameStats';
 import { FrameClock } from './frameClock';
@@ -1432,6 +1434,16 @@ export class Viewer {
 
   getSculptAO(): { strength: number; radius: number; softness: number } {
     return { strength: this.cavityStrengthU.value, radius: this.sculptAoRadiusU.value, softness: this.cavitySoftU.value };
+  }
+
+  /**
+   * Save the current lights as a rig under a name, with its picture. The Lighting panel's browse
+   * button opens the library; this is the save the library's Mine group lists (owner, 2026-12-12).
+   */
+  saveRig(name: string): SavedRig | null {
+    const kept = this.lighting.saveRig(name);
+    if (kept) void makeRigThumb(this, kept);
+    return kept;
   }
 
   getMaterial(): string {

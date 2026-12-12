@@ -170,7 +170,7 @@ export const suites = {
       await p.click('.panel--lighting > .panel__handle');
       await p.waitForTimeout(400);
       PANEL = '.panel--lighting';
-      await p.selectOption('.panel--lighting select', 'built:three_point'); // all three lights, so there is more than a screen of rows
+      await p.evaluate(() => window.__bozzetto.lighting.applyPreset('three_point')); // all three lights, so there is more than a screen of rows
       await p.waitForTimeout(200);
       await prime(p, 'Softness', 4);
       const scroller = () =>

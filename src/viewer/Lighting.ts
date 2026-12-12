@@ -22,6 +22,7 @@ import {
 import type { WebGPURenderer } from 'three/webgpu';
 import { detectQuality, SHADOW_TIERS, type ShadowTier } from './quality';
 import { hexColor } from './color';
+import { saveRig as saveRigToLibrary, type SavedRig } from '../ui/rigLibrary';
 
 export type LightId = 'key' | 'fill' | 'rim';
 
@@ -751,6 +752,11 @@ export class Lighting {
   activePreset(): string | null {
     for (const p of PRESETS) if (this.matchesRig(presetRig(p))) return p.id;
     return null;
+  }
+
+  /** Save the current lights under a name; the Lighting tab's browse lists them under Mine. */
+  saveRig(name: string): SavedRig | null {
+    return saveRigToLibrary(name, this.rigValues());
   }
 
   /** Whether the lights are this rig now (the same comparison activePreset makes). */

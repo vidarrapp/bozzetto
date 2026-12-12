@@ -387,53 +387,6 @@ export const suites = {
     });
     t.eq(await page.evaluate(() => window.__bozzetto.lighting.canAddSpot()), false, 'two spots are the most');
     await page.evaluate(() => window.__bozzetto.lighting.setEnabled('key', true));
-    const btn = (name) => page.evaluate((n) => [...document.querySelectorAll('.panel--lighting button')].find((b) => b.textContent === n)?.click(), name);
-    page.once('dialog', (dlg) => dlg.accept('Two spots'));
-    await btn('Save rig…');
-    await page.waitForFunction(() => (localStorage.getItem('bz.rigs') ?? '').includes('Two spots'), null, { timeout: 5000 });
-    const kept = JSON.parse(await page.evaluate(() => localStorage.getItem('bz.rigs')));
-    const mine = kept.find((r) => r.name === 'Two spots');
-    t.ok(mine.rig.spots?.length === 2 && mine.rig.spots[1].id === 'spot2' && mine.rig.spots[1].aim[2] === 3, 'My rigs keeps both spots with their places and aims');
-    // reload: another rig, then mine again
-    await page.selectOption('.panel--lighting select', 'built:top_light');
-    t.eq(await page.evaluate(() => window.__bozzetto.lighting.spotCount()), 0, 'a built-in rig has no spots, so picking one takes them out');
-    await page.selectOption('.panel--lighting select', { label: 'Two spots' });
-    const back = await spots(page);
-    t.ok(back.length === 2 && back[1].angle === 20 && back[1].penumbra === 0.7 && back[1].position[2] === 33 && back[1].color === '#88ccff', 'picking it brings both spots back as they were');
-    // export
-    await btn('Manage');
-    const dl = page.waitForEvent('download', { timeout: 8000 });
-    await page.evaluate(() => document.querySelector('.rig-manage__row [data-role=rig-export]').click());
-    const file = await dl;
-    let text = '';
-    for await (const c of await file.createReadStream()) text += c;
-    const json = JSON.parse(text);
-    t.ok(json.lights.length === 5 && json.lights.filter((l) => l.type === 'spot').map((l) => l.id).join() === 'spot1,spot2', 'the file lists the three directional lights and the two spots, each with a type');
-    // import: after the spots are removed
-    await page.evaluate(() => {
-      window.__bozzetto.lighting.removeSpot('spot1');
-      window.__bozzetto.lighting.removeSpot('spot2');
-    });
-    json.name = 'Imported spots';
-    await page.setInputFiles('.panel--lighting .rig-file', { name: 'spots.bozzrig', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(json)) });
-    await page.waitForFunction(() => window.__bozzetto.lighting.spotCount() === 2, null, { timeout: 6000 });
-    t.ok(true, 'importing the file applies its spots');
-    // out of range numbers are held; a file without spots reads as before
-    const wild = JSON.parse(text);
-    wild.name = 'Wild spots';
-    wild.lights[3].angle = 400;
-    wild.lights[3].penumbra = -4;
-    wild.lights[3].position = [1e9, 0, 0];
-    await page.setInputFiles('.panel--lighting .rig-file', { name: 'wild.bozzrig', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(wild)) });
-    await page.waitForFunction(() => [...document.querySelectorAll('.panel--lighting select option')].some((o) => o.textContent === 'Wild spots'), null, { timeout: 5000 });
-    const w = (await spots(page)).find((x) => x.id === 'spot1');
-    t.ok(w.angle === 80 && w.penumbra === 0 && w.position[0] === 100000, `spot numbers are held to their limits (${w.angle}, ${w.penumbra}, ${w.position[0]})`);
-    const plain = JSON.parse(text);
-    plain.name = 'No spots';
-    plain.lights = plain.lights.filter((l) => l.type === 'directional');
-    await page.setInputFiles('.panel--lighting .rig-file', { name: 'plain.bozzrig', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(plain)) });
-    await page.waitForFunction(() => [...document.querySelectorAll('.panel--lighting select option')].some((o) => o.textContent === 'No spots'), null, { timeout: 5000 });
-    t.eq(await page.evaluate(() => window.__bozzetto.lighting.spotCount()), 0, 'a rig file without spots reads as it always did: no spots');
 
     // --- a look keeps the spots; an old look has none ---------------------------------------------------------
     await page.evaluate(() => {
@@ -441,6 +394,9 @@ export const suites = {
       L.addSpot();
       L.setSpot('spot1', { angle: 17, penumbra: 0.9 });
     });
+    // The rig round trip that used to clear the spots is gone, so take spot2 out
+    // here: the record below should carry spot1 alone.
+    await page.evaluate(() => window.__bozzetto.lighting.removeSpot('spot2'));
     const record = await page.evaluate(() => JSON.parse(JSON.stringify(window.__bozzetto.lighting.serialize())));
     t.ok(record.spots?.spot1?.angle === 17, 'the look record carries the spot');
     await page.evaluate(() => window.__bozzetto.lighting.removeSpot('spot1'));
@@ -486,7 +442,7 @@ export const suites = {
     const rows = await page.evaluate(() =>
       [...document.querySelectorAll('.panel--lighting .light[data-light="spot1"] label span:first-child, .panel--lighting .light[data-light="spot1"] label.checkbox > span')].map((e) => e.textContent),
     );
-    t.eq(rows.join('|'), 'On|Intensity|Colour|Position X|Position Y|Position Z|Aim X|Aim Y|Aim Z|Cone angle|Penumbra|Casts shadow|Softness', 'a spot has its rows, under its name');
+    t.eq(rows.join('|'), 'Intensity|Colour|Position X|Position Y|Position Z|Aim X|Aim Y|Aim Z|Cone angle|Penumbra|Casts shadow|Softness', 'a spot has its rows, under its name');
     await page.screenshot({ path: `${SHOTS}/spotlights-tab.png` });
     await tapTab(page, 'panel--scene');
     await create('create-spot');

@@ -282,12 +282,13 @@ class LightingPanel extends LookPanel {
   private buildRig(body: HTMLElement): void {
     const sec = section(body, 'Rig');
     // The rig picker moved to the asset library's Lighting tab (owner, 2026-12-12): a browse
-    // button opens it there instead of a dropdown here. syncRig and the rig rows stay; they just
-    // have no select to write to now, so they are inert.
+    // button opens it there instead of a dropdown here. Only the pages that have the library wire
+    // onBrowseRigs, so the button shows where it can act; elsewhere the Rig section keeps just
+    // Rotate rig. syncRig and the rig rows stay; they have no select to write to now, so inert.
     const browse = button('Browse…', () => this.shared.opts.onBrowseRigs?.());
     browse.setAttribute('aria-label', 'Browse light rigs in the asset library');
     browse.dataset.role = 'rig-browse';
-    sec.appendChild(labelRow('Rig', browse));
+    if (this.shared.opts.onBrowseRigs) sec.appendChild(labelRow('Rig', browse));
     // The rig's own turn, with the rig (it stood in the Lights section; owner, 2026-12-04).
     sec.appendChild(this.rotateRigRow());
   }

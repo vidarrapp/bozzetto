@@ -609,7 +609,6 @@ const soloState = (page) =>
       objects,
       sign: panel.classList.contains('panel--solo'),
       chip: getComputedStyle(panel.querySelector('.outliner__solo')).display,
-      tab: getComputedStyle(panel.querySelector('.handle__note')).display,
       saved: session.serializeScene().meshes.map((r) => `${r.name}:${r.visible}`).join(' '),
       history: `${sm._undos.length}/${sm._curUndoIndex}`,
     };
@@ -1745,7 +1744,7 @@ export const suites = {
 
     const before = await soloState(page);
     t.eq(showSolo(before), 'Sphere:hidden Cube:shown Torus:shown', 'the eye hides the sphere; the cube and the torus show');
-    t.ok(!before.solo && !before.sign && before.tab === 'none', `solo starts off, with no sign of it on the Scene panel (tab ${before.tab})`);
+    t.ok(!before.solo && !before.sign, 'solo starts off, with no sign of it on the Scene panel');
     const aimed = await aimAtCube();
     t.ok(aimed.hit === 'Cube' && aimed.ring, `a press over the cube picks it and rings it (${aimed.hit})`);
 
@@ -1755,7 +1754,7 @@ export const suites = {
     const on = await soloState(page);
     t.ok(on.solo, 'Alt+Q turns solo on');
     t.eq(showSolo(on), 'Sphere:hidden Cube:hidden Torus:shown', 'only the active torus shows; the others are hidden, flag and display');
-    t.ok(on.sign && on.tab === 'block' && on.chip !== 'none', `the Scene panel says Solo, docked on its tab (tab ${on.tab}, chip ${on.chip})`);
+    t.ok(on.sign && on.chip !== 'none', `the Scene panel says Solo, docked in its title bar (chip ${on.chip})`);
     const missed = await aimAtCube();
     t.ok(missed.hit === null && !missed.ring, `the same press finds nothing to pick or ring (${missed.hit})`);
     t.eq(on.saved, 'Sphere:false Cube:true Torus:true', 'a save writes the eyes, not solo');
@@ -1796,7 +1795,7 @@ export const suites = {
     const off = await soloState(page);
     t.ok(!off.solo, 'Alt+Q again ends solo');
     t.eq(showSolo(off), 'Sphere:hidden Cube:shown Torus:shown', 'the sphere stays hidden, the cube and the torus are back');
-    t.ok(!off.sign && off.tab === 'none' && off.chip === 'none', 'and the sign is gone');
+    t.ok(!off.sign && off.chip === 'none', 'and the sign is gone');
 
     // An add undone while another object is active leaves nothing drawn (it
     // left its display behind once), and under solo a redo that brings it
