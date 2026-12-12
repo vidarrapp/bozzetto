@@ -1,7 +1,7 @@
 import { div } from '../../ui/dom';
 import { dynamicNote } from './dynamicNote';
 import { LayerBar, LayerControls, LayerList, type LayerRowData } from '../../ui/layerList';
-import { BLEND_MODES, blendModeById, blendSelect } from '../../ui/blendModes';
+import { BLEND_MODES, blendSelect } from '../../ui/blendModes';
 import { isBlendId } from '../../paint/blend';
 import { displayRows, resolveDrop } from '../../ui/layerTree';
 import { askWindow } from '../../ui/askWindow';
@@ -223,8 +223,9 @@ export class PaintLayersView {
     this.byId.clear();
     for (const l of raw) this.byId.set(l.id, l);
     const rows: LayerRowData[] = displayRows(raw, (g) => g.open).map(({ item: l, depth }) => {
-      const label = l.mode === 'normal' || l.mode === 'pass' ? '' : (blendModeById(l.mode)?.label ?? l.mode);
-      const parts = [label, l.opacity < 1 ? `${Math.round(l.opacity * 100)}%` : ''];
+      // The blend mode lives in the panel's top control for the active layer, not spelled out on
+      // each row (owner, 2026-12-12). The row keeps only its opacity when it is not 100%.
+      const parts = [l.opacity < 1 ? `${Math.round(l.opacity * 100)}%` : ''];
       return {
         id: l.id,
         name: l.name,

@@ -140,20 +140,15 @@ export class ScenePanel extends SidePanel {
   ) {
     super({ id: 'scene', title: 'Scene', side: 'left', variant: 'panel--scene' });
 
-    // Solo's sign, open or docked: every other object has just left the
-    // view, and this panel is where to look for why. The chip by the title
-    // is also the way out, for a press made by accident by someone who does
-    // not know the key. Both show only while solo is on (panel--solo).
+    // Solo's sign: the chip by the title shows while solo is on and is also the way out, for a
+    // press made by accident by someone who does not know the key. The separate text label by the
+    // tab was removed (owner, 2026-12-12) - the chip already says it.
     this.soloChip = document.createElement('button');
     this.soloChip.type = 'button';
     this.soloChip.className = 'outliner__solo';
     this.soloChip.textContent = 'Solo';
     this.soloChip.addEventListener('click', () => this.onSolo?.(false));
     this.title.after(this.soloChip);
-    const tabNote = document.createElement('span');
-    tabNote.className = 'handle__note';
-    tabNote.textContent = 'Solo';
-    this.tabLabel.after(tabNote);
 
     // Create sits above the object list it adds to (owner layout call),
     // the panel's one button: the rest of what you do to the list is the

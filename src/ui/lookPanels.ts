@@ -25,7 +25,6 @@ import {
   range,
   section,
 } from './Panel';
-import { rigAssets } from '../library/assets';
 import { askText, askWindow, tellWindow } from './askWindow';
 import { makeRigThumb } from './rigThumbs';
 import { downloadBlob } from './download';
@@ -90,6 +89,11 @@ export interface LookPanelsOptions {
    * select alone: a visitor's changes are never kept.
    */
   rigLibrary: boolean;
+  /**
+   * Opens the asset library on its Lighting (light rigs) tab. The Rig section's browse button
+   * calls it; the public viewer, which has no library, leaves it out and keeps no picker.
+   */
+  onBrowseRigs?: () => void;
   /**
    * Present's Lighting tab: the rows of the picked light only (presentLights has the pick, the Scene tab and the keys
    * set it), with no Add spot light (the Scene tab's Create makes spots). Off, as in the public viewer, every light's
@@ -295,38 +299,13 @@ class LightingPanel extends LookPanel {
 
   private buildRig(body: HTMLElement): void {
     const sec = section(body, 'Rig');
-    const select = document.createElement('select');
-    select.setAttribute('aria-label', 'Rig');
-    const built = document.createElement('optgroup');
-    built.label = 'Built in';
-    for (const p of rigAssets()) built.appendChild(new Option(p.label, BUILT + p.id));
-    select.appendChild(built);
-    const mine = myRigs();
-    if (mine.length) {
-      const group = document.createElement('optgroup');
-      group.label = 'My rigs';
-      for (const r of mine) group.appendChild(new Option(r.name, MINE + r.id));
-      select.appendChild(group);
-    }
-    // Said as the lights are: lights that match no rig are Custom.
-    const custom = new Option('Custom', CUSTOM);
-    custom.hidden = true;
-    select.appendChild(custom);
-    this.rigSelect = select;
-    this.syncRig(mine);
-    select.addEventListener('change', () => {
-      const v = select.value;
-      if (v.startsWith(BUILT)) this.viewer.lighting.applyPreset(v.slice(BUILT.length));
-      else if (v.startsWith(MINE)) {
-        const rig = myRigs().find((r) => r.id === v.slice(MINE.length));
-        if (rig) this.viewer.lighting.applyRig(rig.rig);
-      } else return;
-      // The rig may have taken the picked spot: settle it (as Remove does), then tell the Scene tab's Lights
-      // group - the rows follow through the same event.
-      settlePick((sid) => this.viewer.lighting.hasSpot(sid));
-      announceLightsChanged();
-    });
-    sec.appendChild(labelRow('Rig', select));
+    // The rig picker moved to the asset library's Lighting tab (owner, 2026-12-12): a browse
+    // button opens it there instead of a dropdown here. syncRig and the rig rows stay; they just
+    // have no select to write to now, so they are inert.
+    const browse = button('Browse…', () => this.shared.opts.onBrowseRigs?.());
+    browse.setAttribute('aria-label', 'Browse light rigs in the asset library');
+    browse.dataset.role = 'rig-browse';
+    sec.appendChild(labelRow('Rig', browse));
     // The rig's own turn, with the rig (it stood in the Lights section; owner, 2026-12-04).
     sec.appendChild(this.rotateRigRow());
 

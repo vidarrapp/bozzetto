@@ -2374,6 +2374,7 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
     side: 'left',
     tabs: ['lighting', 'camera', 'render'],
     rigLibrary: true,
+    onBrowseRigs: () => studio.library.open('lighting'),
     oneLight: true,
     displayControls: () => (studio.material.displayHosted ? studio.material.displayRoot : null),
     displayClose: () => studio.material.closeDisplayPopovers(),
