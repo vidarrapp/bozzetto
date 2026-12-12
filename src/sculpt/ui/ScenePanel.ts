@@ -115,6 +115,10 @@ export class ScenePanel extends SidePanel {
   onArmature: ((id: string) => void) | null = null;
   /** "Browse…" in the Material select: the Asset library on its Materials tab. */
   onBrowse: (() => void) | null = null;
+  /** "Browse rigs" under Create: the Asset library on its Light rigs tab. */
+  onBrowseRigs: (() => void) | null = null;
+  /** "Save rig" under Create: the current light rig is saved to the library under a name. */
+  onSaveRig: (() => void) | null = null;
   /** A Create choice added an object to a scene that had none: the page frames it. */
   onCreatedFirst: (() => void) | null = null;
 
@@ -185,7 +189,20 @@ export class ScenePanel extends SidePanel {
       if (menu.hidden) this.openMenu(menu, addBtn);
       else this.closeMenus();
     });
-    header.append(addBtn);
+    // Light rigs live under Create (owner call): browse the library's rigs, or save the current one.
+    const rigRow = div('outliner__rigrow');
+    const browseRigBtn = document.createElement('button');
+    browseRigBtn.type = 'button';
+    browseRigBtn.className = 'outliner__btn';
+    browseRigBtn.textContent = 'Browse rigs';
+    browseRigBtn.addEventListener('click', () => this.onBrowseRigs?.());
+    const saveRigBtn = document.createElement('button');
+    saveRigBtn.type = 'button';
+    saveRigBtn.className = 'outliner__btn';
+    saveRigBtn.textContent = 'Save rig';
+    saveRigBtn.addEventListener('click', () => this.onSaveRig?.());
+    rigRow.append(browseRigBtn, saveRigBtn);
+    header.append(addBtn, rigRow);
     this.body.appendChild(header);
 
     this.listEl = div('outliner');

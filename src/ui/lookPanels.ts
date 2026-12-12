@@ -1,7 +1,7 @@
 import { DEFAULT_CAVITY, type Viewer, type LookState, type ToneMappingId } from '../viewer/Viewer';
 import { buildBackgroundGround } from './backgroundGround';
 import { EnvironmentLightHost } from './environmentLight';
-import { LIGHT_NAMES, LIGHT_PICK_EVENT, LIGHTS_CHANGED_EVENT, settlePick } from './presentLights';
+import { LIGHT_NAMES, LIGHT_PICK_EVENT, LIGHTS_CHANGED_EVENT, isSpotId, settlePick } from './presentLights';
 import { PRESETS, presetRig, SPOT_LIMITS, type AnyLightId, type Lighting, type LightId, type Point3, type RigValues, type SpotId, type SpotStateView } from '../viewer/Lighting';
 import { div, labelRow, selectEl } from './dom';
 import { colorPicker, type ColorPickerHandle } from './ColorPicker';
@@ -256,7 +256,7 @@ class LightingPanel extends LookPanel {
       // under its name. The other lights are the Scene tab's to list; the Shadows master is Render's and the
       // Environment light the Scene tab's.
       const lighting = this.viewer.lighting;
-      const picked = settlePick((id) => lighting.hasSpot(id));
+      const picked = settlePick((id) => (isSpotId(id) ? lighting.hasSpot(id) : !lighting.isRemoved(id)));
       this.pickedSection = section(body, LIGHT_NAMES[picked]);
       this.pickedSection.classList.add('section--light');
       this.pickedSection.appendChild(this.lightControls);
@@ -352,7 +352,7 @@ class LightingPanel extends LookPanel {
     this.lightControls.replaceChildren();
     const pickers = this.shared.lightPickers;
     const one = !!this.shared.opts.oneLight;
-    const picked = one ? settlePick((id) => this.viewer.lighting.hasSpot(id)) : null;
+    const picked = one ? settlePick((id) => (isSpotId(id) ? this.viewer.lighting.hasSpot(id) : !this.viewer.lighting.isRemoved(id))) : null;
     for (const light of this.viewer.lighting.state()) {
       if (picked && light.id !== picked) continue;
       const box = div('light');

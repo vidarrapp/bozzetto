@@ -1043,7 +1043,7 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
   /** The light an off-light note was made for, so a drag says it once. */
   let offNoted: AnyLightId | null = null;
   /** Whether a light of the rig is there to pick: the three directional ones always, a spot once it is added. */
-  const lightExists = (id: AnyLightId): boolean => (id === 'spot1' || id === 'spot2' ? lighting.hasSpot(id) : true);
+  const lightExists = (id: AnyLightId): boolean => (id === 'spot1' || id === 'spot2' ? lighting.hasSpot(id) : !lighting.isRemoved(id));
   const lightOn = (id: AnyLightId): boolean =>
     id === 'spot1' || id === 'spot2' ? !!lighting.spotState().find((sp) => sp.id === id)?.enabled : !!lighting.state().find((l) => l.id === id)?.enabled;
   /** The picked spot's lamp is orange, and the markers are drawn for the pick as it stands (not waiting for a frame). */
@@ -1065,7 +1065,6 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
    * come here (PresentMode.pickLight). `say` puts the light's name on the status line.
    */
   const selectLight = (id: AnyLightId, say: boolean): boolean => {
-    if (!presenting) return false;
     if (!lightExists(id)) {
       if (say) sayLight(`No ${LIGHT_NAMES[id]} light. Add one with Create in the Scene tab.`);
       return false;
@@ -1456,13 +1455,11 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
     handleRelease: () => lightHandles?.release(),
     // A press on the marker of a light that is not the picked one picks it, said on the status line as a key's pick is.
     markerPick: (x, y) => {
-      if (!presenting) return false;
       const hit = lightMarkers?.lightAt(x, y) ?? null;
       if (!hit || hit === pickedLight()) return false;
       return selectLight(hit, true);
     },
     lampAt: (x, y) => {
-      if (!presenting) return false;
       const hit = viewer.lamps.hit(x, y, viewer.camera, viewer.captureCanvas.getBoundingClientRect(), viewer.subjectBoundsNow(), lighting);
       if (!hit) return false;
       selectLight(hit, false);
@@ -2243,6 +2240,13 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
   // Rename, eye and padlock bypass the undo stack: sync the display side
   // (visibility, the stats corner name) and let the autosave know directly.
   scenePanel.onBrowse = () => studio.library.open('materials', 'bozzetto');
+  // Light rigs under Create (owner call): browse the library's rigs, or save the current one under a name.
+  scenePanel.onBrowseRigs = () => studio.library.open('lighting');
+  scenePanel.onSaveRig = () => {
+    const name = window.prompt('Save the current light rig as:', 'My rig');
+    if (name === null) return;
+    viewer.saveRig(name);
+  };
   scenePanel.onSceneEdit = () => {
     reconcile();
     if (gizmo.isActive()) gizmo.attach(gizmoTarget());

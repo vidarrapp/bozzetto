@@ -158,11 +158,18 @@ export const suites = {
     await page.evaluate(() => window.__sculpt.session.undo());
     await page.waitForFunction(() => window.__bozzetto.lighting.hasSpot('spot2'), null, { timeout: 5000 });
     t.eq(await lightRows(page), 'Key,Fill,Rim,Spot 1,Spot 2', 'undo brings it back');
-    // Key, Fill and Rim cannot be deleted.
+    // A picked directional can be deleted from its row's trash can (Backspace still only takes spots).
     await page.keyboard.press('2');
+    await page.waitForFunction(() => window.__sculpt.present.pickedLight() === 'fill', null, { timeout: 5000 });
+    t.ok(await page.evaluate(() => !!document.querySelector('[data-role=light-row][data-light=fill] [data-role=light-delete]')), 'the picked directional has a trash can');
     await page.keyboard.press('Backspace');
     t.eq(await page.evaluate(() => window.__bozzetto.lighting.state().length), 3, 'Backspace on Fill takes nothing out');
-    t.ok(await page.evaluate(() => !document.querySelector('[data-role=light-row][data-light=fill] [data-role=light-delete]')), 'and the three have no trash can');
+    await page.click('[data-role=light-row][data-light=fill] [data-role=light-delete]');
+    await page.waitForFunction(() => window.__bozzetto.lighting.state().length === 2, null, { timeout: 5000 });
+    t.eq(await lightRows(page), 'Key,Rim,Spot 1,Spot 2', 'the trash can takes Fill out');
+    await page.evaluate(() => window.__sculpt.session.undo());
+    await page.waitForFunction(() => window.__bozzetto.lighting.state().length === 3, null, { timeout: 5000 });
+    t.eq(await lightRows(page), 'Key,Fill,Rim,Spot 1,Spot 2', 'undo brings Fill back');
     // A camera picked takes Delete before a light.
     await page.keyboard.press('5');
     await page.waitForFunction(() => window.__sculpt.present.pickedLight() === 'spot2', null, { timeout: 5000 });

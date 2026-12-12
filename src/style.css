@@ -2098,6 +2098,19 @@ body.presenting .measure-overlay {
   padding: 8px 8px 6px;
 }
 
+/* Light rigs under Create (owner call): two equal secondary buttons in a row. */
+.outliner__rigrow {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.outliner__rigrow .outliner__btn {
+  flex: 1;
+  min-height: 26px;
+  font-size: 13px;
+}
+
 .outliner__btn {
   min-width: 36px;
   min-height: 30px;
