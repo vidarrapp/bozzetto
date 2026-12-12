@@ -555,8 +555,10 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
   // model back from the look (Reset look returns to this, too).
   viewer.setAO({ enabled: false });
   viewer.setSculptShading(true);
-  // Flat shading is the sculpt default; the panel checkbox drives it live.
-  viewer.materials.setFlatShading(true);
+  // Smooth shading is the sculpt default (owner call, 2026-12-11): the
+  // material starts smooth and this no longer forces flat, so a new scene
+  // opens smooth while a loaded project keeps its own saved setting. The
+  // panel checkbox still drives it live.
   // Clay, not the viewer's neutral grey: warmer and less rough, which reads
   // form better under a single key light and suits what the app is for.
   // Sculpt-local, so a published project's own saved material is untouched.
