@@ -771,6 +771,14 @@ textarea::placeholder {
   margin-bottom: 4px;
 }
 
+/* The light's name now heads its own row (the on/off switch is gone), so it reads as a
+   subheading rather than a control label. */
+.light__name {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
 .light .compact > span {
   flex: 0 0 64px;
   font-size: 12px;
