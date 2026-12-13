@@ -247,6 +247,20 @@ async function saidLike(p, re, scope = '.account-card', timeout = 15_000) {
 
 const press = (p, scope, label) => p.click(`${scope} button:text-is("${label}")`);
 
+/**
+ * The notice's "Sign in again", clicked. The toast can lag the save's
+ * failure (and the save can race the revoke that expired it), so wait for
+ * the button rather than clicking into a 30 s default timeout; when it never
+ * comes, the next assertion says so with the notice's own words.
+ */
+const signInAgain = (p, timeout = 20_000) =>
+  p
+    .waitForSelector('.file-menu__progress button:text-is("Sign in again")', { timeout })
+    .then(
+      () => p.click('.file-menu__progress button:text-is("Sign in again")'),
+      () => {},
+    );
+
 /** The newest mail to `to` after mail `after`, waited for. */
 async function mailAfter(server, to, after, timeout = 15_000) {
   const deadline = Date.now() + timeout;
@@ -801,9 +815,12 @@ async function accountSessions(server, browser, a, t) {
     t.eq((await me(b.page)).status, 401, 'which the other browser finds');
     // The other browser's gallery says its sign-in expired, once, and Sign in again opens the dialog.
     await gallery(b);
+    // The notice comes with the gallery's refused fetch, which can land after
+    // the grid is up: wait for it rather than reading the page once.
+    await b.page.waitForSelector('.landing__notice', { timeout: 15_000 }).catch(() => {});
     const notice = await b.page.textContent('.landing__notice').catch(() => null);
     t.eq(notice, 'Your sign-in has expired. Sign in again', 'its gallery says the sign-in expired');
-    await b.page.click('.landing__notice button');
+    await b.page.click('.landing__notice button', { timeout: 10_000 });
     t.ok(await step(b.page, 'Sign in'), 'and Sign in again opens the dialog over it');
     t.eq(await b.page.textContent('.account-card .account-reason'), 'Your sign-in has expired. Sign in again, and carry on where you were.', 'saying why');
     await windowLook(b.page, t, 'the expired sign-in');
@@ -1203,7 +1220,7 @@ async function owner(server, o, t) {
     return { text: n?.querySelector('.file-menu__words')?.textContent ?? n?.textContent, buttons: [...(n?.querySelectorAll('button') ?? [])].map((b) => b.textContent) };
   });
   t.ok(failed.text === 'Your sign-in has expired. Saved on this device.' && failed.buttons.includes('Sign in again'), `without the owner's session the save is kept here, and the notice offers Sign in again (${show(failed)})`);
-  await p.click('.file-menu__progress button:text-is("Sign in again")');
+  await signInAgain(p);
   t.ok(await step(p, 'Sign in'), 'which opens the dialog over Sculpt');
   await press(p, '.account-card', 'Use a passkey');
   await dialogGone(p);
@@ -1569,13 +1586,16 @@ async function memberLibrary(server, o, a, t) {
   // The sign-in gone: revoked on the server, so a save is kept here, and Sign in again signs in and saves.
   const revoked = await o.page.evaluate((id) => fetch(`/admin/api/users/${id}/revoke-sessions`, { method: 'POST' }).then((r) => r.status), uid);
   t.eq(revoked, 200, "the owner signs the member out everywhere");
+  // The save must meet the revoked session: until the member's own page sees
+  // it gone, the save can race the revoke and go up, leaving no notice.
+  await p.waitForFunction(() => fetch('/api/me').then((r) => r.status === 401), null, { timeout: 15_000 }).catch(() => {});
   await clearNotices(p);
   await chooseFile(p, 'Save to library');
   notice = await failedNotice(p);
   t.ok(notice?.text === 'Your sign-in has expired. Saved on this device.' && notice.buttons.includes('Sign in again'), `its next save is kept on the device, with Sign in again (${show(notice)})`);
   copies = await shelf(p);
   t.eq(copies.filter((c) => c.unsent).length, 1, 'replacing the copy the refused save kept, not adding another');
-  await p.click('.file-menu__progress button:text-is("Sign in again")');
+  await signInAgain(p);
   t.ok(await step(p, 'Sign in'), 'Sign in again opens the dialog over Sculpt');
   await p.waitForFunction(() => !document.querySelector('.account-card .account-passkey')?.disabled, null, { timeout: 10_000 }).catch(() => {});
   // What the dialog and the sign-in requests are doing, for when this step is slow or stuck
