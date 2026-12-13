@@ -89,8 +89,8 @@ const OF: Record<WorkspaceKey, string[]> = {
   armature: ['armature', 'material', 'reference'],
   sculpt: ['scene', 'model', 'layers', 'sculpt', 'material', 'reference'],
   paint: ['scene', 'layers', 'sculpt', 'material', 'reference'],
-  // Reference is put away in Present: a record from before that named it is not opened. Material stays.
-  present: ['scene', 'camera', 'lighting', 'material', 'render', 'output'],
+  // Reference and Material are put away in Present: a record from before that named them is not opened.
+  present: ['scene', 'camera', 'lighting', 'render', 'output'],
 };
 
 /** What a workspace opens the first time (Sculpt as it always began: nothing). */

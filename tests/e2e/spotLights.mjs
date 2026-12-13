@@ -437,7 +437,12 @@ export const suites = {
     };
     await create('create-spot');
     await page.waitForFunction(() => window.__bozzetto.lighting.hasSpot('spot1'), null, { timeout: 5000 });
-    await tapTab(page, 'panel--lighting');
+    // The Lighting tab is already open: Scene and Light sit on opposite sides now, so opening the Scene tab no
+    // longer puts Light away. Tap it only if it is not.
+    await page.evaluate(() => {
+      const p = document.querySelector('.panel--lighting');
+      if (p.classList.contains('panel--collapsed')) p.querySelector(':scope > .panel__handle').click();
+    });
     await page.waitForSelector('.panel--lighting .light[data-light="spot1"]', { timeout: 5000 });
     const rows = await page.evaluate(() =>
       [...document.querySelectorAll('.panel--lighting .light[data-light="spot1"] label span:first-child, .panel--lighting .light[data-light="spot1"] label.checkbox > span')].map((e) => e.textContent),

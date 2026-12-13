@@ -157,16 +157,15 @@ export function sculptWorkspaces(p: SculptPage): Workspace[] {
   };
 
   /**
-   * The panels the View menu lists: the workspace's own. Present has Scene, Camera and Lighting at the left,
-   * Material, Render and Output at the right; Reference is for the working workspaces.
+   * The panels the View menu lists: the workspace's own. Present has Scene and Camera at the left, and Light,
+   * Render and Output at the right; Reference is for the working workspaces.
    */
   const panelsOf = (id: 'sculpt' | 'paint' | 'present'): Array<[string, string]> =>
     id === 'present'
       ? [
           ['scene', 'Scene'],
           ['camera', 'Camera'],
-          ['lighting', 'Lighting'],
-          ['material', 'Material'],
+          ['lighting', 'Light'],
           ['render', 'Render'],
           ['output', 'Output'],
         ]

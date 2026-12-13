@@ -101,31 +101,26 @@ export const suites = {
     const ids = await page.evaluate(() => window.__bozzetto.lighting.presets().map((p) => p.id));
     t.ok(BUILT_IN.every((id) => ids.includes(id)), `the rig list has all the built-in rigs (${ids.join(',')})`);
 
-    // Present from Sculpt: Scene, Camera, Lighting at the left; Material, Render, Output at the right (owner, 2026-12-04:
-    // Reference is for the working workspaces).
+    // Present from Sculpt: Scene, Camera at the left; Light, Render, Output at the right (owner, 2026-12-13:
+    // Material is gone, Lighting moved to the right as Light).
     await present(page);
-    t.eq(await tabRow(page), 'left:Scene,left:Camera,left:Lighting,right:Material,right:Render,right:Output', 'Present from Sculpt: Scene, Camera, Lighting at the left; Material, Render, Output at the right');
+    t.eq(await tabRow(page), 'left:Scene,left:Camera,right:Light,right:Render,right:Output', 'Present from Sculpt: Scene, Camera at the left; Light, Render, Output at the right');
     const pv = await viewLabels(page);
-    const want = ['Scene panel', 'Camera panel', 'Lighting panel', 'Material panel', 'Render panel', 'Output panel'];
-    t.ok(want.every((w) => pv.includes(w)), `its View menu lists the six panels (${pv.join('|')})`);
+    const want = ['Scene panel', 'Camera panel', 'Light panel', 'Render panel', 'Output panel'];
+    t.ok(want.every((w) => pv.includes(w)), `its View menu lists the five panels (${pv.join('|')})`);
     t.eq(pv.filter((w) => want.includes(w)).join(), want.join(), 'in that order');
     t.ok(!pv.includes('Reference panel'), 'and not the Reference panel');
     t.ok(pv.includes('References') && pv.includes('Arrange references'), 'the View menu keeps References and Arrange references');
 
-    // Lighting is the picked light's properties: Rig (with Rotate rig), then the light under its name.
+    // Light is the picked light's properties alone: the light under its name, no Rig (owner, 2026-12-13).
     await tapTab(page, 'panel--lighting');
-    t.eq((await sectionsOf(page, 'panel--lighting')).join(), 'Rig,Key', 'Lighting: Rig, then the picked light (Key) under its name; no Lights and no Environment light section');
+    t.eq((await sectionsOf(page, 'panel--lighting')).join(), 'Key', 'Light: the picked light (Key) under its name; no Rig, no Lights and no Environment light section');
     const light = await rowsOf(page, 'panel--lighting');
-    t.ok(['Rig', 'Rotate rig', 'Intensity', 'Azimuth', 'Elevation', 'Colour', 'Casts shadow', 'Softness'].every((r) => light.includes(r)), `Lighting has the rig, Rotate rig and the picked light's rows (${light.join(', ')})`);
-    t.ok(!light.includes('Shadows') && !light.includes('HDRI'), 'and neither the Shadows master nor the HDRI');
-    t.eq(
-      await page.evaluate(() => [...document.querySelectorAll('.panel--lighting .section')].find((s) => s.querySelector('h3').textContent === 'Rig').querySelector('.range-wrap')?.closest('label')?.firstElementChild?.textContent ?? ''),
-      'Rotate rig',
-      'Rotate rig is a row of the Rig section',
-    );
+    t.ok(['Intensity', 'Azimuth', 'Elevation', 'Colour', 'Casts shadow', 'Softness'].every((r) => light.includes(r)), `Light has the picked light's rows (${light.join(', ')})`);
+    t.ok(!light.includes('Shadows') && !light.includes('HDRI') && !light.includes('Rig') && !light.includes('Rotate rig'), 'and neither the Shadows master, the HDRI, nor the rig');
     await page.keyboard.press('2');
     await page.waitForFunction(() => [...document.querySelectorAll('.panel--lighting .section > h3')].some((h) => h.textContent === 'Fill'), null, { timeout: 5000 });
-    t.eq((await sectionsOf(page, 'panel--lighting')).join(), 'Rig,Fill', 'picking another light (2) heads the rows with its name');
+    t.eq((await sectionsOf(page, 'panel--lighting')).join(), 'Fill', 'picking another light (2) heads the rows with its name');
     await page.keyboard.press('1');
     await page.waitForFunction(() => [...document.querySelectorAll('.panel--lighting .section > h3')].some((h) => h.textContent === 'Key'), null, { timeout: 5000 });
 
@@ -141,12 +136,12 @@ export const suites = {
     await page.waitForFunction(() => !window.__bozzetto.environment.getState().id, null, { timeout: 30_000 });
     t.ok(await page.evaluate(() => document.querySelector('.panel--scene [data-role=environment-light] .env-rows').hidden), 'and under None they fold away');
     await tapTab(page, 'panel--lighting');
-    t.ok(await page.evaluate(() => !!document.querySelector('.panel--lighting [data-role=rig-browse]')), 'Lighting has a Browse button for the light rigs');
+    t.ok(await page.evaluate(() => !document.querySelector('.panel--lighting [data-role=rig-browse]')), 'Light has no Browse button (the Rig section is gone; rigs browse from the Scene tab)');
     await page.mouse.move(640, 500);
     await page.screenshot({ path: `${SHOTS}/sculpt-present-lighting.png` });
 
     await tapTab(page, 'panel--camera');
-    t.ok((await isOpen(page, 'panel--camera')) && !(await isOpen(page, 'panel--lighting')), 'Camera opens and Lighting closes (one panel a side)');
+    t.ok(await isOpen(page, 'panel--camera'), 'Camera opens (it is at the left; Light is at the right)');
     t.eq((await rowsOf(page, 'panel--camera')).join(), 'Projection,Lens,Depth of field', 'Camera: Projection, Lens and Depth of field');
     await page.evaluate(() => document.querySelector('.panel--camera .dof-rows').closest('.section').querySelector('.checkbox input').click());
     t.eq((await rowsOf(page, 'panel--camera')).join(), 'Projection,Lens,Depth of field,Aperture,Focus', 'with Depth of field on, Aperture and Focus follow');
