@@ -66,6 +66,15 @@ export interface LookPanelsOptions {
   owner: 'viewer' | 'sculpt';
   side: PanelSide;
   tabs: Array<'lighting' | 'camera' | 'render'>;
+  /**
+   * Per-tab side override: a tab listed here is built on that side instead of `side`. Present uses it to put
+   * Lighting (Light) and Render at the right while Camera stays at the left (owner, 2026-12-13).
+   */
+  sides?: Partial<Record<'lighting' | 'camera' | 'render', PanelSide>>;
+  /** The Lighting panel's tab and heading; Present renames it "Light" (owner, 2026-12-13). Default "Lighting". */
+  lightTitle?: string;
+  /** Drop the Rig section (and its Rotate rig) from the Lighting panel. Present's Light panel has no Rig (owner, 2026-12-13). */
+  hideRig?: boolean;
   /** The look Reset look goes back to; the viewer's as it stands when this is left out. */
   openedLook?: LookState;
   /**
@@ -160,7 +169,7 @@ abstract class LookPanel extends SidePanel {
     protected readonly shared: Shared,
     id: string,
     title: string,
-    side: PanelSide = shared.opts.side,
+    side: PanelSide = shared.opts.sides?.[id as 'lighting' | 'camera' | 'render'] ?? shared.opts.side,
   ) {
     super({ id, title, side, variant: `panel--${id}`, collapsed: true });
     this.viewer = shared.viewer;
@@ -233,7 +242,7 @@ class LightingPanel extends LookPanel {
   private pickedSection?: HTMLElement;
 
   constructor(shared: Shared) {
-    super(shared, 'lighting', 'Lighting');
+    super(shared, 'lighting', shared.opts.lightTitle ?? 'Lighting');
     this.env = shared.opts.oneLight ? null : new EnvironmentLightHost(() => this.viewer);
     window.addEventListener(RIGS_CHANGED_EVENT, this.onRigs);
     window.addEventListener(LIGHT_PICK_EVENT, this.onPick);
@@ -249,7 +258,7 @@ class LightingPanel extends LookPanel {
   }
 
   protected build(body: HTMLElement): void {
-    this.buildRig(body);
+    if (!this.shared.opts.hideRig) this.buildRig(body);
     this.lightControls = div('light-controls');
     if (this.shared.opts.oneLight) {
       // Present: what applies to the whole rig is above, and the picked light's own rows are the rest of the tab,

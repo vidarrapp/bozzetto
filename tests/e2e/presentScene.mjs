@@ -214,7 +214,7 @@ export const suites = {
     t.ok(await page.evaluate(() => getComputedStyle(document.querySelector('.panel--scene .outliner__lights')).display === 'none'), "Sculpt's Scene tab shows no Lights group");
     t.ok(await page.evaluate(() => Number(getComputedStyle(document.querySelector('.panel--scene .outliner > .outliner__row')).opacity) === 1), 'and its objects are live');
 
-    // --- the Present workspace (the project page): Scene, Camera, Lighting; Frames, Project, Material, Render, Output ---
+    // --- the Present workspace (the project page): Scene, Camera; Frames, Project, Light, Render, Output ---
     const { resolve } = await import('node:path');
     await page.goto(`${base}/create/`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('.panel--frames input[type="file"]', { state: 'attached', timeout: 30_000 });
@@ -222,9 +222,9 @@ export const suites = {
     await page.setInputFiles('.panel--frames input[type="file"]', [0, 1, 2].map((i) => resolve(dir, `${String(i).padStart(4, '0')}.glb`)));
     await page.waitForFunction(() => document.querySelector('.panel--frames .bz-rowline .bz-val')?.textContent === '3' && !!window.__bozzetto?.pipeline, null, { timeout: 90_000 });
     await page.waitForTimeout(400);
-    t.eq(await tabRow(page), 'left:Scene,left:Camera,left:Lighting,right:Frames,right:Project,right:Material,right:Render,right:Output', 'the Present workspace: Scene, Camera, Lighting at the left; Frames, Project, Material, Render, Output at the right');
+    t.eq(await tabRow(page), 'left:Scene,left:Camera,right:Frames,right:Project,right:Light,right:Render,right:Output', 'the Present workspace: Scene, Camera at the left; Frames, Project, Light, Render, Output at the right');
     const pageView = (await viewLabels(page)).filter((l) => /panel$/.test(l));
-    t.eq(pageView.join(), 'Scene panel,Camera panel,Lighting panel,Frames panel,Project panel,Material panel,Render panel,Output panel', 'its View menu lists them in that order');
+    t.eq(pageView.join(), 'Scene panel,Camera panel,Light panel,Frames panel,Project panel,Render panel,Output panel', 'its View menu lists them in that order');
     await tapTab(page, 'panel--scene');
     await page.waitForFunction(() => document.querySelectorAll('.panel--scene [data-role=light-row]').length === 3, null, { timeout: 5000 });
     t.eq(await lightRows(page), 'Key,Fill,Rim', 'its Scene tab has the Lights group');
@@ -241,15 +241,14 @@ export const suites = {
     const pageScene = await sectionsOf(page, 'panel--scene');
     t.ok(pageScene.includes('Environment light') && pageScene.indexOf('Environment light') < pageScene.indexOf('Background and ground'), `and the Environment light section above it (${pageScene.join()})`);
     await tapTab(page, 'panel--lighting');
-    t.eq((await sectionsOf(page, 'panel--lighting')).join(), 'Rig,Spot 1', 'its Lighting tab is the Rig and the picked light, with no Environment light');
+    t.eq((await sectionsOf(page, 'panel--lighting')).join(), 'Spot 1', 'its Light tab is the picked light, with no Rig and no Environment light');
     if (await page.evaluate(() => document.querySelector('.panel--render').classList.contains('panel--collapsed'))) await tapTab(page, 'panel--render');
     t.eq(await page.evaluate(() => document.querySelector('.panel--render').classList.contains('panel--left')), false, 'and Render is at the right');
     t.eq((await sectionsOf(page, 'panel--render')).join(), 'Display,Tone,Ambient occlusion', 'with Display, Tone and Ambient occlusion');
     t.eq((await rowsOf(page, 'panel--render')).slice(0, 2).join(), 'Shadows,Mode', 'Display starts with the Shadows master, then Mode');
     await tapTab(page, 'panel--output');
     t.eq((await sectionsOf(page, 'panel--output')).join(), 'Reel,Image', 'Output has the Reel and Image');
-    await tapTab(page, 'panel--material');
-    t.ok(await page.evaluate(() => !!document.querySelector('.panel--material [data-role="material-preview"]') && document.querySelectorAll('.panel--material .section').length === 0), 'Material is the lit ball alone, with no Display section');
+    t.ok(await page.evaluate(() => !document.querySelector('.panel--material')), 'and no Material panel, as Present dropped it');
     t.ok(await page.evaluate(() => !document.querySelector('.panel--reference')), 'and no Reference tab, as the page has no Reference panel');
 
     t.ok(!errors.length, `no page errors${errors.length ? `: ${errors.join(' | ')}` : ''}`);
