@@ -809,14 +809,14 @@ const emptySpot = (page) =>
  * a press aimed at a slider before it ends lands off the screen.
  */
 const openPanel = async (page, title) => {
-  // The look is Present's (Lighting, Camera, Render at the left): a test that names the old
-  // Render panel gets Sculpt's Present and the Lighting tab, which holds the lights.
+  // The look is Present's (Light, Camera at the left; Render, Output at the right): a test that names the old
+  // Render panel gets Sculpt's Present and the Light tab, which holds the picked light.
   if (title === 'Render') {
     await page.evaluate(() => {
       const sculpt = window.__sculpt;
       if (sculpt && !sculpt.present?.isActive()) sculpt.present.enter();
     });
-    title = 'Lighting';
+    title = 'Light';
   } else if (title === 'Render tab') {
     // Present's own Render tab (tone, ambient occlusion, background).
     await page.evaluate(() => {
@@ -857,8 +857,8 @@ const openPanel = async (page, title) => {
 const sliderRow = (page, panel, label, nth = 0) =>
   page.evaluate(
     ([name0, caption, k]) => {
-      // The look's rows are in Lighting or Camera; the panel is opened if another is up.
-      const name = name0 === 'Render' ? (['Focus', 'Aperture', 'Lens'].includes(caption) ? 'Camera' : ['Bg blur', 'Bg brightness'].includes(caption) ? 'Scene' : ['Strength', 'Radius'].includes(caption) ? 'Render' : 'Lighting') : name0;
+      // The look's rows are in Light or Camera; the panel is opened if another is up. Present names the look tab "Light".
+      const name = name0 === 'Render' ? (['Focus', 'Aperture', 'Lens'].includes(caption) ? 'Camera' : ['Bg blur', 'Bg brightness'].includes(caption) ? 'Scene' : ['Strength', 'Radius'].includes(caption) ? 'Render' : 'Light') : name0;
       const p = [...document.querySelectorAll('.panel')].find((el) => el.dataset.panel === name);
       if (name0 === 'Render' && p?.classList.contains('panel--collapsed')) p.querySelector('.panel__handle').click();
       const row = p && [...p.querySelectorAll('label.compact')].filter((r) => r.firstElementChild?.textContent === caption)[k];
@@ -906,7 +906,7 @@ const doubleTap = async (dev, at) => {
 
 /** The defaults the ranges suite and the AO suite expect (Viewer's DEFAULT_AO / DEFAULT_CAVITY, Environment's). */
 const AO_DEFAULT = { intensity: 1, radius: 0.3, radiusCm: 2 };
-const CAVITY_DEFAULT = { strength: 0.4, radius: 5, softness: 1, strengthMax: 2, radiusMin: 2, radiusMax: 12 };
+const CAVITY_DEFAULT = { strength: 0.25, radius: 4, softness: 1, strengthMax: 2, radiusMin: 2, radiusMax: 12 };
 /** The environment's intensity is in slider units: 1 is ENV_SCALE to the renderer (Environment). */
 const HDRI_DEFAULT = 1;
 const ENV_SCALE = 0.2;
@@ -4162,7 +4162,7 @@ export const suites = {
       };
     });
     t.eq(layout.order, 'outliner__header,outliner,outliner__material,outliner__measure', 'the Scene panel is Create, the list, the material, then the floor');
-    t.ok(layout.buttons === 'Create' && !layout.size, `Create is its one button, and there is no size line (${layout.buttons})`);
+    t.ok(layout.buttons === 'Create,Browse rigs,Save rig' && !layout.size, `Create leads, with rig Browse and Save under it, and there is no size line (${layout.buttons})`);
     t.ok(
       layout.dark.trash === layout.dark.red && layout.dark.trash !== layout.dark.accent,
       `the trash is red, not the orange (${layout.dark.trash}, orange ${layout.dark.accent})`,
@@ -5970,7 +5970,7 @@ export const suites = {
     await typeValue(page, '4');
     t.eq((await keyLight(page)).intensity, 4, 'and Enter applies what was typed');
     const viaKey = await page.evaluate(() => {
-      const p = [...document.querySelectorAll('.panel')].find((el) => el.dataset.panel === 'Lighting');
+      const p = [...document.querySelectorAll('.panel')].find((el) => el.dataset.panel === 'Light');
       const input = [...p.querySelectorAll('label.compact')].filter((r) => r.firstElementChild?.textContent === 'Intensity')[0].querySelector('input');
       input.focus();
       input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));

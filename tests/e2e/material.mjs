@@ -146,8 +146,8 @@ export const suites = {
       return window.__sculpt.library.materialFor(window.__sculpt.session.getMesh()).roughness;
     });
     t.near(rough, 0.8, 1e-6, 'the Roughness slider changes the active object\'s roughness');
-    // Present keeps the Material tab (owner, 2026-12-04): an open one is shut to the Present record,
-    // but its tab stays. Its Display section stands at the top of Render, working as it does here.
+    // Present drops the Material tab (owner, 2026-12-13): the panel is gone entirely. Its Display section
+    // stands at the top of Render, working as it does here.
     t.ok(await isOpen(page, 'panel--material'), 'the Material panel is open going into Present');
     await page.evaluate(() => window.__sculpt.present.enter());
     await settle(page, 300);
@@ -155,7 +155,7 @@ export const suites = {
       const el = document.querySelector('.panel--material');
       return { open: !el.classList.contains('panel--collapsed'), tab: el.querySelector('.panel__handle').getClientRects().length > 0, seen: getComputedStyle(el).visibility !== 'hidden' };
     });
-    t.ok(!put.open && put.tab && !put.seen, `in Present the Material panel is shut to the Present record: its body is away and its tab stays (${JSON.stringify(put)})`);
+    t.ok(!put.open && !put.tab && !put.seen, `in Present the Material panel is dropped: its body and its tab are away (${JSON.stringify(put)})`);
     if (!(await isOpen(page, 'panel--render'))) await tab(page, 'panel--render');
     const inPresent = await sectionsOf(page, 'panel--render');
     t.eq(Object.keys(inPresent)[0], 'Display', 'Render starts with the Display section there');
@@ -344,15 +344,9 @@ export const suites = {
     await page.waitForFunction(() => document.querySelector('.panel--frames .bz-rowline .bz-val')?.textContent === '3' && !!window.__bozzetto?.pipeline, null, { timeout: 90_000 });
     await settle(page, 400);
     const row = await tabs(page);
-    t.eq(row.filter((x) => x.side === 'left').map((x) => x.name).join(','), 'Scene,Camera,Lighting', 'Present has Scene, Camera, Lighting on the left');
-    t.eq(row.filter((x) => x.side === 'right').map((x) => x.name).join(','), 'Frames,Project,Material,Render,Output', 'and Frames, Project, Material, Render and Output on the right');
-    await tab(page, 'panel--material');
-    t.ok(await isOpen(page, 'panel--material'), 'the Material tab opens');
-    t.ok(!(await isOpen(page, 'panel--render')), 'and closes Render, on its side');
-    // Material is the picture of the model's material here (owner, 2026-12-04): Display is Render's.
-    const mat = await sectionsOf(page, 'panel--material');
-    t.eq(Object.keys(mat).join(','), '', 'it has no section: Display is in Render');
-    t.ok(await page.evaluate(() => !!document.querySelector('.panel--material [data-role="material-preview"] canvas')), 'and holds the lit ball of the material');
+    t.eq(row.filter((x) => x.side === 'left').map((x) => x.name).join(','), 'Scene,Camera,Frames,Project', 'Present has Scene, Camera, Frames and Project on the left');
+    t.eq(row.filter((x) => x.side === 'right').map((x) => x.name).join(','), 'Light,Render,Output', 'and Light, Render and Output on the right');
+    // Material is dropped from Present (owner, 2026-12-13); its Display section is Render's.
     await tab(page, 'panel--render');
     const render = await sectionsOf(page, 'panel--render');
     t.eq(Object.keys(render).join(','), 'Display,Tone,Ambient occlusion', 'Render has Display, Tone and Ambient occlusion');
@@ -401,8 +395,8 @@ export const suites = {
     await page.waitForFunction(() => document.querySelector('.panel--frames .bz-rowline .bz-val')?.textContent === '4' && !!window.__bozzetto?.pipeline, null, { timeout: 90_000 });
     await settle(page, 400);
     const again = await tabs(page);
-    t.eq(again.map((x) => `${x.side}:${x.name}`).join(','), 'left:Scene,left:Camera,left:Lighting,right:Frames,right:Project,right:Material,right:Render,right:Output', 'after the view is rebuilt for a new frame the eight tabs are still there');
-    t.eq(await page.evaluate(() => document.querySelectorAll('.panel--material').length), 1, 'once');
+    t.eq(again.map((x) => `${x.side}:${x.name}`).join(','), 'left:Scene,left:Camera,left:Frames,left:Project,right:Light,right:Render,right:Output', 'after the view is rebuilt for a new frame the seven tabs are still there (Material dropped, Frames/Project left, owner 2026-12-13)');
+    t.eq(await page.evaluate(() => document.querySelectorAll('.panel--material').length), 0, 'Material is dropped from the present view (owner 2026-12-13)');
     t.ok(!errors.length, `no page errors (${errors.join(' | ')})`);
 
     // The public viewer: Material and Lighting at the right, nothing at the left, and Mode in Material.

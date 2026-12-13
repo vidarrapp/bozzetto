@@ -99,13 +99,13 @@ export const suites = {
 
     // Lighting is opened here; Sculpt comes back as it was; Present reopens Lighting.
     await setPanel(page, 'lighting', true);
-    t.eq(await openIds(page), 'lighting,render', 'Present: Lighting opened, Render still at the right');
+    t.eq(await openIds(page), 'lighting', 'Present: Lighting opened at the right, and Render gives its place to it (one tab at a time)');
     await page.screenshot({ path: `${SHOTS}/present-lighting.png` });
     await go(page, 'Sculpt');
     t.eq(await openIds(page), 'scene,sculpt', 'back in Sculpt with its own panels (Lighting is put away)');
     asks.push(await asking(page));
     await go(page, 'Present');
-    t.eq(await openIds(page), 'lighting,render', 'Present reopens Lighting (and Render) as it was left');
+    t.eq(await openIds(page), 'lighting', 'Present reopens Lighting as it was left');
     await setPanel(page, 'camera', true);
     // Output is Present's other tab at the right (owner, 2026-12-04: Reference is not Present's; Material is, 0.7.37).
     await setPanel(page, 'output', true);
@@ -113,7 +113,7 @@ export const suites = {
     await setPanel(page, 'reference', true);
     t.eq(await openIds(page), 'camera,output', 'asking for the Reference panel in Present opens nothing (a pasted picture asks for it)');
     await setPanel(page, 'material', true);
-    t.eq(await openIds(page), 'camera,material', 'asking for the Material panel in Present opens it, as its own tab does');
+    t.eq(await openIds(page), 'camera,material', 'asking for the Material panel in Present opens it (the panel stays mounted though its tab is dropped, owner 2026-12-13)');
     const inPresent = await openIds(page);
     await page.keyboard.press('Escape');
     await page.waitForTimeout(300);
@@ -142,7 +142,7 @@ export const suites = {
     t.eq(await openIds(page), 'reference', "after a reload Paint has its panels");
     t.eq(await page.evaluate(() => window.__sculpt.input.currentToolIndex()), 15, 'and its tool');
     await go(page, 'Present');
-    t.eq(await openIds(page), 'camera,material', 'Present has its panels after a reload');
+    t.eq(await openIds(page), 'camera', 'Present has its panels after a reload (Material is dropped, so only Camera comes back)');
     await go(page, 'Sculpt');
     t.eq(await openIds(page), 'scene,sculpt', 'and Sculpt its own');
 

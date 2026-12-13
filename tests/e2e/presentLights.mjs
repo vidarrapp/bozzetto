@@ -172,7 +172,7 @@ export const suites = {
     await page.waitForFunction(() => [...document.querySelectorAll('.sculpt-toast')].some((e) => e.textContent === 'Rim light'), null, { timeout: 5000 });
     t.ok(true, 'the status line names it, as a key\'s pick does');
     await setPanel('lighting', true);
-    t.eq(await page.evaluate(() => [...document.querySelectorAll('.panel--lighting .section > h3')].map((h) => h.textContent).join()), 'Rig,Rim', 'and the Lighting tab shows its rows under its name');
+    t.eq(await page.evaluate(() => [...document.querySelectorAll('.panel--lighting .section > h3')].map((h) => h.textContent).join()), 'Rim', 'and the Light tab shows its rows under its name');
     await setPanel('lighting', false);
     await page.waitForTimeout(400);
     // The picked light's own marker is its handle still: a drag on it turns the light.

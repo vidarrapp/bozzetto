@@ -69,7 +69,7 @@ import { SHELL_LAYOUT_EVENT } from './ui/shellLayout';
 import * as blendModule from '../paint/blend';
 import { projectSource } from './bridge/projectSource';
 import type { ProjectSource } from './bridge/paintTools';
-import { askWindow } from '../ui/askWindow';
+import { askText, askWindow } from '../ui/askWindow';
 import './ui/shell.css';
 import { Studio } from '../studio/Studio';
 import { sculptWorkspaces } from './workspaces';
@@ -2243,9 +2243,10 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
   // Light rigs under Create (owner call): browse the library's rigs, or save the current one under a name.
   scenePanel.onBrowseRigs = () => studio.library.open('lighting');
   scenePanel.onSaveRig = () => {
-    const name = window.prompt('Save the current light rig as:', 'My rig');
-    if (name === null) return;
-    viewer.saveRig(name);
+    void askText({ title: 'Save the current light rig as:', yes: 'Save', value: 'My rig' }).then((name) => {
+      if (name === null) return;
+      viewer.saveRig(name);
+    });
   };
   scenePanel.onSceneEdit = () => {
     reconcile();

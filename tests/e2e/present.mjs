@@ -338,14 +338,8 @@ export const suites = {
       'Display',
       'Render starts with the Display section in Present',
     );
-    // The Material panel is hidden in Present but still built: its Surface section remains, the Display Render has is not its own.
-    await page.evaluate(() => document.querySelector('.panel--material .panel__handle').click());
-    t.eq(
-      JSON.stringify(await page.evaluate(() => [...document.querySelectorAll('.panel--material .section')].filter((s) => !s.hidden).map((s) => s.querySelector('h3').textContent))),
-      '["Surface"]',
-      "the Material panel keeps its Surface section in Present, its Display section being Render's",
-    );
-    await page.evaluate(() => document.querySelector('.panel--material .panel__handle').click());
+    // Material is dropped from Present (owner, 2026-12-13): the panel is gone; its Display section is Render's.
+    t.ok(await page.evaluate(() => ![...document.querySelectorAll('.panel--material > .panel__handle')].some((h) => h.getClientRects().length > 0)), 'Present drops the Material panel (it has no tab)');
     const plain = await page.evaluate(async () => {
       const mats = window.__sculpt.viewer.materials;
       const sel = [...document.querySelectorAll('.panel--render select')].find((x) => [...x.options].some((o) => o.textContent === 'Albedo only'));

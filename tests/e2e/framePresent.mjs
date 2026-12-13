@@ -253,7 +253,7 @@ export const suites = {
         old: getComputedStyle(document.querySelector('body > .topbar') ?? document.body).display,
       }));
       t.ok(JSON.stringify(strip.menus) === JSON.stringify(['File', 'Edit', 'View', 'Help']), `the strip has File, Edit, View and Help (${strip.menus})`);
-      checkShape(t, 'Present workspace', await readMenus(p, 'Present workspace'), { names: 'File,Edit,View,Help', edit: 'Preferences…', view: 'Shadows|Scene panel|Camera panel|Lighting panel|Frames panel|Project panel|Material panel|Render panel|Output panel|Hide interface|Armature|Sculpt|Paint|Present' });
+      checkShape(t, 'Present workspace', await readMenus(p, 'Present workspace'), { names: 'File,Edit,View,Help', edit: 'Preferences…', view: 'Shadows|Scene panel|Camera panel|Light panel|Frames panel|Project panel|Render panel|Output panel|Hide interface|Armature|Sculpt|Paint|Present' });
       t.ok(
         strip.steps.map((s) => s.text).join() === 'Armature,Sculpt,Paint,Present' && strip.steps[3].current === 'step',
         `the path reads Armature, Sculpt, Paint, Present with Present current (${JSON.stringify(strip.steps.map((s) => [s.text, s.current]))})`,
@@ -269,7 +269,7 @@ export const suites = {
       await until(p, () => /Forms/.test(document.querySelector('.bz-readout')?.textContent ?? ''), null, 15_000);
       r = await readout(p);
       t.ok(/Stage\s+Forms/.test(r.text), `and follows the playhead to the next stage (${r.text})`);
-      // Tabs: Project stands open at the right; Output, Render, Material and Frames are tabs away, Scene, Camera and Lighting at the left.
+      // Tabs: Frames and Project stand open at the left with Scene and Camera; Light, Render and Output are tabs away at the right.
       const tabs = await p.evaluate(() => {
         const open = (s) => !document.querySelector(s)?.classList.contains('panel--collapsed');
         return {
@@ -279,8 +279,8 @@ export const suites = {
           names: [...document.querySelectorAll('.panel > .panel__handle')].filter((h) => h.getClientRects().length).sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left).map((h) => h.querySelector('.handle__label').textContent),
         };
       });
-      t.ok(tabs.project && !tabs.output && !tabs.render, `Project is open at the right, Output and Render are closed (${JSON.stringify(tabs)})`);
-      t.ok(tabs.names.join() === 'Scene,Camera,Lighting,Frames,Project,Material,Render,Output', `the tabs are Scene, Camera, Lighting at the left and Frames, Project, Material, Render, Output at the right (${tabs.names})`);
+      t.ok(tabs.project && !tabs.output && tabs.render, `Project is open, Output is closed, and Render stands open as drawn on the first view (${JSON.stringify(tabs)})`);
+      t.ok(tabs.names.join() === 'Scene,Camera,Frames,Project,Light,Render,Output', `the tabs are Scene, Camera, Frames and Project at the left and Light, Render, Output at the right (${tabs.names})`);
 
       // Hide the interface and back, by the strip's button.
       await p.click('.bz-strip__hide');
@@ -292,7 +292,7 @@ export const suites = {
       // View menu: the panels and Hide interface.
       await p.click('.bz-menuname:has-text("View")');
       const view = await p.evaluate(() => [...document.querySelectorAll('.file-menu--view:not([hidden]) .file-menu__item')].map((i) => i.textContent.replace(/\s+/g, ' ').trim()));
-      t.ok(['Scene panel', 'Camera panel', 'Lighting panel', 'Frames panel', 'Project panel', 'Material panel', 'Render panel', 'Output panel', 'Hide interface'].every((w) => view.some((v) => v.startsWith(w))), `View has the eight panels and Hide interface (${JSON.stringify(view)})`);
+      t.ok(['Scene panel', 'Camera panel', 'Light panel', 'Frames panel', 'Project panel', 'Render panel', 'Output panel', 'Hide interface'].every((w) => view.some((v) => v.startsWith(w))), `View has the seven panels and Hide interface (${JSON.stringify(view)})`);
       await p.keyboard.press('Escape');
       // Hiding put the panels away (Tab's rule everywhere): the tabs bring them back.
       await p.click('.panel--project > .panel__handle');
@@ -349,8 +349,8 @@ export const suites = {
       // --- Lighting, Camera, Render: the look ---------------------------------------------------
       await p.click('.panel--lighting > .panel__handle');
       await settle(p, 500);
-      t.ok((await sectionsOf(p, 'panel--lighting')).join() === 'Rig,Key', `the Lighting tab opens at the left, with the Rig and the picked light (${await sectionsOf(p, 'panel--lighting')})`);
-      t.ok(await p.evaluate(() => !document.querySelector('.panel--project').classList.contains('panel--collapsed')), 'and Project stays open at the right');
+      t.ok((await sectionsOf(p, 'panel--lighting')).join() === 'Key', `the Light tab opens at the right, with the picked light (${await sectionsOf(p, 'panel--lighting')})`);
+      t.ok(await p.evaluate(() => !document.querySelector('.panel--project').classList.contains('panel--collapsed')), 'and Project stays open');
       const lightBefore = await p.evaluate(() => JSON.stringify(window.__bozzetto.lighting.serialize()));
       // The key light's intensity, by its slider.
       const moved = await p.evaluate(() => {
