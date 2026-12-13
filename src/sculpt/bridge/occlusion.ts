@@ -71,13 +71,13 @@ interface Stroke {
   nEnt: number;
 }
 
+let epochNo = 0;
 let stroke: Stroke = fresh();
 let triV: Int32Array<ArrayBuffer> = new Int32Array(3 * 4096);
 let triS: Int32Array<ArrayBuffer> = new Int32Array(4096);
 let triBox: Float32Array<ArrayBuffer> = new Float32Array(4 * 4096);
 let entTri: Int32Array<ArrayBuffer> = new Int32Array(8192);
 let entNext: Int32Array<ArrayBuffer> = new Int32Array(8192);
-let epochNo = 0;
 
 function fresh(): Stroke {
   return { key: null, epoch: ++epochNo, tiles: [], tilesX: 0, tilesY: 0, screens: new Map(), nTri: 0, nEnt: 0 };
