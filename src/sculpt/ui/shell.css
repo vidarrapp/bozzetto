@@ -1362,11 +1362,11 @@ body.presenting .sculpt-cursor {
   opacity: 0;
 }
 
-body.bz-shell.presenting .panel:not(.panel--lighting):not(.panel--camera):not(.panel--render):not(.panel--output):not(.panel--scene):not(.panel--material) {
+body.bz-shell.presenting .panel:not(.panel--lighting):not(.panel--camera):not(.panel--render):not(.panel--output):not(.panel--scene) {
   visibility: hidden !important;
 }
 
-body.bz-shell.presenting .panel:not(.panel--lighting):not(.panel--camera):not(.panel--render):not(.panel--output):not(.panel--scene):not(.panel--material) > .panel__handle {
+body.bz-shell.presenting .panel:not(.panel--lighting):not(.panel--camera):not(.panel--render):not(.panel--output):not(.panel--scene) > .panel__handle {
   display: none;
 }
 

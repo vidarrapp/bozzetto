@@ -1,7 +1,7 @@
 import { DEFAULT_CAVITY, type Viewer, type LookState, type ToneMappingId } from '../viewer/Viewer';
 import { buildBackgroundGround } from './backgroundGround';
 import { EnvironmentLightHost } from './environmentLight';
-import { LIGHT_NAMES, LIGHT_PICK_EVENT, LIGHTS_CHANGED_EVENT, announceLightsChanged, settlePick } from './presentLights';
+import { LIGHT_NAMES, LIGHT_PICK_EVENT, LIGHTS_CHANGED_EVENT, isSpotId, settlePick } from './presentLights';
 import { PRESETS, presetRig, SPOT_LIMITS, type AnyLightId, type Lighting, type LightId, type Point3, type RigValues, type SpotId, type SpotStateView } from '../viewer/Lighting';
 import { div, labelRow, selectEl } from './dom';
 import { colorPicker, type ColorPickerHandle } from './ColorPicker';
@@ -25,24 +25,7 @@ import {
   range,
   section,
 } from './Panel';
-import { rigAssets } from '../library/assets';
-import { askText, askWindow, tellWindow } from './askWindow';
-import { makeRigThumb } from './rigThumbs';
-import { downloadBlob } from './download';
-import {
-  RIGS_CHANGED_EVENT,
-  RIG_EXT,
-  cleanRigName,
-  deleteRig,
-  myRigs,
-  parseRigFile,
-  renameRig,
-  rigFileName,
-  rigFileText,
-  rigNamed,
-  saveRig,
-  type SavedRig,
-} from './rigLibrary';
+import { RIGS_CHANGED_EVENT, myRigs } from './rigLibrary';
 
 /**
  * The look panels, three tabs that take the place of the one Render panel:
@@ -83,6 +66,15 @@ export interface LookPanelsOptions {
   owner: 'viewer' | 'sculpt';
   side: PanelSide;
   tabs: Array<'lighting' | 'camera' | 'render'>;
+  /**
+   * Per-tab side override: a tab listed here is built on that side instead of `side`. Present uses it to put
+   * Lighting (Light) and Render at the right while Camera stays at the left (owner, 2026-12-13).
+   */
+  sides?: Partial<Record<'lighting' | 'camera' | 'render', PanelSide>>;
+  /** The Lighting panel's tab and heading; Present renames it "Light" (owner, 2026-12-13). Default "Lighting". */
+  lightTitle?: string;
+  /** Drop the Rig section (and its Rotate rig) from the Lighting panel. Present's Light panel has no Rig (owner, 2026-12-13). */
+  hideRig?: boolean;
   /** The look Reset look goes back to; the viewer's as it stands when this is left out. */
   openedLook?: LookState;
   /**
@@ -90,6 +82,11 @@ export interface LookPanelsOptions {
    * select alone: a visitor's changes are never kept.
    */
   rigLibrary: boolean;
+  /**
+   * Opens the asset library on its Lighting (light rigs) tab. The Rig section's browse button
+   * calls it; the public viewer, which has no library, leaves it out and keeps no picker.
+   */
+  onBrowseRigs?: () => void;
   /**
    * Present's Lighting tab: the rows of the picked light only (presentLights has the pick, the Scene tab and the keys
    * set it), with no Add spot light (the Scene tab's Create makes spots). Off, as in the public viewer, every light's
@@ -172,7 +169,7 @@ abstract class LookPanel extends SidePanel {
     protected readonly shared: Shared,
     id: string,
     title: string,
-    side: PanelSide = shared.opts.side,
+    side: PanelSide = shared.opts.sides?.[id as 'lighting' | 'camera' | 'render'] ?? shared.opts.side,
   ) {
     super({ id, title, side, variant: `panel--${id}`, collapsed: true });
     this.viewer = shared.viewer;
@@ -230,8 +227,6 @@ class LightingPanel extends LookPanel {
   private readonly env: EnvironmentLightHost | null;
   private shadowsCheckbox?: HTMLInputElement;
   private lightControls?: HTMLDivElement;
-  private manageList?: HTMLDivElement;
-  private manageOpen = false;
   private readonly onRigs = (): void => {
     if (!this.isCollapsed()) this.rebuild();
   };
@@ -247,7 +242,7 @@ class LightingPanel extends LookPanel {
   private pickedSection?: HTMLElement;
 
   constructor(shared: Shared) {
-    super(shared, 'lighting', 'Lighting');
+    super(shared, 'lighting', shared.opts.lightTitle ?? 'Lighting');
     this.env = shared.opts.oneLight ? null : new EnvironmentLightHost(() => this.viewer);
     window.addEventListener(RIGS_CHANGED_EVENT, this.onRigs);
     window.addEventListener(LIGHT_PICK_EVENT, this.onPick);
@@ -263,14 +258,14 @@ class LightingPanel extends LookPanel {
   }
 
   protected build(body: HTMLElement): void {
-    this.buildRig(body);
+    if (!this.shared.opts.hideRig) this.buildRig(body);
     this.lightControls = div('light-controls');
     if (this.shared.opts.oneLight) {
       // Present: what applies to the whole rig is above, and the picked light's own rows are the rest of the tab,
       // under its name. The other lights are the Scene tab's to list; the Shadows master is Render's and the
       // Environment light the Scene tab's.
       const lighting = this.viewer.lighting;
-      const picked = settlePick((id) => lighting.hasSpot(id));
+      const picked = settlePick((id) => (isSpotId(id) ? lighting.hasSpot(id) : !lighting.isRemoved(id)));
       this.pickedSection = section(body, LIGHT_NAMES[picked]);
       this.pickedSection.classList.add('section--light');
       this.pickedSection.appendChild(this.lightControls);
@@ -295,70 +290,16 @@ class LightingPanel extends LookPanel {
 
   private buildRig(body: HTMLElement): void {
     const sec = section(body, 'Rig');
-    const select = document.createElement('select');
-    select.setAttribute('aria-label', 'Rig');
-    const built = document.createElement('optgroup');
-    built.label = 'Built in';
-    for (const p of rigAssets()) built.appendChild(new Option(p.label, BUILT + p.id));
-    select.appendChild(built);
-    const mine = myRigs();
-    if (mine.length) {
-      const group = document.createElement('optgroup');
-      group.label = 'My rigs';
-      for (const r of mine) group.appendChild(new Option(r.name, MINE + r.id));
-      select.appendChild(group);
-    }
-    // Said as the lights are: lights that match no rig are Custom.
-    const custom = new Option('Custom', CUSTOM);
-    custom.hidden = true;
-    select.appendChild(custom);
-    this.rigSelect = select;
-    this.syncRig(mine);
-    select.addEventListener('change', () => {
-      const v = select.value;
-      if (v.startsWith(BUILT)) this.viewer.lighting.applyPreset(v.slice(BUILT.length));
-      else if (v.startsWith(MINE)) {
-        const rig = myRigs().find((r) => r.id === v.slice(MINE.length));
-        if (rig) this.viewer.lighting.applyRig(rig.rig);
-      } else return;
-      // The rig may have taken the picked spot: settle it (as Remove does), then tell the Scene tab's Lights
-      // group - the rows follow through the same event.
-      settlePick((sid) => this.viewer.lighting.hasSpot(sid));
-      announceLightsChanged();
-    });
-    sec.appendChild(labelRow('Rig', select));
+    // The rig picker moved to the asset library's Lighting tab (owner, 2026-12-12): a browse
+    // button opens it there instead of a dropdown here. Only the pages that have the library wire
+    // onBrowseRigs, so the button shows where it can act; elsewhere the Rig section keeps just
+    // Rotate rig. syncRig and the rig rows stay; they have no select to write to now, so inert.
+    const browse = button('Browse…', () => this.shared.opts.onBrowseRigs?.());
+    browse.setAttribute('aria-label', 'Browse light rigs in the asset library');
+    browse.dataset.role = 'rig-browse';
+    if (this.shared.opts.onBrowseRigs) sec.appendChild(labelRow('Rig', browse));
     // The rig's own turn, with the rig (it stood in the Lights section; owner, 2026-12-04).
     sec.appendChild(this.rotateRigRow());
-
-    if (!this.shared.opts.rigLibrary) return;
-    const row = div('rig-actions');
-    const save = button('Save rig…', () => void this.saveCurrent());
-    const importBtn = button('Import rig…', () => file.click());
-    const manage = button('Manage', () => {
-      this.manageOpen = !this.manageOpen;
-      this.paintManage(manage);
-    });
-    manage.setAttribute('aria-expanded', 'false');
-    for (const b of [save, importBtn, manage]) b.className = 'btn btn--small rig-actions__btn';
-    save.dataset.role = 'rig-save';
-    importBtn.dataset.role = 'rig-import';
-    manage.dataset.role = 'rig-manage';
-    // The file, chosen from the Import button: a rig file is small, read whole.
-    const file = document.createElement('input');
-    file.type = 'file';
-    file.accept = `${RIG_EXT},application/json,.json`;
-    file.hidden = true;
-    file.className = 'rig-file';
-    file.addEventListener('change', () => {
-      const f = file.files?.[0];
-      file.value = '';
-      if (f) void this.importFile(f);
-    });
-    row.append(save, importBtn, manage, file);
-    sec.appendChild(row);
-    this.manageList = div('rig-manage');
-    sec.appendChild(this.manageList);
-    this.paintManage(manage);
   }
 
   /** The Rig select shows the rig the lights are at, or Custom. */
@@ -376,119 +317,6 @@ class LightingPanel extends LookPanel {
     const custom = [...sel.options].find((o) => o.value === CUSTOM);
     if (custom) custom.hidden = value !== CUSTOM;
     sel.value = value;
-  }
-
-  private async saveCurrent(): Promise<void> {
-    const name = await askText({
-      title: 'Save rig',
-      label: 'Name',
-      text: 'Keeps the lights as they are, on this device.',
-      yes: 'Save',
-    });
-    if (name === null) return;
-    const clean = cleanRigName(name);
-    if (!clean) {
-      await tellWindow({ title: 'The rig needs a name', text: 'Type a name for it.' });
-      return;
-    }
-    if (rigNamed(clean)) {
-      const replace = await askWindow({ title: `Replace "${clean}"?`, text: 'A rig with this name is kept already. It gets these lights instead.', yes: 'Replace', danger: true });
-      if (!replace) return;
-    }
-    const kept = saveRig(clean, this.viewer.lighting.rigValues());
-    if (kept) void makeRigThumb(this.viewer, kept);
-    else await this.notKept();
-  }
-
-  private notKept(): Promise<void> {
-    return tellWindow({
-      title: 'The rig could not be kept',
-      text: 'Rigs are kept on this device, and keeping things on this device is off.',
-    });
-  }
-
-  private async importFile(f: File): Promise<void> {
-    let text = '';
-    try {
-      text = await f.text();
-    } catch {
-      await tellWindow({ title: 'This rig cannot be imported', text: 'The file could not be read.' });
-      return;
-    }
-    const parsed = parseRigFile(text, f.name.replace(/\.[^.]*$/, ''));
-    if (!parsed.ok) {
-      await tellWindow({ title: 'This rig cannot be imported', text: parsed.error });
-      return;
-    }
-    let { name } = parsed.value;
-    if (rigNamed(name)) {
-      const replace = await askWindow({ title: `Replace "${name}"?`, text: 'A rig with this name is kept already. The file replaces it.', yes: 'Replace', danger: true });
-      if (!replace) return;
-    }
-    this.viewer.lighting.applyRig(parsed.value.rig);
-    name = cleanRigName(name);
-    const imported = saveRig(name, parsed.value.rig);
-    if (imported) void makeRigThumb(this.viewer, imported);
-    else await this.notKept();
-    // The rig may have taken the picked spot: settle it (as Remove does), then tell the Scene tab's Lights
-    // group - the rows follow through the same event.
-    settlePick((sid) => this.viewer.lighting.hasSpot(sid));
-    announceLightsChanged();
-    this.syncRig();
-  }
-
-  /** The Manage list: each of my rigs with Rename, Export and Delete. */
-  private paintManage(toggle: HTMLButtonElement): void {
-    const list = this.manageList;
-    if (!list) return;
-    toggle.setAttribute('aria-expanded', String(this.manageOpen));
-    toggle.classList.toggle('is-on', this.manageOpen);
-    list.hidden = !this.manageOpen;
-    list.replaceChildren();
-    if (!this.manageOpen) return;
-    const mine = myRigs();
-    if (!mine.length) {
-      const none = document.createElement('p');
-      none.className = 'rig-manage__none';
-      none.textContent = 'No saved rigs yet. Save rig keeps the lights as they are.';
-      list.appendChild(none);
-      return;
-    }
-    for (const r of mine) list.appendChild(this.manageRow(r, toggle));
-  }
-
-  private manageRow(r: SavedRig, toggle: HTMLButtonElement): HTMLElement {
-    const row = div('rig-manage__row');
-    row.dataset.rig = r.name;
-    const name = document.createElement('span');
-    name.className = 'rig-manage__name';
-    name.textContent = r.name;
-    const rename = button('Rename', async () => {
-      const next = await askText({ title: 'Rename rig', label: 'Name', yes: 'Rename', value: r.name });
-      if (next === null) return;
-      const clean = cleanRigName(next);
-      if (!clean) return;
-      if (clean.toLowerCase() !== r.name.toLowerCase() && rigNamed(clean)) {
-        await tellWindow({ title: 'That name is taken', text: 'A rig with this name is kept already. Pick another.' });
-        return;
-      }
-      if (!renameRig(r.id, clean)) await this.notKept();
-    });
-    const exportBtn = button('Export', () => {
-      downloadBlob(new Blob([rigFileText(r.name, r.rig)], { type: 'application/json' }), rigFileName(r.name));
-    });
-    const del = button('Delete', async () => {
-      const yes = await askWindow({ title: `Delete "${r.name}"?`, text: 'The rig is removed from this device. A file you exported stays.', yes: 'Delete', danger: true });
-      if (yes && !deleteRig(r.id)) await this.notKept();
-    });
-    rename.dataset.role = 'rig-rename';
-    exportBtn.dataset.role = 'rig-export';
-    del.dataset.role = 'rig-delete';
-    for (const b of [rename, exportBtn, del]) b.className = 'btn btn--small rig-manage__btn';
-    del.classList.add('btn--danger');
-    row.append(name, rename, exportBtn, del);
-    void toggle;
-    return row;
   }
 
   // --- lights --------------------------------------------------------------------
@@ -533,23 +361,18 @@ class LightingPanel extends LookPanel {
     this.lightControls.replaceChildren();
     const pickers = this.shared.lightPickers;
     const one = !!this.shared.opts.oneLight;
-    const picked = one ? settlePick((id) => this.viewer.lighting.hasSpot(id)) : null;
+    const picked = one ? settlePick((id) => (isSpotId(id) ? this.viewer.lighting.hasSpot(id) : !this.viewer.lighting.isRemoved(id))) : null;
     for (const light of this.viewer.lighting.state()) {
       if (picked && light.id !== picked) continue;
       const box = div('light');
       box.dataset.light = light.id;
+      // The on/off switch is gone (owner, 2026-12-12): the Scene tab's eye icon toggles
+      // visibility. The row keeps the light's name as its heading.
       const head = div('light__head');
-      head.appendChild(
-        // Under its name as the heading, the switch only says On.
-        checkbox(one ? 'On' : light.label, light.enabled, (on) => {
-          this.viewer.lighting.setEnabled(light.id, on);
-          // A disabled light's settings drive nothing; fold them away and
-          // rebuild on re-enable so the rows come back with live values. The
-          // announce rebuilds the rows (the Lights group answers it too).
-          if (one) announceLightsChanged();
-          else this.rebuildLightControls();
-        }),
-      );
+      const name = document.createElement('span');
+      name.className = 'light__name';
+      name.textContent = light.label;
+      head.appendChild(name);
       box.appendChild(head);
 
       if (!light.enabled) {
@@ -626,27 +449,14 @@ class LightingPanel extends LookPanel {
       if (only && spot.id !== only) continue;
       const box = div('light light--spot');
       box.dataset.light = spot.id;
+      // The on/off switch and the Remove button are gone (owner, 2026-12-12): the Scene
+      // tab's eye toggles visibility and its delete icon removes the spot. The row keeps the
+      // spot's name as its heading.
       const head = div('light__head');
-      head.appendChild(
-        checkbox(only ? 'On' : spot.label, spot.enabled, (on) => {
-          patch(spot.id, { enabled: on });
-          this.rebuildLightControls();
-          if (only) announceLightsChanged();
-        }),
-      );
-      const remove = button('Remove', () => {
-        pickers.get(spot.id)?.dispose();
-        pickers.delete(spot.id);
-        lighting.removeSpot(spot.id);
-        if (only) {
-          settlePick((id) => lighting.hasSpot(id));
-          announceLightsChanged();
-        } else this.rebuildLightControls();
-      });
-      remove.className = 'btn btn--small light__remove';
-      remove.dataset.role = 'spot-remove';
-      remove.setAttribute('aria-label', `Remove ${spot.label}`);
-      head.appendChild(remove);
+      const name = document.createElement('span');
+      name.className = 'light__name';
+      name.textContent = spot.label;
+      head.appendChild(name);
       box.appendChild(head);
       if (!spot.enabled) {
         pickers.get(spot.id)?.close();

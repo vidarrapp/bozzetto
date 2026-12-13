@@ -69,7 +69,7 @@ import { SHELL_LAYOUT_EVENT } from './ui/shellLayout';
 import * as blendModule from '../paint/blend';
 import { projectSource } from './bridge/projectSource';
 import type { ProjectSource } from './bridge/paintTools';
-import { askWindow } from '../ui/askWindow';
+import { askText, askWindow } from '../ui/askWindow';
 import './ui/shell.css';
 import { Studio } from '../studio/Studio';
 import { sculptWorkspaces } from './workspaces';
@@ -555,8 +555,10 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
   // model back from the look (Reset look returns to this, too).
   viewer.setAO({ enabled: false });
   viewer.setSculptShading(true);
-  // Flat shading is the sculpt default; the panel checkbox drives it live.
-  viewer.materials.setFlatShading(true);
+  // Smooth shading is the sculpt default (owner call, 2026-12-11): the
+  // material starts smooth and this no longer forces flat, so a new scene
+  // opens smooth while a loaded project keeps its own saved setting. The
+  // panel checkbox still drives it live.
   // Clay, not the viewer's neutral grey: warmer and less rough, which reads
   // form better under a single key light and suits what the app is for.
   // Sculpt-local, so a published project's own saved material is untouched.
@@ -1041,7 +1043,7 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
   /** The light an off-light note was made for, so a drag says it once. */
   let offNoted: AnyLightId | null = null;
   /** Whether a light of the rig is there to pick: the three directional ones always, a spot once it is added. */
-  const lightExists = (id: AnyLightId): boolean => (id === 'spot1' || id === 'spot2' ? lighting.hasSpot(id) : true);
+  const lightExists = (id: AnyLightId): boolean => (id === 'spot1' || id === 'spot2' ? lighting.hasSpot(id) : !lighting.isRemoved(id));
   const lightOn = (id: AnyLightId): boolean =>
     id === 'spot1' || id === 'spot2' ? !!lighting.spotState().find((sp) => sp.id === id)?.enabled : !!lighting.state().find((l) => l.id === id)?.enabled;
   /** The picked spot's lamp is orange, and the markers are drawn for the pick as it stands (not waiting for a frame). */
@@ -1063,7 +1065,6 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
    * come here (PresentMode.pickLight). `say` puts the light's name on the status line.
    */
   const selectLight = (id: AnyLightId, say: boolean): boolean => {
-    if (!presenting) return false;
     if (!lightExists(id)) {
       if (say) sayLight(`No ${LIGHT_NAMES[id]} light. Add one with Create in the Scene tab.`);
       return false;
@@ -1454,13 +1455,11 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
     handleRelease: () => lightHandles?.release(),
     // A press on the marker of a light that is not the picked one picks it, said on the status line as a key's pick is.
     markerPick: (x, y) => {
-      if (!presenting) return false;
       const hit = lightMarkers?.lightAt(x, y) ?? null;
       if (!hit || hit === pickedLight()) return false;
       return selectLight(hit, true);
     },
     lampAt: (x, y) => {
-      if (!presenting) return false;
       const hit = viewer.lamps.hit(x, y, viewer.camera, viewer.captureCanvas.getBoundingClientRect(), viewer.subjectBoundsNow(), lighting);
       if (!hit) return false;
       selectLight(hit, false);
@@ -2241,6 +2240,14 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
   // Rename, eye and padlock bypass the undo stack: sync the display side
   // (visibility, the stats corner name) and let the autosave know directly.
   scenePanel.onBrowse = () => studio.library.open('materials', 'bozzetto');
+  // Light rigs under Create (owner call): browse the library's rigs, or save the current one under a name.
+  scenePanel.onBrowseRigs = () => studio.library.open('lighting');
+  scenePanel.onSaveRig = () => {
+    void askText({ title: 'Save the current light rig as:', yes: 'Save', value: 'My rig' }).then((name) => {
+      if (name === null) return;
+      viewer.saveRig(name);
+    });
+  };
   scenePanel.onSceneEdit = () => {
     reconcile();
     if (gizmo.isActive()) gizmo.attach(gizmoTarget());
@@ -2371,7 +2378,11 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
     owner: 'sculpt',
     side: 'left',
     tabs: ['lighting', 'camera', 'render'],
+    sides: { lighting: 'right', render: 'right' },
+    lightTitle: 'Light',
+    hideRig: true,
     rigLibrary: true,
+    onBrowseRigs: () => studio.library.open('lighting'),
     oneLight: true,
     displayControls: () => (studio.material.displayHosted ? studio.material.displayRoot : null),
     displayClose: () => studio.material.closeDisplayPopovers(),

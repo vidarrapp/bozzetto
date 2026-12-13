@@ -655,7 +655,7 @@ export const suites = {
     t.ok(u.rows === 2 && u.fields === 0, `one row a layer, with no slider or select in a row (${u.rows} rows, ${u.fields} fields)`);
     t.ok(u.h.every((h) => h <= 34), `rows are about 32px (${u.h.join(',')})`);
     t.ok(!u.selOff && !u.sliderOff && u.mode === 'multiply' && u.readout === '60%' && u.sameRow, `the select and Opacity above the list show the active layer, on one row (${JSON.stringify({ mode: u.mode, readout: u.readout, sameRow: u.sameRow })})`);
-    t.eq(u.vals.join('|'), 'Multiply 60%|', 'the list shows "Multiply 60%" quietly, and nothing for a Normal layer at 100%');
+    t.eq(u.vals.join('|'), '60%|', 'the list shows the opacity quietly, and nothing for a Normal layer at 100% (the blend mode is the panel top control, owner 2026-12-12)');
     t.eq(u.baseControls, 1, 'Base has no eye, only its menu (Flatten all)');
     await page.evaluate(() => document.querySelector('.layers-paint .layer-row--base').click());
     u = await ui();

@@ -22,6 +22,7 @@ import {
 import type { WebGPURenderer } from 'three/webgpu';
 import { detectQuality, SHADOW_TIERS, type ShadowTier } from './quality';
 import { hexColor } from './color';
+import { saveRig as saveRigToLibrary, type SavedRig } from '../ui/rigLibrary';
 
 export type LightId = 'key' | 'fill' | 'rim';
 
@@ -159,6 +160,12 @@ export interface LightingState {
   rigRotation: number;
   /** The spot lights, absent on a record from before there were any. */
   spots?: Partial<Record<SpotId, SpotConfig>>;
+  /**
+   * The rig lights (key/fill/rim) that were taken out of the scene. Absent on
+   * a record from before directionals were deletable; an empty or missing list
+   * means all three are present, as they always were.
+   */
+  removed?: LightId[];
   /**
    * Master shadow switch (shift+S, and the panel checkbox). Optional so
    * saves written before it existed still parse; without it a saved look
@@ -382,6 +389,12 @@ export class Lighting {
   private readonly sizes: Record<LightId, number>;
 
   private readonly config: Record<LightId, DirLightConfig>;
+  /**
+   * The rig lights taken out of the scene (owner: directionals are deletable
+   * now, as spots always were). A removed light is off and hidden from the
+   * panel; its config stays so undo and a preset bring it back as it was.
+   */
+  private readonly removedDirs = new Set<LightId>();
   private rigRotationDeg = 0;
   /**
    * Only the key casts by default (Armature mode, owner call): a preset
@@ -525,6 +538,39 @@ export class Lighting {
       () => this.putSpot(id, was),
       () => this.putSpot(id, null),
     );
+  }
+
+  /**
+   * Take a rig light (key/fill/rim) out of the scene, as a spot is taken out:
+   * its light goes off and the panel drops it. Its config stays, so undo and a
+   * preset bring it back as it was. The pick moves off it (the caller settles).
+   */
+  removeDirectional(id: LightId): void {
+    if (this.removedDirs.has(id)) return;
+    const wasEnabled = this.config[id].enabled;
+    this.removedDirs.add(id);
+    this.config[id].enabled = false;
+    this.refresh();
+    this.onSpotsChange?.();
+    this.history?.(
+      () => {
+        this.removedDirs.delete(id);
+        this.config[id].enabled = wasEnabled;
+        this.refresh();
+        this.onSpotsChange?.();
+      },
+      () => {
+        this.removedDirs.add(id);
+        this.config[id].enabled = false;
+        this.refresh();
+        this.onSpotsChange?.();
+      },
+    );
+  }
+
+  /** Whether a rig light has been taken out of the scene. */
+  isRemoved(id: LightId): boolean {
+    return this.removedDirs.has(id);
   }
 
   /** The spots a rig or a record names, each held to its limits; any it does not name are taken out. Call refresh after. */
@@ -753,6 +799,11 @@ export class Lighting {
     return null;
   }
 
+  /** Save the current lights under a name; the Lighting tab's browse lists them under Mine. */
+  saveRig(name: string): SavedRig | null {
+    return saveRigToLibrary(name, this.rigValues());
+  }
+
   /** Whether the lights are this rig now (the same comparison activePreset makes). */
   matchesRig(rig: RigValues): boolean {
     const near = (a: number, b: number): boolean => Math.abs(a - b) < 1e-3;
@@ -835,6 +886,7 @@ export class Lighting {
 
   applyPreset(id: string): void {
     const preset = PRESETS.find((p) => p.id === id) ?? PRESETS[0];
+    this.removedDirs.clear();
     this.config.key = { ...preset.key };
     this.config.fill = { ...preset.fill };
     this.config.rim = { ...preset.rim };
@@ -1128,7 +1180,7 @@ export class Lighting {
   }
 
   state(): LightStateView[] {
-    return ALL.map((id) => ({
+    return ALL.filter((id) => !this.removedDirs.has(id)).map((id) => ({
       id,
       label: LIGHT_LABELS[id],
       enabled: this.config[id].enabled,
@@ -1156,12 +1208,15 @@ export class Lighting {
       },
       rigRotation: this.rigRotationDeg,
       ...(this.spotCount() ? { spots: Object.fromEntries(SPOT_IDS.filter((id) => this.spotConf[id]).map((id) => [id, { ...this.spotConf[id]! }])) } : {}),
+      ...(this.removedDirs.size ? { removed: [...this.removedDirs] } : {}),
       shadowsMaster: this.shadowsMaster,
     };
   }
 
   /** Apply a persisted rig state, defensively (data may be partial or old). */
   applyState(state: Partial<LightingState>): void {
+    this.removedDirs.clear();
+    if (Array.isArray(state.removed)) for (const id of state.removed) if (id === 'key' || id === 'fill' || id === 'rim') this.removedDirs.add(id);
     for (const id of ALL) this.config[id] = mergeLight(this.config[id], state[id]);
     // A record from before version 2 has the rim's box unticked because
     // that was the default then, not because anyone chose it, and the rim

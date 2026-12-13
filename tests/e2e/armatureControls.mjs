@@ -147,8 +147,8 @@ async function armatureControls(page, base, t) {
     const segment = dist(p.joint, p.base);
     const knee = p.c.startsWith('foot');
     t.ok(
-      Math.abs(len - segment * 0.5) < segment * 0.05,
-      `${p.c}: the pole target sits ${len.toFixed(1)} cm from its joint, half the ${segment.toFixed(1)} cm segment above it`,
+      Math.abs(len - segment * 1.0) < segment * 0.05,
+      `${p.c}: the pole target sits ${len.toFixed(1)} cm from its joint, a full ${segment.toFixed(1)} cm segment above it`,
     );
     t.ok(knee ? off[2] > 0 : off[2] < 0, `${p.c}: out ${knee ? 'in front of the knee' : 'behind the elbow'} (z offset ${off[2].toFixed(1)})`);
     t.ok(

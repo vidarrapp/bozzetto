@@ -117,7 +117,7 @@ const LOOK_DISTANCE = 1.5;
 /** How far along its bone the head's look-at starts from: about eye height. */
 const LOOK_FROM = 0.55;
 /** How far from its joint a pole target sits, as a share of the limb segment above the joint. */
-const POLE_DISTANCE = 0.5;
+const POLE_DISTANCE = 1.0;
 
 /**
  * A posable figure: the rig's bones as a three.js Bone tree, every block

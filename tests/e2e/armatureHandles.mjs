@@ -939,7 +939,7 @@ async function armatureHandlesPoint(page, base, t) {
     return { gap: Math.max(...before.map((p, i) => Math.hypot(...p.map((v, k) => v - after[i][k])))), out: new V(...before[0]).distanceTo(knee), seg: knee.distanceTo(top) };
   });
   t.ok(old.gap < 0.05, `an old record gets the targets where they are drawn today (${old.gap.toFixed(3)} cm off)`);
-  t.ok(Math.abs(old.out - 0.5 * old.seg) < 0.25 * old.seg, `out from the joint, about half the upper segment (${old.out.toFixed(1)} of ${old.seg.toFixed(1)} cm)`);
+  t.ok(Math.abs(old.out - 1.0 * old.seg) < 0.25 * old.seg, `out from the joint, about the full upper segment (${old.out.toFixed(1)} of ${old.seg.toFixed(1)} cm)`);
 
   // Dragged anywhere on the screen, under the pointer the whole way, never on the joint, the knee turning to it.
   await eachKind(page, base, t, async (p, kind, ptr) => {

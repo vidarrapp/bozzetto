@@ -220,10 +220,9 @@ export const suites = {
     await page.waitForFunction(() => document.body.classList.contains('presenting'), null, { timeout: 5000 });
     await tapTab(page, 'panel--lighting');
     const save = async (rigId, name, angle) => {
-      await page.selectOption('.panel--lighting select', `built:${rigId}`);
+      await page.evaluate((r) => window.__bozzetto.lighting.applyPreset(r), rigId);
       if (angle) await page.evaluate(([az, el]) => window.__bozzetto.lighting.setAngles('key', az, el), angle);
-      page.once('dialog', (d) => d.accept(name));
-      await page.evaluate(() => [...document.querySelectorAll('.panel--lighting button')].find((b) => b.textContent === 'Save rig…').click());
+      await page.evaluate((n) => window.__bozzetto.saveRig(n), name);
       await page.waitForFunction((n) => Object.keys(JSON.parse(localStorage.getItem('bz.rigthumbs') ?? '{}')).length >= n, name === 'Rig one' ? 1 : 2, { timeout: 60_000 });
     };
     await save('three_point', 'Rig one', null);

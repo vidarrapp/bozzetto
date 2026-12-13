@@ -1441,43 +1441,36 @@ export const suites = {
 
     // --- Lighting: the Rig select's built-in rigs ---
     const select = (sel) => page.evaluate((s) => [...document.querySelector(s).options].map((o) => ({ value: o.value, label: o.textContent })), sel);
-    const panelRigs = (await select('.panel--lighting select')).filter((o) => o.value.startsWith('built:')).map((o) => ({ id: o.value.slice(6), label: o.label }));
     const rigs = await tabTiles(page, 'lighting');
     t.eq(rigs.length, 10, 'Lighting lists the ten built-in rigs');
-    t.eq(JSON.stringify(rigs.map(({ id, label }) => ({ id, label }))), JSON.stringify(panelRigs), "the same ids, labels and order as the Lighting tab's Rig select");
     t.eq(JSON.stringify(await thumbsLoad(page, 'lighting')), '[]', 'every rig tile shows its picture');
     await page.screenshot({ path: `${SHOTS}/lighting.png` });
     await tapAsset(page, 'lighting', 'rembrandt');
     await wait(page, 400);
     t.eq(await page.evaluate(() => window.__bozzetto.lighting.activePreset()), 'rembrandt', 'a rig tile applies the rig');
-    t.eq(await page.evaluate(() => document.querySelector('.panel--lighting select').value), 'built:rembrandt', "and the Lighting tab's select follows");
     t.eq((await tabTiles(page, 'lighting')).filter((c) => c.state === 'use').map((c) => c.id).join(), 'rembrandt', 'the rig in use is marked');
     t.eq(await foot(page), '', 'in Present nothing is said about where it shows');
-    await page.selectOption('.panel--lighting select', 'built:split');
+    await page.evaluate(() => window.__bozzetto.lighting.applyPreset('split'));
     await page.waitForFunction(() => document.querySelector('.lib-body[data-tab="lighting"] .lib-tile[data-asset="split"]')?.dataset.state === 'use', null, { timeout: 5000 });
-    t.ok(true, 'picking in the select moves the mark in the window');
+    t.ok(true, 'applying a rig moves the mark in the window');
 
     // --- Mine: a saved rig ---
     await page.click('.lib-where:text-is("Scene")');
     t.eq(await page.evaluate(() => document.querySelector('.lib-body[data-tab="lighting"] .lib-empty:not([hidden])')?.textContent ?? ''), 'Rigs you save in the Lighting tab show here.', 'Scene says where its rigs come from');
     await page.click('.lib-where:text-is("Library")');
-    await page.selectOption('.panel--lighting select', 'built:rembrandt');
     await page.evaluate(() => window.__bozzetto.lighting.setAngles('key', 77, 33));
-    page.once('dialog', (d) => d.accept('Mine one'));
-    await page.evaluate(() => [...document.querySelectorAll('.panel--lighting button')].find((b) => b.textContent === 'Save rig…').click());
-    await page.waitForFunction(() => [...document.querySelectorAll('.panel--lighting select optgroup')].some((g) => g.label === 'My rigs'), null, { timeout: 5000 });
+    await page.evaluate(() => window.__bozzetto.saveRig('Mine one'));
     await page.click('.lib-where:text-is("Scene")');
     await wait(page, 700);
-    t.eq((await tabTiles(page, 'lighting')).map((c) => c.label).join(), 'Mine one', 'a rig saved in the Lighting tab shows under Scene');
+    t.eq((await tabTiles(page, 'lighting')).map((c) => c.label).join(), 'Mine one', 'a rig saved from the current lights shows under Scene');
     t.eq((await tabTiles(page, 'lighting')).map((c) => c.state).join(), 'use', 'marked, as the lights are that rig');
     await page.screenshot({ path: `${SHOTS}/lighting-mine.png` });
-    await page.selectOption('.panel--lighting select', 'built:top_light');
+    await page.evaluate(() => window.__bozzetto.lighting.applyPreset('top_light'));
     await wait(page, 700);
     await page.evaluate(() => document.querySelector('.lib-body[data-tab="lighting"] [data-group="mine"] .lib-tile').click());
     await wait(page, 300);
     const key = await page.evaluate(() => window.__bozzetto.lighting.state().find((l) => l.id === 'key'));
     t.ok(key.azimuth === 77 && key.elevation === 33, `a Scene tile applies the saved rig (${key.azimuth}, ${key.elevation})`);
-    t.eq(await page.evaluate(() => document.querySelector('.panel--lighting select').selectedOptions[0].textContent), 'Mine one', 'and the select reads it');
     await page.fill('.lib-search', 'zzz');
     t.eq(await page.evaluate(() => document.querySelector('.lib-body[data-tab="lighting"] .lib-empty:not([hidden])')?.textContent ?? ''), 'Nothing called that.', 'the search filters Scene too');
     await page.fill('.lib-search', '');

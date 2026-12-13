@@ -380,7 +380,7 @@ export const suites = {
     t.ok(await openPanel(page, 'Render'), "Sculpt: Present's Lighting tab opens");
     const sphere = await viewMiddle(page);
     // The key light, picked off the sphere it lights.
-    const keyAt = await swatchOf(page, 'Lighting', 'Colour', '.light');
+    const keyAt = await swatchOf(page, 'Light', 'Colour', '.light');
     const keyBefore = (await keyLight(page)).color;
     let drag = await pickDrag(page, keyAt, sphere.at, keyColourNot, keyBefore);
     t.ok(drag.sampling, "dragging the key light's swatch out starts a pick, with its stand-in cursor");
@@ -482,11 +482,11 @@ export const suites = {
     await page.setViewportSize({ width: 744, height: 1133 });
     await openForInput(page, base);
     t.ok(await openPanel(page, 'Render'), "Present's Lighting tab opens on a 744 x 1133 view");
-    const keyAt = await swatchOf(page, 'Lighting', 'Colour', '.light');
+    const keyAt = await swatchOf(page, 'Light', 'Colour', '.light');
     await page.mouse.click(...keyAt);
     const m = await page.evaluate(() => {
       const pop = [...document.querySelectorAll('.cpick__pop')].find((p) => !p.hidden);
-      const panel = [...document.querySelectorAll('.panel')].find((el) => el.dataset.panel === 'Lighting');
+      const panel = [...document.querySelectorAll('.panel')].find((el) => el.dataset.panel === 'Light');
       const r = (el) => el.getBoundingClientRect();
       return {
         panelLeft: panel.classList.contains('panel--left'),

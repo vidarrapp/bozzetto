@@ -609,7 +609,6 @@ const soloState = (page) =>
       objects,
       sign: panel.classList.contains('panel--solo'),
       chip: getComputedStyle(panel.querySelector('.outliner__solo')).display,
-      tab: getComputedStyle(panel.querySelector('.handle__note')).display,
       saved: session.serializeScene().meshes.map((r) => `${r.name}:${r.visible}`).join(' '),
       history: `${sm._undos.length}/${sm._curUndoIndex}`,
     };
@@ -810,14 +809,14 @@ const emptySpot = (page) =>
  * a press aimed at a slider before it ends lands off the screen.
  */
 const openPanel = async (page, title) => {
-  // The look is Present's (Lighting, Camera, Render at the left): a test that names the old
-  // Render panel gets Sculpt's Present and the Lighting tab, which holds the lights.
+  // The look is Present's (Light, Camera at the left; Render, Output at the right): a test that names the old
+  // Render panel gets Sculpt's Present and the Light tab, which holds the picked light.
   if (title === 'Render') {
     await page.evaluate(() => {
       const sculpt = window.__sculpt;
       if (sculpt && !sculpt.present?.isActive()) sculpt.present.enter();
     });
-    title = 'Lighting';
+    title = 'Light';
   } else if (title === 'Render tab') {
     // Present's own Render tab (tone, ambient occlusion, background).
     await page.evaluate(() => {
@@ -858,8 +857,8 @@ const openPanel = async (page, title) => {
 const sliderRow = (page, panel, label, nth = 0) =>
   page.evaluate(
     ([name0, caption, k]) => {
-      // The look's rows are in Lighting or Camera; the panel is opened if another is up.
-      const name = name0 === 'Render' ? (['Focus', 'Aperture', 'Lens'].includes(caption) ? 'Camera' : ['Bg blur', 'Bg brightness'].includes(caption) ? 'Scene' : ['Strength', 'Radius'].includes(caption) ? 'Render' : 'Lighting') : name0;
+      // The look's rows are in Light or Camera; the panel is opened if another is up. Present names the look tab "Light".
+      const name = name0 === 'Render' ? (['Focus', 'Aperture', 'Lens'].includes(caption) ? 'Camera' : ['Bg blur', 'Bg brightness'].includes(caption) ? 'Scene' : ['Strength', 'Radius'].includes(caption) ? 'Render' : 'Light') : name0;
       const p = [...document.querySelectorAll('.panel')].find((el) => el.dataset.panel === name);
       if (name0 === 'Render' && p?.classList.contains('panel--collapsed')) p.querySelector('.panel__handle').click();
       const row = p && [...p.querySelectorAll('label.compact')].filter((r) => r.firstElementChild?.textContent === caption)[k];
@@ -907,7 +906,7 @@ const doubleTap = async (dev, at) => {
 
 /** The defaults the ranges suite and the AO suite expect (Viewer's DEFAULT_AO / DEFAULT_CAVITY, Environment's). */
 const AO_DEFAULT = { intensity: 1, radius: 0.3, radiusCm: 2 };
-const CAVITY_DEFAULT = { strength: 0.4, radius: 5, softness: 1, strengthMax: 2, radiusMin: 2, radiusMax: 12 };
+const CAVITY_DEFAULT = { strength: 0.25, radius: 4, softness: 1, strengthMax: 2, radiusMin: 2, radiusMax: 12 };
 /** The environment's intensity is in slider units: 1 is ENV_SCALE to the renderer (Environment). */
 const HDRI_DEFAULT = 1;
 const ENV_SCALE = 0.2;
@@ -1745,7 +1744,7 @@ export const suites = {
 
     const before = await soloState(page);
     t.eq(showSolo(before), 'Sphere:hidden Cube:shown Torus:shown', 'the eye hides the sphere; the cube and the torus show');
-    t.ok(!before.solo && !before.sign && before.tab === 'none', `solo starts off, with no sign of it on the Scene panel (tab ${before.tab})`);
+    t.ok(!before.solo && !before.sign, 'solo starts off, with no sign of it on the Scene panel');
     const aimed = await aimAtCube();
     t.ok(aimed.hit === 'Cube' && aimed.ring, `a press over the cube picks it and rings it (${aimed.hit})`);
 
@@ -1755,7 +1754,7 @@ export const suites = {
     const on = await soloState(page);
     t.ok(on.solo, 'Alt+Q turns solo on');
     t.eq(showSolo(on), 'Sphere:hidden Cube:hidden Torus:shown', 'only the active torus shows; the others are hidden, flag and display');
-    t.ok(on.sign && on.tab === 'block' && on.chip !== 'none', `the Scene panel says Solo, docked on its tab (tab ${on.tab}, chip ${on.chip})`);
+    t.ok(on.sign && on.chip !== 'none', `the Scene panel says Solo, docked in its title bar (chip ${on.chip})`);
     const missed = await aimAtCube();
     t.ok(missed.hit === null && !missed.ring, `the same press finds nothing to pick or ring (${missed.hit})`);
     t.eq(on.saved, 'Sphere:false Cube:true Torus:true', 'a save writes the eyes, not solo');
@@ -1796,7 +1795,7 @@ export const suites = {
     const off = await soloState(page);
     t.ok(!off.solo, 'Alt+Q again ends solo');
     t.eq(showSolo(off), 'Sphere:hidden Cube:shown Torus:shown', 'the sphere stays hidden, the cube and the torus are back');
-    t.ok(!off.sign && off.tab === 'none' && off.chip === 'none', 'and the sign is gone');
+    t.ok(!off.sign && off.chip === 'none', 'and the sign is gone');
 
     // An add undone while another object is active leaves nothing drawn (it
     // left its display behind once), and under solo a redo that brings it
@@ -4163,7 +4162,7 @@ export const suites = {
       };
     });
     t.eq(layout.order, 'outliner__header,outliner,outliner__material,outliner__measure', 'the Scene panel is Create, the list, the material, then the floor');
-    t.ok(layout.buttons === 'Create' && !layout.size, `Create is its one button, and there is no size line (${layout.buttons})`);
+    t.ok(layout.buttons === 'Create,Browse rigs,Save rig' && !layout.size, `Create leads, with rig Browse and Save under it, and there is no size line (${layout.buttons})`);
     t.ok(
       layout.dark.trash === layout.dark.red && layout.dark.trash !== layout.dark.accent,
       `the trash is red, not the orange (${layout.dark.trash}, orange ${layout.dark.accent})`,
@@ -5971,7 +5970,7 @@ export const suites = {
     await typeValue(page, '4');
     t.eq((await keyLight(page)).intensity, 4, 'and Enter applies what was typed');
     const viaKey = await page.evaluate(() => {
-      const p = [...document.querySelectorAll('.panel')].find((el) => el.dataset.panel === 'Lighting');
+      const p = [...document.querySelectorAll('.panel')].find((el) => el.dataset.panel === 'Light');
       const input = [...p.querySelectorAll('label.compact')].filter((r) => r.firstElementChild?.textContent === 'Intensity')[0].querySelector('input');
       input.focus();
       input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));

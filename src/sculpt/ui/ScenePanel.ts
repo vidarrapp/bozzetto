@@ -115,6 +115,10 @@ export class ScenePanel extends SidePanel {
   onArmature: ((id: string) => void) | null = null;
   /** "Browse…" in the Material select: the Asset library on its Materials tab. */
   onBrowse: (() => void) | null = null;
+  /** "Browse rigs" under Create: the Asset library on its Light rigs tab. */
+  onBrowseRigs: (() => void) | null = null;
+  /** "Save rig" under Create: the current light rig is saved to the library under a name. */
+  onSaveRig: (() => void) | null = null;
   /** A Create choice added an object to a scene that had none: the page frames it. */
   onCreatedFirst: (() => void) | null = null;
 
@@ -140,20 +144,15 @@ export class ScenePanel extends SidePanel {
   ) {
     super({ id: 'scene', title: 'Scene', side: 'left', variant: 'panel--scene' });
 
-    // Solo's sign, open or docked: every other object has just left the
-    // view, and this panel is where to look for why. The chip by the title
-    // is also the way out, for a press made by accident by someone who does
-    // not know the key. Both show only while solo is on (panel--solo).
+    // Solo's sign: the chip by the title shows while solo is on and is also the way out, for a
+    // press made by accident by someone who does not know the key. The separate text label by the
+    // tab was removed (owner, 2026-12-12) - the chip already says it.
     this.soloChip = document.createElement('button');
     this.soloChip.type = 'button';
     this.soloChip.className = 'outliner__solo';
     this.soloChip.textContent = 'Solo';
     this.soloChip.addEventListener('click', () => this.onSolo?.(false));
     this.title.after(this.soloChip);
-    const tabNote = document.createElement('span');
-    tabNote.className = 'handle__note';
-    tabNote.textContent = 'Solo';
-    this.tabLabel.after(tabNote);
 
     // Create sits above the object list it adds to (owner layout call),
     // the panel's one button: the rest of what you do to the list is the
@@ -190,7 +189,20 @@ export class ScenePanel extends SidePanel {
       if (menu.hidden) this.openMenu(menu, addBtn);
       else this.closeMenus();
     });
-    header.append(addBtn);
+    // Light rigs live under Create (owner call): browse the library's rigs, or save the current one.
+    const rigRow = div('outliner__rigrow');
+    const browseRigBtn = document.createElement('button');
+    browseRigBtn.type = 'button';
+    browseRigBtn.className = 'outliner__btn';
+    browseRigBtn.textContent = 'Browse rigs';
+    browseRigBtn.addEventListener('click', () => this.onBrowseRigs?.());
+    const saveRigBtn = document.createElement('button');
+    saveRigBtn.type = 'button';
+    saveRigBtn.className = 'outliner__btn';
+    saveRigBtn.textContent = 'Save rig';
+    saveRigBtn.addEventListener('click', () => this.onSaveRig?.());
+    rigRow.append(browseRigBtn, saveRigBtn);
+    header.append(addBtn, rigRow);
     this.body.appendChild(header);
 
     this.listEl = div('outliner');

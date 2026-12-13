@@ -1,7 +1,7 @@
-// Present's panels and its Scene tab (owner, 2026-12-01 and 2026-12-04): Scene, Camera, Lighting at the left and Render,
-// Output at the right (the project page keeps Frames, Project and Material before them); the Scene tab lists the lights (Key, Fill, Rim, the spots) with an eye each and a tap that picks
+// Present's panels and its Scene tab (owner, 2026-12-01, 2026-12-04 and 2026-12-13): Scene and Camera at the left and
+// Light, Render, Output at the right (the project page keeps Frames and Project at the left before them); the Scene tab lists the lights (Key, Fill, Rim, the spots) with an eye each and a tap that picks
 // the light the keys 1 to 5 pick; the objects are shown greyed and answer no tap; Create there offers Spot light and
-// Camera (Spot light greyed with two); Delete takes the picked spot and undo brings it back; the Lighting tab has no
+// Camera (Spot light greyed with two); Delete takes the picked spot and undo brings it back; the Light tab has no
 // Add spot light and shows the rows of the picked light under its name. Sculpt's own Create gains no Spot light.
 //
 // presentScene: all of that, from Sculpt's Present and in the Present workspace (the project page).
@@ -40,9 +40,9 @@ export const suites = {
     // --- into Present: the panels -------------------------------------------------------------
     await page.evaluate(() => window.__sculpt.present.enter());
     await page.waitForFunction(() => document.body.classList.contains('presenting'), null, { timeout: 8000 });
-    t.eq(await tabRow(page), 'left:Scene,left:Camera,left:Lighting,right:Material,right:Render,right:Output', 'Present from Sculpt: Scene, Camera, Lighting at the left; Material, Render, Output at the right');
+    t.eq(await tabRow(page), 'left:Scene,left:Camera,right:Light,right:Render,right:Output', 'Present from Sculpt: Scene, Camera at the left; Light, Render, Output at the right');
     const view = (await viewLabels(page)).filter((l) => /panel$/.test(l));
-    t.eq(view.join(), 'Scene panel,Camera panel,Lighting panel,Material panel,Render panel,Output panel', 'the View menu lists them in that order');
+    t.eq(view.join(), 'Scene panel,Camera panel,Light panel,Render panel,Output panel', 'the View menu lists them in that order');
 
     // --- the Lights group ---------------------------------------------------------------------
     await tapTab(page, 'panel--scene');
@@ -158,11 +158,19 @@ export const suites = {
     await page.evaluate(() => window.__sculpt.session.undo());
     await page.waitForFunction(() => window.__bozzetto.lighting.hasSpot('spot2'), null, { timeout: 5000 });
     t.eq(await lightRows(page), 'Key,Fill,Rim,Spot 1,Spot 2', 'undo brings it back');
-    // Key, Fill and Rim cannot be deleted.
+    // A picked directional can be deleted from its row's trash can (Backspace still only takes spots).
     await page.keyboard.press('2');
+    await page.waitForFunction(() => window.__sculpt.present.pickedLight() === 'fill', null, { timeout: 5000 });
+    await tapTab(page, 'panel--scene'); // the trash can lives on the Scene tab's row
+    t.ok(await page.evaluate(() => !!document.querySelector('[data-role=light-row][data-light=fill] [data-role=light-delete]')), 'the picked directional has a trash can');
     await page.keyboard.press('Backspace');
     t.eq(await page.evaluate(() => window.__bozzetto.lighting.state().length), 3, 'Backspace on Fill takes nothing out');
-    t.ok(await page.evaluate(() => !document.querySelector('[data-role=light-row][data-light=fill] [data-role=light-delete]')), 'and the three have no trash can');
+    await page.click('[data-role=light-row][data-light=fill] [data-role=light-delete]');
+    await page.waitForFunction(() => window.__bozzetto.lighting.state().length === 2, null, { timeout: 5000 });
+    t.eq(await lightRows(page), 'Key,Rim,Spot 1,Spot 2', 'the trash can takes Fill out');
+    await page.evaluate(() => window.__sculpt.session.undo());
+    await page.waitForFunction(() => window.__bozzetto.lighting.state().length === 3, null, { timeout: 5000 });
+    t.eq(await lightRows(page), 'Key,Fill,Rim,Spot 1,Spot 2', 'undo brings Fill back');
     // A camera picked takes Delete before a light.
     await page.keyboard.press('5');
     await page.waitForFunction(() => window.__sculpt.present.pickedLight() === 'spot2', null, { timeout: 5000 });
@@ -191,13 +199,13 @@ export const suites = {
     const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 240_000 }), page.evaluate(() => document.querySelector('.panel--output .present-out__save').click())]);
     t.ok(/\.png$/.test(dl.suggestedFilename()), `Save image saves a PNG from the Output tab (${dl.suggestedFilename()})`);
     await page.screenshot({ path: `${SHOTS}/output.png` });
-    // Reference is not Present's: no tab, and the panel out of sight (display none). Material stays, its tab in view.
+    // Reference and Material are not Present's: no tab, and the panel out of sight.
     const away = await page.evaluate(() => {
       const ref = document.querySelector('.panel--reference .panel__handle');
       const mat = document.querySelector('.panel--material .panel__handle');
-      return { reference: ref.getClientRects().length === 0, material: mat.getClientRects().length > 0 };
+      return { reference: ref.getClientRects().length === 0, material: mat ? mat.getClientRects().length === 0 : true };
     });
-    t.ok(away.reference && away.material, `the Reference panel and its tab are put away in Present, the Material tab stays (${away})`);
+    t.ok(away.reference && away.material, `the Reference and Material panels are put away in Present (reference away: ${away.reference}, material away: ${away.material})`);
     await tapTab(page, 'panel--render');
 
     // --- leaving Present: Sculpt's Scene tab is whole again ------------------------------------------------
@@ -207,7 +215,7 @@ export const suites = {
     t.ok(await page.evaluate(() => getComputedStyle(document.querySelector('.panel--scene .outliner__lights')).display === 'none'), "Sculpt's Scene tab shows no Lights group");
     t.ok(await page.evaluate(() => Number(getComputedStyle(document.querySelector('.panel--scene .outliner > .outliner__row')).opacity) === 1), 'and its objects are live');
 
-    // --- the Present workspace (the project page): Scene, Camera, Lighting; Frames, Project, Material, Render, Output ---
+    // --- the Present workspace (the project page): Scene, Camera; Frames, Project, Light, Render, Output ---
     const { resolve } = await import('node:path');
     await page.goto(`${base}/create/`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('.panel--frames input[type="file"]', { state: 'attached', timeout: 30_000 });
@@ -215,9 +223,9 @@ export const suites = {
     await page.setInputFiles('.panel--frames input[type="file"]', [0, 1, 2].map((i) => resolve(dir, `${String(i).padStart(4, '0')}.glb`)));
     await page.waitForFunction(() => document.querySelector('.panel--frames .bz-rowline .bz-val')?.textContent === '3' && !!window.__bozzetto?.pipeline, null, { timeout: 90_000 });
     await page.waitForTimeout(400);
-    t.eq(await tabRow(page), 'left:Scene,left:Camera,left:Lighting,right:Frames,right:Project,right:Material,right:Render,right:Output', 'the Present workspace: Scene, Camera, Lighting at the left; Frames, Project, Material, Render, Output at the right');
+    t.eq(await tabRow(page), 'left:Scene,left:Camera,left:Frames,left:Project,right:Light,right:Render,right:Output', 'the Present workspace: Scene, Camera, Frames, Project at the left; Light, Render, Output at the right');
     const pageView = (await viewLabels(page)).filter((l) => /panel$/.test(l));
-    t.eq(pageView.join(), 'Scene panel,Camera panel,Lighting panel,Frames panel,Project panel,Material panel,Render panel,Output panel', 'its View menu lists them in that order');
+    t.eq(pageView.join(), 'Scene panel,Camera panel,Light panel,Frames panel,Project panel,Render panel,Output panel', 'its View menu lists them in that order');
     await tapTab(page, 'panel--scene');
     await page.waitForFunction(() => document.querySelectorAll('.panel--scene [data-role=light-row]').length === 3, null, { timeout: 5000 });
     t.eq(await lightRows(page), 'Key,Fill,Rim', 'its Scene tab has the Lights group');
@@ -234,15 +242,14 @@ export const suites = {
     const pageScene = await sectionsOf(page, 'panel--scene');
     t.ok(pageScene.includes('Environment light') && pageScene.indexOf('Environment light') < pageScene.indexOf('Background and ground'), `and the Environment light section above it (${pageScene.join()})`);
     await tapTab(page, 'panel--lighting');
-    t.eq((await sectionsOf(page, 'panel--lighting')).join(), 'Rig,Spot 1', 'its Lighting tab is the Rig and the picked light, with no Environment light');
+    t.eq((await sectionsOf(page, 'panel--lighting')).join(), 'Spot 1', 'its Light tab is the picked light, with no Rig and no Environment light');
     if (await page.evaluate(() => document.querySelector('.panel--render').classList.contains('panel--collapsed'))) await tapTab(page, 'panel--render');
     t.eq(await page.evaluate(() => document.querySelector('.panel--render').classList.contains('panel--left')), false, 'and Render is at the right');
     t.eq((await sectionsOf(page, 'panel--render')).join(), 'Display,Tone,Ambient occlusion', 'with Display, Tone and Ambient occlusion');
     t.eq((await rowsOf(page, 'panel--render')).slice(0, 2).join(), 'Shadows,Mode', 'Display starts with the Shadows master, then Mode');
     await tapTab(page, 'panel--output');
     t.eq((await sectionsOf(page, 'panel--output')).join(), 'Reel,Image', 'Output has the Reel and Image');
-    await tapTab(page, 'panel--material');
-    t.ok(await page.evaluate(() => !!document.querySelector('.panel--material [data-role="material-preview"]') && document.querySelectorAll('.panel--material .section').length === 0), 'Material is the lit ball alone, with no Display section');
+    t.ok(await page.evaluate(() => !document.querySelector('.panel--material')), 'and no Material panel, as Present dropped it');
     t.ok(await page.evaluate(() => !document.querySelector('.panel--reference')), 'and no Reference tab, as the page has no Reference panel');
 
     t.ok(!errors.length, `no page errors${errors.length ? `: ${errors.join(' | ')}` : ''}`);

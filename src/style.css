@@ -771,6 +771,14 @@ textarea::placeholder {
   margin-bottom: 4px;
 }
 
+/* The light's name now heads its own row (the on/off switch is gone), so it reads as a
+   subheading rather than a control label. */
+.light__name {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
 .light .compact > span {
   flex: 0 0 64px;
   font-size: 12px;
@@ -2088,6 +2096,19 @@ body.presenting .measure-overlay {
   display: flex;
   flex-direction: column;
   padding: 8px 8px 6px;
+}
+
+/* Light rigs under Create (owner call): two equal secondary buttons in a row. */
+.outliner__rigrow {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.outliner__rigrow .outliner__btn {
+  flex: 1;
+  min-height: 26px;
+  font-size: 13px;
 }
 
 .outliner__btn {

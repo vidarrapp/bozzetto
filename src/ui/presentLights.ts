@@ -37,8 +37,8 @@ export function announceLightsChanged(): void {
   window.dispatchEvent(new Event(LIGHTS_CHANGED_EVENT));
 }
 
-/** A spot that was taken out cannot stay the pick: the key is. Returns the pick as it stands. */
-export function settlePick(hasSpot: (id: 'spot1' | 'spot2') => boolean): AnyLightId {
-  if (isSpotId(picked) && !hasSpot(picked)) setPickedLight('key');
+/** A light that was taken out cannot stay the pick: the key is. Returns the pick as it stands. */
+export function settlePick(has: (id: AnyLightId) => boolean): AnyLightId {
+  if (!has(picked)) setPickedLight('key');
   return picked;
 }

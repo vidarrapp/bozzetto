@@ -101,31 +101,26 @@ export const suites = {
     const ids = await page.evaluate(() => window.__bozzetto.lighting.presets().map((p) => p.id));
     t.ok(BUILT_IN.every((id) => ids.includes(id)), `the rig list has all the built-in rigs (${ids.join(',')})`);
 
-    // Present from Sculpt: Scene, Camera, Lighting at the left; Material, Render, Output at the right (owner, 2026-12-04:
-    // Reference is for the working workspaces).
+    // Present from Sculpt: Scene, Camera at the left; Light, Render, Output at the right (owner, 2026-12-13:
+    // Material is gone, Lighting moved to the right as Light).
     await present(page);
-    t.eq(await tabRow(page), 'left:Scene,left:Camera,left:Lighting,right:Material,right:Render,right:Output', 'Present from Sculpt: Scene, Camera, Lighting at the left; Material, Render, Output at the right');
+    t.eq(await tabRow(page), 'left:Scene,left:Camera,right:Light,right:Render,right:Output', 'Present from Sculpt: Scene, Camera at the left; Light, Render, Output at the right');
     const pv = await viewLabels(page);
-    const want = ['Scene panel', 'Camera panel', 'Lighting panel', 'Material panel', 'Render panel', 'Output panel'];
-    t.ok(want.every((w) => pv.includes(w)), `its View menu lists the six panels (${pv.join('|')})`);
+    const want = ['Scene panel', 'Camera panel', 'Light panel', 'Render panel', 'Output panel'];
+    t.ok(want.every((w) => pv.includes(w)), `its View menu lists the five panels (${pv.join('|')})`);
     t.eq(pv.filter((w) => want.includes(w)).join(), want.join(), 'in that order');
     t.ok(!pv.includes('Reference panel'), 'and not the Reference panel');
     t.ok(pv.includes('References') && pv.includes('Arrange references'), 'the View menu keeps References and Arrange references');
 
-    // Lighting is the picked light's properties: Rig (with Rotate rig), then the light under its name.
+    // Light is the picked light's properties alone: the light under its name, no Rig (owner, 2026-12-13).
     await tapTab(page, 'panel--lighting');
-    t.eq((await sectionsOf(page, 'panel--lighting')).join(), 'Rig,Key', 'Lighting: Rig, then the picked light (Key) under its name; no Lights and no Environment light section');
+    t.eq((await sectionsOf(page, 'panel--lighting')).join(), 'Key', 'Light: the picked light (Key) under its name; no Rig, no Lights and no Environment light section');
     const light = await rowsOf(page, 'panel--lighting');
-    t.ok(['Rig', 'Rotate rig', 'On', 'Intensity', 'Azimuth', 'Elevation', 'Colour', 'Casts shadow', 'Softness'].every((r) => light.includes(r)), `Lighting has the rig, Rotate rig and the picked light's rows (${light.join(', ')})`);
-    t.ok(!light.includes('Shadows') && !light.includes('HDRI'), 'and neither the Shadows master nor the HDRI');
-    t.eq(
-      await page.evaluate(() => [...document.querySelectorAll('.panel--lighting .section')].find((s) => s.querySelector('h3').textContent === 'Rig').querySelector('.range-wrap')?.closest('label')?.firstElementChild?.textContent ?? ''),
-      'Rotate rig',
-      'Rotate rig is a row of the Rig section',
-    );
+    t.ok(['Intensity', 'Azimuth', 'Elevation', 'Colour', 'Casts shadow', 'Softness'].every((r) => light.includes(r)), `Light has the picked light's rows (${light.join(', ')})`);
+    t.ok(!light.includes('Shadows') && !light.includes('HDRI') && !light.includes('Rig') && !light.includes('Rotate rig'), 'and neither the Shadows master, the HDRI, nor the rig');
     await page.keyboard.press('2');
     await page.waitForFunction(() => [...document.querySelectorAll('.panel--lighting .section > h3')].some((h) => h.textContent === 'Fill'), null, { timeout: 5000 });
-    t.eq((await sectionsOf(page, 'panel--lighting')).join(), 'Rig,Fill', 'picking another light (2) heads the rows with its name');
+    t.eq((await sectionsOf(page, 'panel--lighting')).join(), 'Fill', 'picking another light (2) heads the rows with its name');
     await page.keyboard.press('1');
     await page.waitForFunction(() => [...document.querySelectorAll('.panel--lighting .section > h3')].some((h) => h.textContent === 'Key'), null, { timeout: 5000 });
 
@@ -141,12 +136,12 @@ export const suites = {
     await page.waitForFunction(() => !window.__bozzetto.environment.getState().id, null, { timeout: 30_000 });
     t.ok(await page.evaluate(() => document.querySelector('.panel--scene [data-role=environment-light] .env-rows').hidden), 'and under None they fold away');
     await tapTab(page, 'panel--lighting');
-    t.ok(await page.evaluate(() => ['Save rig…', 'Import rig…', 'Manage'].every((n) => [...document.querySelectorAll('.panel--lighting button')].some((b) => b.textContent === n))), 'Lighting has Save rig…, Import rig… and Manage');
+    t.ok(await page.evaluate(() => !document.querySelector('.panel--lighting [data-role=rig-browse]')), 'Light has no Browse button (the Rig section is gone; rigs browse from the Scene tab)');
     await page.mouse.move(640, 500);
     await page.screenshot({ path: `${SHOTS}/sculpt-present-lighting.png` });
 
     await tapTab(page, 'panel--camera');
-    t.ok((await isOpen(page, 'panel--camera')) && !(await isOpen(page, 'panel--lighting')), 'Camera opens and Lighting closes (one panel a side)');
+    t.ok(await isOpen(page, 'panel--camera'), 'Camera opens (it is at the left; Light is at the right)');
     t.eq((await rowsOf(page, 'panel--camera')).join(), 'Projection,Lens,Depth of field', 'Camera: Projection, Lens and Depth of field');
     await page.evaluate(() => document.querySelector('.panel--camera .dof-rows').closest('.section').querySelector('.checkbox input').click());
     t.eq((await rowsOf(page, 'panel--camera')).join(), 'Projection,Lens,Depth of field,Aperture,Focus', 'with Depth of field on, Aperture and Focus follow');
@@ -227,128 +222,6 @@ export const suites = {
       await ctx.close();
     }
     t.eq(errors.length, 0, `no page errors (${errors.join('; ')})`);
-  },
-
-  /** Every built-in rig applies its values, and the select names it. */
-  async lookRigs(page, base, t) {
-    await page.setViewportSize({ width: 1180, height: 820 });
-    await openSculpt(page, base);
-    await present(page);
-    await tapTab(page, 'panel--lighting');
-    const groups = await page.evaluate(() => [...document.querySelectorAll('.panel--lighting select optgroup')].map((g) => `${g.label}:${g.children.length}`));
-    t.ok(groups[0] === `Built in:${BUILT_IN.length}`, `the Rig select has a Built in group (${groups.join(', ')})`);
-    for (const id of BUILT_IN) {
-      await page.selectOption('.panel--lighting select', `built:${id}`);
-      await page.waitForTimeout(80);
-      const r = await page.evaluate((i) => {
-        const v = window.__bozzetto;
-        const want = window.__bozzetto.lighting.presets().find((p) => p.id === i);
-        return { active: v.lighting.activePreset(), label: want?.label, shown: document.querySelector('.panel--lighting select').selectedOptions[0].textContent, lights: v.lighting.state().map((l) => `${l.id}:${l.enabled}:${l.intensity}:${l.azimuth}:${l.elevation}`).join(' ') };
-      }, id);
-      await page.waitForTimeout(250);
-      await page.screenshot({ path: `${SHOTS}/rig-${id}.png`, clip: { x: 390, y: 150, width: 400, height: 520 } });
-      t.ok(r.active === id && r.shown === r.label, `${id}: applies and the select reads ${r.label} (${r.lights})`);
-    }
-    // Three-point has Key, Fill and Rim on.
-    await page.selectOption('.panel--lighting select', 'built:three_point');
-    t.eq(await page.evaluate(() => window.__bozzetto.lighting.state().filter((l) => l.enabled).length), 3, 'Three-point has Key, Fill and Rim on');
-    // A light changed by hand reads Custom.
-    await page.evaluate(() => window.__bozzetto.lighting.setIntensity('key', 1.23));
-    await page.evaluate(() => window.dispatchEvent(new Event('bozzetto:controls-refresh')));
-    t.eq(await page.evaluate(() => document.querySelector('.panel--lighting select').selectedOptions[0].textContent), 'Custom', 'lights that match no rig read Custom');
-  },
-
-  /** Save, rename, delete, export and import a rig; a malformed file is refused. */
-  async lookRigLibrary(page, base, t) {
-    await openSculpt(page, base);
-    await present(page);
-    await tapTab(page, 'panel--lighting');
-    const btn = (name) => page.evaluate((n) => [...document.querySelectorAll('.panel--lighting button')].find((b) => b.textContent === n)?.click(), name);
-
-    // Save: the current lights under a name, in My rigs.
-    await page.selectOption('.panel--lighting select', 'built:rembrandt');
-    await page.evaluate(() => window.__bozzetto.lighting.setAngles('key', 77, 33));
-    page.once('dialog', (d) => d.accept('Mine one'));
-    await btn('Save rig…');
-    await page.waitForFunction(() => [...document.querySelectorAll('.panel--lighting select optgroup')].some((g) => g.label === 'My rigs'), null, { timeout: 5000 });
-    t.eq(await page.evaluate(() => document.querySelector('.panel--lighting select').selectedOptions[0].textContent), 'Mine one', 'Save rig keeps the lights under the name, and the select shows it');
-    // Pick another, then mine again: the values come back.
-    await page.selectOption('.panel--lighting select', 'built:top_light');
-    await page.selectOption('.panel--lighting select', { label: 'Mine one' });
-    const key = await keyLight(page);
-    t.ok(key.azimuth === 77 && key.elevation === 33, `picking My rig applies its lights (${key.azimuth}, ${key.elevation})`);
-    t.ok(await page.evaluate(() => (localStorage.getItem('bz.rigs') ?? '').includes('Mine one')), 'and it is kept on this device');
-
-    // Rename.
-    await btn('Manage');
-    page.once('dialog', (d) => d.accept('Mine two'));
-    await page.evaluate(() => document.querySelector('.rig-manage__row [data-role=rig-rename]').click());
-    await page.waitForFunction(() => [...document.querySelectorAll('.panel--lighting select option')].some((o) => o.textContent === 'Mine two'), null, { timeout: 5000 });
-    t.ok(await page.evaluate(() => ![...document.querySelectorAll('.panel--lighting select option')].some((o) => o.textContent === 'Mine one')), 'Rename changes the name');
-
-    // Export: a .bozzrig download whose lights are the rig's (the list stays open after a rename).
-    const dl = page.waitForEvent('download', { timeout: 8000 });
-    await page.evaluate(() => document.querySelector('.rig-manage__row [data-role=rig-export]').click());
-    const file = await dl;
-    t.eq(file.suggestedFilename(), 'mine-two.bozzrig', 'Export downloads a .bozzrig file');
-    const text = await (async () => {
-      const stream = await file.createReadStream();
-      let s = '';
-      for await (const c of stream) s += c;
-      return s;
-    })();
-    const json = JSON.parse(text);
-    t.ok(json.format === 'bozzrig' && json.name === 'Mine two' && json.lights.length === 3 && json.lights[0].type === 'directional' && json.lights[0].azimuth === 77, 'the file is the rig: a format, a name, a list of typed lights');
-
-    // Delete (a danger question), answered no, then yes.
-    await page.evaluate(() => document.querySelector('.rig-manage__row [data-role=rig-delete]').click());
-    await page.waitForSelector('.bz-ask');
-    t.ok(true, 'Delete asks first');
-    await page.click('.bz-ask-cancel');
-    t.ok(await page.evaluate(() => [...document.querySelectorAll('.panel--lighting select option')].some((o) => o.textContent === 'Mine two')), 'Cancel keeps the rig');
-    page.once('dialog', (d) => d.accept());
-    await page.evaluate(() => document.querySelector('.rig-manage__row [data-role=rig-delete]').click());
-    await page.waitForFunction(() => ![...document.querySelectorAll('.panel--lighting select option')].some((o) => o.textContent === 'Mine two'), null, { timeout: 5000 });
-    t.ok(true, 'Delete removes it');
-
-    // Import: the exported file comes back as a rig, applied.
-    await page.selectOption('.panel--lighting select', 'built:split');
-    await page.setInputFiles('.panel--lighting .rig-file', { name: 'mine-two.bozzrig', mimeType: 'application/json', buffer: Buffer.from(text) });
-    await page.waitForFunction(() => [...document.querySelectorAll('.panel--lighting select option')].some((o) => o.textContent === 'Mine two'), null, { timeout: 5000 });
-    const back = await keyLight(page);
-    t.ok(back.azimuth === 77 && back.elevation === 33, 'Import reads the file, keeps it under its name and applies it');
-
-    // Out-of-range numbers are held to the sliders' limits.
-    const wild = JSON.parse(text);
-    wild.name = 'Wild';
-    wild.lights[0].intensity = 99;
-    wild.lights[0].elevation = 500;
-    wild.lights[0].azimuth = -900;
-    await page.setInputFiles('.panel--lighting .rig-file', { name: 'wild.bozzrig', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(wild)) });
-    await page.waitForFunction(() => [...document.querySelectorAll('.panel--lighting select option')].some((o) => o.textContent === 'Wild'), null, { timeout: 5000 });
-    const w = await keyLight(page);
-    t.ok(w.intensity === 5 && w.elevation === 90 && w.azimuth === -180, `numbers are clamped to the sliders' limits (${w.intensity}, ${w.elevation}, ${w.azimuth})`);
-
-    // Malformed files are refused with a plain notice; the lights stay.
-    const before = await page.evaluate(() => JSON.stringify(window.__bozzetto.lighting.serialize()));
-    const bad = {
-      'not json': 'hello',
-      'wrong format': JSON.stringify({ format: 'other', version: 1, lights: [] }),
-      'a string for a number': JSON.stringify({ ...JSON.parse(text), lights: [{ ...json.lights[0], intensity: 'bright' }] }),
-      'a colour that is not one': JSON.stringify({ ...JSON.parse(text), lights: [{ ...json.lights[0], color: 'url(https://example.com/p)' }] }),
-      'no lights': JSON.stringify({ format: 'bozzrig', version: 1, name: 'x', lights: [] }),
-      'a newer version': JSON.stringify({ ...JSON.parse(text), version: 9 }),
-    };
-    for (const [why, body] of Object.entries(bad)) {
-      await page.setInputFiles('.panel--lighting .rig-file', { name: 'bad.bozzrig', mimeType: 'application/json', buffer: Buffer.from(body) });
-      await page.waitForSelector('.bz-ask', { timeout: 5000 });
-      const said = await page.evaluate(() => document.querySelector('.bz-ask h2')?.textContent);
-      await page.click('.bz-ask-yes');
-      await page.waitForFunction(() => !document.querySelector('.bz-ask'), null, { timeout: 5000 });
-      t.eq(said, 'This rig cannot be imported', `a file with ${why} is refused`);
-    }
-    t.eq(await page.evaluate(() => JSON.stringify(window.__bozzetto.lighting.serialize())), before, 'and none of them changed the lights');
-    await page.screenshot({ path: `${SHOTS}/rig-library.png` });
   },
 
   /** L and View > Move light move the key light, by mouse and by touch; Cavity from the Material tab. */
@@ -522,7 +395,10 @@ export const suites = {
     t.ok(view.includes('Lighting panel') && !view.includes('Camera panel') && !view.includes('Render panel'), `its View menu has Lighting and no Camera or Render (${view.join('|')})`);
     await tapTab(page, 'panel--lighting');
     t.eq((await sectionsOf(page, 'panel--lighting')).join(), 'Rig,Lights,Environment light', 'Lighting has Rig, Lights and Environment light');
-    t.ok(await page.evaluate(() => !!document.querySelector('.panel--lighting select') && !document.querySelector('.panel--lighting .rig-actions')), 'the visitor has the rig select and no Save, Import or Manage');
+    t.ok(await page.evaluate(() => {
+      const rig = [...document.querySelectorAll('.panel--lighting .section')].find((s) => s.querySelector('h3')?.textContent === 'Rig');
+      return !!rig && !rig.querySelector('select') && !rig.querySelector('.rig-actions') && !rig.querySelector('[data-role=rig-browse]');
+    }), 'the visitor has no rig picker (the browse button belongs to pages with the library)');
     // The viewer's Lighting tab is as it was (owner, 2026-12-04: only Present's changed): Shadows heads the Lights
     // section, every light follows with Add spot light, and the Environment light is here, not in a Scene tab.
     const viewerLighting = await page.evaluate(() => {
@@ -542,7 +418,7 @@ export const suites = {
     t.eq(viewerLighting.lightsFirst, 'Shadows', 'the Lights section starts with the Shadows master');
     t.ok(viewerLighting.lights === 'key,fill,rim' && viewerLighting.addSpot, `then every light's rows and Add spot light (${viewerLighting.lights})`);
     t.ok(viewerLighting.envSelect && viewerLighting.env[0] === 'HDRI', `the Environment light section has the HDRI select (${viewerLighting.env})`);
-    t.eq(viewerLighting.rig.join(), 'Rig,Rotate rig', 'the Rig section has the select and Rotate rig');
+    t.eq(viewerLighting.rig.join(), 'Rotate rig', 'the Rig section keeps Rotate rig (the picker moved to the library)');
     t.ok(!viewerLighting.scene && !viewerLighting.render, 'and the viewer has no Scene or Render tab for them to have moved to');
     const master = await page.evaluate(() => window.__bozzetto.lighting.getShadowsMaster());
     await page.evaluate(() => [...document.querySelectorAll('.panel--lighting .section')].find((s) => s.querySelector('h3').textContent === 'Lights').querySelector(':scope > label.checkbox input').click());
@@ -560,10 +436,6 @@ export const suites = {
     t.eq(await page.evaluate(() => [...document.querySelectorAll('.panel--lighting [data-role=environment-light] label.compact')].filter((l) => !l.closest('[hidden]')).map((l) => l.firstElementChild.textContent).join()), 'Intensity,Rotation', 'an HDRI picked there shows Intensity and Rotation');
     await page.selectOption('.panel--lighting [data-role=environment-light] select', '');
     await page.waitForFunction(() => !window.__bozzetto.environment.getState().id, null, { timeout: 30_000 });
-    const before = await page.evaluate(() => window.__bozzetto.lighting.activePreset());
-    await page.selectOption('.panel--lighting select', 'built:rembrandt');
-    t.eq(await page.evaluate(() => window.__bozzetto.lighting.activePreset()), 'rembrandt', `a visitor picks a built-in rig (it was ${before})`);
-    t.ok(await page.evaluate(() => !(localStorage.getItem('bz.rigs') ?? '').length), 'and nothing is kept');
     await page.screenshot({ path: `${SHOTS}/viewer-lighting.png` });
   },
 };
