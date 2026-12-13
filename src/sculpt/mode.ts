@@ -884,7 +884,7 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
   };
 
   /**
-   * Solo (alt+q, the rail's Solo button, or the Scene panel's chip): the session
+   * Solo (alt+q, the rail's Solo button, or the Scene panel's solo eye): the session
    * hides the other objects and keeps their eyes; the display, the gizmo
    * and the panel follow here. View state, so the autosave is not told.
    */

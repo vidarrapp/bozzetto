@@ -608,7 +608,7 @@ const soloState = (page) =>
       active: session.activeName(),
       objects,
       sign: panel.classList.contains('panel--solo'),
-      chip: getComputedStyle(panel.querySelector('.outliner__solo')).display,
+      soloEye: panel.querySelector('.outliner__row--active .outliner__icon i')?.className || null,
       saved: session.serializeScene().meshes.map((r) => `${r.name}:${r.visible}`).join(' '),
       history: `${sm._undos.length}/${sm._curUndoIndex}`,
     };
@@ -1754,22 +1754,11 @@ export const suites = {
     const on = await soloState(page);
     t.ok(on.solo, 'Alt+Q turns solo on');
     t.eq(showSolo(on), 'Sphere:hidden Cube:hidden Torus:shown', 'only the active torus shows; the others are hidden, flag and display');
-    t.ok(on.sign && on.chip !== 'none', `the Scene panel says Solo, docked in its title bar (chip ${on.chip})`);
+    t.ok(on.sign && on.soloEye?.includes('fi-ss-arrows-to-eye'), `the Scene panel marks solo on the active object's eye (${on.soloEye})`);
     const missed = await aimAtCube();
     t.ok(missed.hit === null && !missed.ring, `the same press finds nothing to pick or ring (${missed.hit})`);
     t.eq(on.saved, 'Sphere:false Cube:true Torus:true', 'a save writes the eyes, not solo');
     t.eq(on.history, before.history, 'and solo put nothing on the undo stack');
-    // Where the chip sits in the title bar, measured against its neighbours
-    // rather than the screen: the panel's slide-in is a CSS transition,
-    // which a headless browser may never run.
-    const chip = await page.evaluate(() => {
-      const panel = document.querySelector('.panel--scene');
-      const box = (sel) => panel.querySelector(sel).getBoundingClientRect();
-      const [c, title] = ['.outliner__solo', '.panel__title'].map(box);
-      const el = panel.querySelector('.outliner__solo');
-      return { text: el.textContent, tip: el.title, placed: c.width > 0 && c.left > title.right && c.right < panel.getBoundingClientRect().right };
-    });
-    t.ok(chip.text === 'Solo' && chip.placed, `and in the title bar, a Solo chip after the name ("${chip.tip}")`);
     const guide = await page.evaluate(() => {
       const row = [...document.querySelectorAll('.help-guide .help-row')].find((r) => r.textContent.includes('Solo'));
       return row ? [...row.querySelectorAll('kbd')].map((k) => k.textContent).join('+') : null;
@@ -1795,7 +1784,7 @@ export const suites = {
     const off = await soloState(page);
     t.ok(!off.solo, 'Alt+Q again ends solo');
     t.eq(showSolo(off), 'Sphere:hidden Cube:shown Torus:shown', 'the sphere stays hidden, the cube and the torus are back');
-    t.ok(!off.sign && off.chip === 'none', 'and the sign is gone');
+    t.ok(!off.sign && !off.soloEye?.includes('fi-ss-arrows-to-eye'), 'and the sign is gone');
 
     // An add undone while another object is active leaves nothing drawn (it
     // left its display behind once), and under solo a redo that brings it
@@ -1821,15 +1810,15 @@ export const suites = {
     t.eq(redone.saved, 'Sphere:false Cube:true Torus:true Cone:true', 'with its own eye open for the save');
     await page.evaluate(() => window.__sculpt.session.undo());
 
-    // The chip ends solo; so does an eye, then does what it says.
-    await page.evaluate(() => document.querySelector('.panel--scene .outliner__solo').click());
+    // The solo eye ends solo and hides, like any eye under solo.
+    await page.evaluate(() => document.querySelector('.panel--scene .outliner__row--active .outliner__icon').click());
     const chipped = await soloState(page);
-    t.ok(!chipped.solo && showSolo(chipped) === 'Sphere:hidden Cube:shown Torus:shown', `the Solo chip ends it (${showSolo(chipped)})`);
+    t.ok(!chipped.solo && showSolo(chipped) === 'Sphere:hidden Cube:hidden Torus:shown', `the solo eye ends it (${showSolo(chipped)})`);
     await altQ();
     const showTitle = await eye('Torus');
     const shown = await soloState(page);
     t.eq(showTitle, 'Show (ends solo)', 'under solo the eye says it ends solo');
-    t.ok(!shown.solo && showSolo(shown) === 'Sphere:hidden Cube:shown Torus:shown', `an eye on a solo-hidden object ends solo and shows it (${showSolo(shown)})`);
+    t.ok(!shown.solo && showSolo(shown) === 'Sphere:hidden Cube:hidden Torus:shown', `an eye on a solo-hidden object ends solo and shows it (${showSolo(shown)})`);
     await altQ();
     const hideTitle = await eye('Cube');
     const hidden = await soloState(page);
@@ -1845,9 +1834,9 @@ export const suites = {
     // key from the keymap, and greys out with nothing active. The active
     // cube's eye is shut, so solo shows it.
     const inScene = await page.evaluate(
-      () => [...document.querySelectorAll('.panel--scene button')].filter((b) => b.textContent.trim() === 'Solo' && !b.classList.contains('outliner__solo')).length,
+      () => [...document.querySelectorAll('.panel--scene button')].filter((b) => b.textContent.trim() === 'Solo').length,
     );
-    t.eq(inScene, 0, 'the Scene panel has no Solo button (its chip stays)');
+    t.eq(inScene, 0, 'the Scene panel has no Solo button (the solo eye marks it)');
     const placed = await page.evaluate(() => {
       const btn = document.querySelector('.sculpt-sliders .sculpt-solobtn');
       const strength = document.querySelector('.sculpt-slider[data-kind="strength"]');

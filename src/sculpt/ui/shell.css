@@ -3090,8 +3090,7 @@ body.presenting .panel--present-scene .outliner__calipers {
   pointer-events: none;
 }
 
-body.presenting .panel--present-scene .outliner__material,
-body.presenting .panel--present-scene .outliner__solo {
+body.presenting .panel--present-scene .outliner__material {
   display: none;
 }
 

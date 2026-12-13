@@ -1864,34 +1864,9 @@ body.presenting .measure-overlay {
   transform: translateX(calc(-100% - 44px));
 }
 
-/* Solo (alt+q) marks the Scene panel, open or docked: every other object
-   has just left the view, and this is where to look for why. The chip by
-   the title ends it; the word under the docked tab's name says it from
-   the screen edge, where the panel usually is. */
-.outliner__solo {
-  display: none;
-  margin: 0 auto 0 8px;
-  padding: 3px 7px;
-  border: 1px solid var(--accent);
-  border-radius: var(--radius);
-  background: var(--accent-soft);
-  color: var(--accent-hover);
-  font-family: var(--font-spec);
-  font-size: 11px;
-  line-height: 1;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  cursor: pointer;
-}
-
-.outliner__solo:hover {
-  background: var(--hover);
-}
-
-.panel--solo .outliner__solo {
-  display: inline-block;
-}
-
+/* Solo (alt+q) marks the Scene panel: the active object's eye becomes the
+   solo icon, and the word under the docked tab's name says it from the
+   screen edge, where the panel usually is. */
 .handle__note {
   display: none;
   writing-mode: vertical-rl;
@@ -6657,14 +6632,6 @@ h1,
   color: var(--bz-red-text);
 }
 
-.outliner__solo {
-  border: 0;
-  background: var(--bz-hover);
-  color: var(--bz-text);
-  font: 11px/16px var(--bz-font-mono);
-  letter-spacing: 0.06em;
-}
-
 .outliner__measure,
 .outliner__material {
   border-top: 1px solid var(--bz-sep);
@@ -8153,7 +8120,6 @@ html.is-page :is(#app, #admin).page-scroll.page-scroll--bare {
 .create-choice__title,
 .admin-row__kind,
 .topchip,
-.outliner__solo,
 .handle__note,
 .help-guide__close {
   font-family: var(--bz-font);
@@ -8166,7 +8132,6 @@ html.is-page :is(#app, #admin).page-scroll.page-scroll--bare {
 .card__badge,
 .admin-row__kind,
 .topchip,
-.outliner__solo,
 .handle__note,
 .help-guide__close {
   font-size: 12px;
