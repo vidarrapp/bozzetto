@@ -2,7 +2,7 @@ import { div, labelRow, selectEl } from '../../ui/dom';
 import { compactRange, CONTROLS_REFRESH_EVENT } from '../../ui/Panel';
 import { setSliderValue, sliderValue } from '../../ui/sliderEntry';
 import { FLOOR_OFFSET_LIMIT } from '../../viewer/units';
-import { chordLabel, keymap } from '../../ui/keymap';
+import { keymap } from '../../ui/keymap';
 import { SidePanel } from './SidePanel';
 import { type PrimitiveKind, type SculptSession } from '../bridge/SculptSession';
 import { baseMeshThumbUrl, type BaseMeshInfo } from '../bridge/basemeshes';
@@ -122,8 +122,7 @@ export class ScenePanel extends SidePanel {
   /** A Create choice added an object to a scene that had none: the page frames it. */
   onCreatedFirst: (() => void) | null = null;
 
-  private readonly soloChip: HTMLButtonElement;
-  /** A rebind in Preferences re-titles the Solo chip at once. */
+  /** A rebind in Preferences re-titles the solo eye at once. */
   private readonly offKeymap: () => void;
   /** Blockouts arrive as their separate lumps rather than one shell. */
   private blockoutParts = readBlockoutParts();
@@ -143,16 +142,6 @@ export class ScenePanel extends SidePanel {
     private readonly view?: { mode(): string; matcapName(): string; useLit(): void },
   ) {
     super({ id: 'scene', title: 'Scene', side: 'left', variant: 'panel--scene' });
-
-    // Solo's sign: the chip by the title shows while solo is on and is also the way out, for a
-    // press made by accident by someone who does not know the key. The separate text label by the
-    // tab was removed (owner, 2026-12-12) - the chip already says it.
-    this.soloChip = document.createElement('button');
-    this.soloChip.type = 'button';
-    this.soloChip.className = 'outliner__solo';
-    this.soloChip.textContent = 'Solo';
-    this.soloChip.addEventListener('click', () => this.onSolo?.(false));
-    this.title.after(this.soloChip);
 
     // Create sits above the object list it adds to (owner layout call),
     // the panel's one button: the rest of what you do to the list is the
@@ -974,12 +963,7 @@ export class ScenePanel extends SidePanel {
     const active = this.session.getMesh();
     const selected = new Set(this.session.getSelectedMeshes());
     const solo = this.session.isSolo();
-    const chord = keymap.chordFor('view.solo');
-    const key = chord ? chordLabel(chord) : null;
     this.root.classList.toggle('panel--solo', solo);
-    this.soloChip.title =
-      `Solo: only the active object is showing. Click${key ? ` or press ${key}` : ''} ` +
-      'to show the others again.';
     // The object under rename can vanish mid-edit (undo, delete elsewhere);
     // a stale flag would wait forever for an input that no longer exists.
     if (this.renaming && !this.session.getMeshes().includes(this.renaming)) this.renaming = null;
@@ -1000,12 +984,15 @@ export class ScenePanel extends SidePanel {
         else if (selected.has(mesh)) row.classList.add('outliner__row--selected');
         if (!visible) row.classList.add('outliner__row--hidden');
 
-        // Under solo the eye shows what is on screen, and a click on it
-        // ends solo before it applies (SculptSession.setMeshVisible).
+        // Under solo the active object's eye becomes the solo icon (the
+        // rail button's fi-ss-arrows-to-eye) so the row says "this is the
+        // one soloed"; it still does what an eye does - a click ends solo
+        // first (SculptSession.setMeshVisible), then hides or shows it.
+        const soloed = solo && mesh === active;
         const eyeTitle = visible ? 'Hide' : 'Show';
         row.appendChild(
           this.iconBtn(
-            visible ? 'fi-ss-eye' : 'fi-ss-eye-crossed',
+            soloed ? 'fi-ss-arrows-to-eye' : visible ? 'fi-ss-eye' : 'fi-ss-eye-crossed',
             solo ? `${eyeTitle} (ends solo)` : eyeTitle,
             () => {
               this.session.setMeshVisible(mesh, !visible);

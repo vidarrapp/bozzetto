@@ -451,7 +451,7 @@ export class BrushSliders {
   /** Enable/disable the history chips; DOM is touched only on change. */
   refreshHistory(): void {
     this.hist.refresh();
-    // Solo moves by Alt+Q, the Scene panel's chip and eyes, and active
+    // Solo moves by Alt+Q, the Scene panel's solo eye and eyes, and active
     // object changes; polled with the history flags, as cheaply.
     this.refreshSolo();
   }
