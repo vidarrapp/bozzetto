@@ -1198,7 +1198,7 @@ each has an invisible pick circle 44 px across.
   turn about that middle, and pinned and planted feet hold. A press that drags moves the whole figure in the
   screen plane and leaves the selection as it was. The box takes the press before the part under it.
 - **Pole** (knee, elbow): an arrowhead on a point the person places, joined to the joint by a thin
-  dashed line. It starts out from the joint, half the limb segment above it away (in front of a
+  dashed line. It starts out from the joint, 50 cm away (in front of a
   knee, behind an elbow). Dragging it moves it in the plane that faces the camera through where it
   is, anywhere on the screen, under the pointer (never onto the limb's line: within a centimetre of
   it the target stays); the joint turns toward it. The point is held in the frame of what the limb

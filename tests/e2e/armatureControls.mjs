@@ -125,7 +125,7 @@ async function armatureControls(page, base, t) {
   await page.evaluate(() => window.__armature.undo());
 
   // Pole handles: each sits out from its joint along the way the joint points,
-  // half a limb segment away, joined to it by a dashed line, pointing at it.
+  // 50 cm away (absolute), joined to it by a dashed line, pointing at it.
   const poles = await page.evaluate((chains) => {
     const a = window.__armature;
     const arm = a.armature;
@@ -135,20 +135,16 @@ async function armatureControls(page, base, t) {
       const arrow = a.handleLook(`aim:${c}`);
       const dash = a.handleLook(`dash:${c}`);
       const joint = a.hingePosition(c);
-      const chain = arm.chain(c);
-      const hingeBone = chain.links.find((n) => arm.def(n).kind === 'hinge');
-      const base = arm.jointWorld(chain.links[chain.links.indexOf(hingeBone) + 1]).toArray();
-      return { c, arrow, dash, joint, base };
+      return { c, arrow, dash, joint };
     });
   }, POLES);
   for (const p of poles) {
     const off = p.arrow.position.map((v, i) => v - p.joint[i]);
     const len = Math.hypot(...off);
-    const segment = dist(p.joint, p.base);
     const knee = p.c.startsWith('foot');
     t.ok(
-      Math.abs(len - segment * 1.0) < segment * 0.05,
-      `${p.c}: the pole target sits ${len.toFixed(1)} cm from its joint, a full ${segment.toFixed(1)} cm segment above it`,
+      Math.abs(len - 50) < 0.5,
+      `${p.c}: the pole target sits ${len.toFixed(1)} cm from its joint, 50 cm absolute`,
     );
     t.ok(knee ? off[2] > 0 : off[2] < 0, `${p.c}: out ${knee ? 'in front of the knee' : 'behind the elbow'} (z offset ${off[2].toFixed(1)})`);
     t.ok(
