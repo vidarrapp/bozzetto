@@ -56,7 +56,7 @@ export interface ArmatureState {
   look?: [number, number, number];
   /**
    * Each knee's and elbow's pole target, a point in the frame of what the limb hangs from (the pelvis
-   * for a leg, the chest for an arm), by chain id; absent = out from the joint, half the upper segment.
+   * for a leg, the chest for an arm), by chain id; absent = out from the joint, 50 cm away.
    */
   poles?: Record<string, [number, number, number]>;
 }
@@ -116,8 +116,8 @@ export const LOOK_TORSO_SHARE = 0.12;
 const LOOK_DISTANCE = 1.5;
 /** How far along its bone the head's look-at starts from: about eye height. */
 const LOOK_FROM = 0.55;
-/** How far from its joint a pole target sits, as a share of the limb segment above the joint. */
-const POLE_DISTANCE = 1.0;
+/** How far from its joint a pole target starts by default, in metres (50 cm absolute). */
+const POLE_DISTANCE = 0.5;
 
 /**
  * A posable figure: the rig's bones as a three.js Bone tree, every block
@@ -994,10 +994,10 @@ export class Armature {
   /**
    * Where a chain's pole target goes when none was placed: out from the knee or
    * elbow, along the way it points (off the line from the hip to the ankle,
-   * or the shoulder to the wrist), half the limb segment above the joint
-   * away. A limb straight to the millimetre has no bend to read, and the
-   * direction is then the aim's own. Dragging the target is aiming the limb:
-   * aimFromPoint reads the angle round the limb that a point asks for.
+   * or the shoulder to the wrist), 50 cm away (POLE_DISTANCE). A limb straight
+   * to the millimetre has no bend to read, and the direction is then the aim's
+   * own. Dragging the target is aiming the limb: aimFromPoint reads the angle
+   * round the limb that a point asks for.
    */
   private poleDefault(chainId: string, out: Vector3): Vector3 | null {
     const c = this.chain(chainId);
@@ -1022,7 +1022,7 @@ export class Armature {
     } else {
       off.normalize();
     }
-    return out.copy(joint).addScaledVector(off, joint.distanceTo(from) * POLE_DISTANCE);
+    return out.copy(joint).addScaledVector(off, this.len(POLE_DISTANCE));
   }
 
   /** The bone a chain's limb hangs from: the parent of its top link (the pelvis for a leg, the chest for an arm). */
@@ -1163,7 +1163,7 @@ export class Armature {
     if (off.lengthSq() < this.len(0.002) ** 2) return;
     off.normalize();
     const had = this.poleWorld(c, _gt) ? _gt.distanceTo(joint) : 0;
-    const dist = had > this.len(TINY) ? had : joint.distanceTo(from) * POLE_DISTANCE;
+    const dist = had > this.len(TINY) ? had : this.len(POLE_DISTANCE);
     this.setPoleWorld(c, _gt.copy(joint).addScaledVector(off, dist));
   }
 

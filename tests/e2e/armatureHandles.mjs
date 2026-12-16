@@ -935,11 +935,15 @@ async function armatureHandlesPoint(page, base, t) {
     arm.restore(s);
     const after = ['foot.L', 'foot.R', 'hand.L', 'hand.R'].map((c) => arm.poleTarget(c, new V()).toArray());
     const knee = arm.hingeWorld('foot.L', new V());
-    const top = arm.jointWorld('thigh.L');
-    return { gap: Math.max(...before.map((p, i) => Math.hypot(...p.map((v, k) => v - after[i][k])))), out: new V(...before[0]).distanceTo(knee), seg: knee.distanceTo(top) };
+    const elbow = arm.hingeWorld('hand.L', new V());
+    return {
+      gap: Math.max(...before.map((p, i) => Math.hypot(...p.map((v, k) => v - after[i][k])))),
+      kneeOut: new V(...before[0]).distanceTo(knee),
+      elbowOut: new V(...before[2]).distanceTo(elbow),
+    };
   });
   t.ok(old.gap < 0.05, `an old record gets the targets where they are drawn today (${old.gap.toFixed(3)} cm off)`);
-  t.ok(Math.abs(old.out - 1.0 * old.seg) < 0.25 * old.seg, `out from the joint, about the full upper segment (${old.out.toFixed(1)} of ${old.seg.toFixed(1)} cm)`);
+  t.ok(Math.abs(old.kneeOut - 50) < 0.5 && Math.abs(old.elbowOut - 50) < 0.5, `out from each joint, 50 cm absolute (knee ${old.kneeOut.toFixed(1)} cm, elbow ${old.elbowOut.toFixed(1)} cm)`);
 
   // Dragged anywhere on the screen, under the pointer the whole way, never on the joint, the knee turning to it.
   await eachKind(page, base, t, async (p, kind, ptr) => {
