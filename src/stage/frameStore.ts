@@ -4,7 +4,7 @@ import { HttpSource, stripQuery } from '../viewer/AssetSource';
 import type { Manifest } from '../types/manifest';
 
 /**
- * The frames of the Present workspace's working copy (present/): the
+ * The frames of the Stage workspace's working copy (stage/): the
  * sequence as it stands on the page, in order, before it is saved. A frame
  * is either one that is already on the site (`url`, read through the
  * owner's routes) or one converted here from a file and held in memory

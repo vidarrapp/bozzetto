@@ -7,18 +7,18 @@ import { imageName, stillRatio } from '../viewer/capture/still';
 import type { Viewer } from '../viewer/Viewer';
 
 /**
- * The Output tab of the owner's Present page for a published frame project
- * (present/), at the right after Render, a tab of its own again (owner,
+ * The Output tab of the owner's Stage page for a published frame project
+ * (stage/), at the right after Render, a tab of its own again (owner,
  * 2026-12-04; for three days its sections stood at the top of Render): Reel, the editor's Record reel (a timelapse or a turntable as
  * MP4 or GIF, cropped to the aspect guide), and Image, a PNG of the view
- * as Sculpt's Present saves one (Viewer.captureStill). A model has no
+ * as Sculpt's Stage saves one (Viewer.captureStill). A model has no
  * frames to step through, so its reel is the turntable alone.
  */
 export class OutputPanel extends SidePanel {
   constructor(viewer: Viewer, opts: { timelapse: boolean; title: () => string }) {
     super({ id: 'output', title: 'Output', side: 'right', variant: 'panel--output', collapsed: true });
     // The sections' own look (the reel's lines, the gap between sections) hangs off this class in shell.css.
-    this.body.classList.add('present-output');
+    this.body.classList.add('stage-output');
 
     const reel = section(this.body, 'Reel');
     reel.appendChild(
@@ -31,7 +31,7 @@ export class OutputPanel extends SidePanel {
     const image = section(this.body, 'Image');
     const save = document.createElement('button');
     save.type = 'button';
-    save.className = 'btn present-out__save';
+    save.className = 'btn stage-out__save';
     save.textContent = 'Save image';
     save.title = 'A PNG of the view at twice the window';
     save.addEventListener('click', () => {
@@ -53,7 +53,7 @@ async function saveImage(viewer: Viewer, title: string): Promise<void> {
     downloadBlob(blob, name);
     status.done(`Saved ${name}`);
   } catch (err) {
-    console.warn('present: image not saved', err);
+    console.warn('stage: image not saved', err);
     status.fail(`Could not save the image: ${err instanceof Error ? err.message : String(err)}`);
   }
 }

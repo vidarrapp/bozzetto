@@ -1,5 +1,5 @@
 // What was left over from the design critique of 2026-11-14 (package
-// present-edges): Present's readout says what a saved image is, Save image
+// stage-edges): Stage's readout says what a saved image is, Save image
 // has one home (Publish stays the one orange action), the viewer's transport
 // keeps clear of an open panel, no grey bands beside Sculpt's tool bar, a
 // greyed step of the path says why (on hover, and on a long press for a
@@ -7,10 +7,10 @@
 // reads in cm for the four brushes that move the surface by a depth, in
 // percent for the rest.
 //
-// presentEdges:      Present's readout and Save image; the bands; the cm/percent split.
-// presentEdgesPath:  the path in Armature (a workspace of Sculpt's page): every step goes, a long press shows no reason.
-// presentEdgesViewer: the viewer's transport with a panel open.
-// presentEdgesSplash: the loading splash with nothing over it.
+// stageEdges:      Stage's readout and Save image; the bands; the cm/percent split.
+// stageEdgesPath:  the path in Armature (a workspace of Sculpt's page): every step goes, a long press shows no reason.
+// stageEdgesViewer: the viewer's transport with a panel open.
+// stageEdgesSplash: the loading splash with nothing over it.
 import { openArmature, openSculpt } from './lib.mjs';
 
 const SHOTS = '/tmp/claude-0/-home-user-bozzetto/6fb1e4da-2bbc-5c1e-9aed-93e15a9835c4/scratchpad/app/edges';
@@ -18,7 +18,7 @@ const SHOTS = '/tmp/claude-0/-home-user-bozzetto/6fb1e4da-2bbc-5c1e-9aed-93e15a9
 const ready = (page) => page.waitForFunction(() => !!window.__bozzetto?.pipeline && !document.getElementById('overlay'), null, { timeout: 90_000 });
 
 export const suites = {
-  async presentEdges(page, base, t) {
+  async stageEdges(page, base, t) {
     await page.setViewportSize({ width: 1180, height: 820 });
     await openSculpt(page, base, '&nosplash=1');
     await page.waitForFunction(() => !document.getElementById('overlay'), null, { timeout: 30_000 });
@@ -50,8 +50,8 @@ export const suites = {
     const cm = Object.entries(specs).filter(([, v]) => v).map(([n]) => n).sort().join();
     t.eq(cm, 'Clay,Crease,Inflate,Rake', `Strength is a length for Clay, Inflate, Crease and the Rake, and a percent for the rest (${JSON.stringify(specs)})`);
 
-    // --- Present's readout: the image Save image writes, and the lens ----------------------
-    await page.evaluate(() => window.__sculpt.present.enter());
+    // --- Stage's readout: the image Save image writes, and the lens ----------------------
+    await page.evaluate(() => window.__sculpt.stage.enter());
     await page.waitForFunction(() => /Image/.test(document.querySelector('.bz-readout')?.textContent ?? ''), null, { timeout: 5000 });
     const ro = await page.evaluate(() => {
       const keys = [...document.querySelectorAll('.bz-readout__item:not([hidden]) .bz-readout__key')].map((k) => k.textContent);
@@ -91,19 +91,19 @@ export const suites = {
         saves: saves.length,
         home: saves[0]?.closest('.panel--output') ? 'output' : saves[0]?.className,
         orange,
-        inBar: !!document.querySelector('.present-bar .present-bar__save, .present-bar [class*="save"]'),
+        inBar: !!document.querySelector('.stage-bar .stage-bar__save, .stage-bar [class*="save"]'),
         publishBg: chip ? getComputedStyle(chip).backgroundColor : null,
       };
     });
     t.ok(act.saves === 1 && act.home === 'output' && !act.inBar, `one Save image, in the Output panel, none in the bar (${JSON.stringify(act)})`);
-    // Publish, in the strip, is Present's one orange action where it is offered; Save image is a plain button.
-    t.ok(act.orange.every((o) => o.startsWith('Publish')) && act.orange.length <= 1, `nothing but Publish is orange in Present, and Save image is a plain button (${act.orange})`);
-    await page.screenshot({ path: `${SHOTS}/present-output.png` });
-    const [download] = await Promise.all([page.waitForEvent('download', { timeout: 180_000 }), page.click('.panel--output .present-out__save', { timeout: 240_000 })]);
+    // Publish, in the strip, is Stage's one orange action where it is offered; Save image is a plain button.
+    t.ok(act.orange.every((o) => o.startsWith('Publish')) && act.orange.length <= 1, `nothing but Publish is orange in Stage, and Save image is a plain button (${act.orange})`);
+    await page.screenshot({ path: `${SHOTS}/stage-output.png` });
+    const [download] = await Promise.all([page.waitForEvent('download', { timeout: 180_000 }), page.click('.panel--output .stage-out__save', { timeout: 240_000 })]);
     t.eq(download.suggestedFilename(), 'Sculpt.png', 'Save image still saves the picture');
   },
 
-  async presentEdgesPath(page, base, t) {
+  async stageEdgesPath(page, base, t) {
     await page.setViewportSize({ width: 1180, height: 820 });
     await openArmature(page, base);
     const steps = await page.evaluate(() =>
@@ -112,19 +112,19 @@ export const suites = {
     const by = Object.fromEntries(steps.map((s) => [s.id, s]));
     // Armature is a workspace of the same page as Sculpt: every step is on, and the titles say where each goes.
     t.ok(steps.every((s) => !s.dim), `from Armature all four steps are enabled (${JSON.stringify(steps)})`);
-    t.ok(by.present?.title === 'Go to Present' && by.paint?.title === 'Go to Paint', `and Present and Paint say where they go (${JSON.stringify([by.present, by.paint])})`);
+    t.ok(by.stage?.title === 'Go to Stage' && by.paint?.title === 'Go to Paint', `and Stage and Paint say where they go (${JSON.stringify([by.stage, by.paint])})`);
     const at = () => page.evaluate(() => document.querySelector('.bz-ws__step[aria-current="step"]')?.textContent ?? null);
     // A long press, as a finger or the Pencil holds it: a step that goes shows no reason box.
-    const box = await page.evaluate(() => document.querySelector('.bz-ws__step[data-workspace="present"]').getBoundingClientRect().toJSON());
+    const box = await page.evaluate(() => document.querySelector('.bz-ws__step[data-workspace="stage"]').getBoundingClientRect().toJSON());
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.down();
     await page.waitForTimeout(700);
     const why = await page.evaluate(() => !!document.querySelector('.bz-ws__why'));
-    t.ok(!why, 'a long press on Present shows no reason box: the step goes');
+    t.ok(!why, 'a long press on Stage shows no reason box: the step goes');
     await page.screenshot({ path: `${SHOTS}/armature-path-tip.png` });
     await page.mouse.up();
-    await page.waitForFunction(() => document.querySelector('.bz-ws__step[aria-current="step"]')?.textContent === 'Present', null, { timeout: 10_000 }).catch(() => {});
-    t.eq(await at(), 'Present', 'and the press on it goes to Present');
+    await page.waitForFunction(() => document.querySelector('.bz-ws__step[aria-current="step"]')?.textContent === 'Stage', null, { timeout: 10_000 }).catch(() => {});
+    t.eq(await at(), 'Stage', 'and the press on it goes to Stage');
     await page.keyboard.press('Shift+1');
     await page.waitForFunction(() => document.querySelector('.bz-ws__step[aria-current="step"]')?.textContent === 'Armature', null, { timeout: 10_000 });
     t.eq(await at(), 'Armature', 'Shift+1 comes back to Armature');
@@ -135,12 +135,12 @@ export const suites = {
     await page.keyboard.press('Shift+1');
     await page.waitForFunction(() => document.querySelector('.bz-ws__step[aria-current="step"]')?.textContent === 'Armature', null, { timeout: 10_000 });
     t.eq(await at(), 'Armature', 'and Shift+1 comes back to Armature from Paint');
-    // A short tap goes to Present and shows no box.
+    // A short tap goes to Stage and shows no box.
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     t.ok(await page.evaluate(() => !document.querySelector('.bz-ws__why')), 'a tap shows no box');
   },
 
-  async presentEdgesViewer(page, base, t) {
+  async stageEdgesViewer(page, base, t) {
     await page.setViewportSize({ width: 1180, height: 820 });
     await page.goto(`${base}/?tl=demo`, { waitUntil: 'domcontentloaded' });
     await ready(page);
@@ -170,7 +170,7 @@ export const suites = {
     t.ok(s.bar.w >= 700, `shut again: the transport has its width back (${s.bar.w})`);
   },
 
-  async presentEdgesSplash(page, base, t) {
+  async stageEdgesSplash(page, base, t) {
     await page.setViewportSize({ width: 1180, height: 820 });
     // Hold the splash: the clip never plays and its 4 second cap is a minute, so the
     // overlay stays up for as long as the shell takes to build, and a tap on it ends it.

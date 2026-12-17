@@ -5,7 +5,7 @@
 // undo step, Tab moving on, Escape cancelling, a zero scale refused and the
 // arrow keys nudging; several objects selected, a shared value showing and
 // a differing one blank, a typed value set on them all; the box only for
-// the Select tool and the gizmo; hidden with the chrome and in Present.
+// the Select tool and the gizmo; hidden with the chrome and in Stage.
 import { openSculpt, SELECT_ALL } from './lib.mjs';
 import { openPanel } from './smoke.mjs';
 
@@ -215,7 +215,7 @@ export const suites = {
     const [sph2, cube2] = [await matrixOf(page, 'Sphere'), await matrixOf(page, 'Cube')];
     t.ok(Math.abs(sph2[12] - 10) < 1e-5 && Math.abs(cube2[12] + 20) < 1e-5, 'which undo takes back from both');
 
-    // Hidden with the chrome (Tab's), and in Present mode, like the panel.
+    // Hidden with the chrome (Tab's), and in Stage mode, like the panel.
     const visible = () =>
       page.evaluate(() => {
         const box = document.querySelector('.panel--sculpt .channel-box');
@@ -230,12 +230,12 @@ export const suites = {
     await page.evaluate(() => window.__sculpt.sculptPanel.setCollapsed(false));
     await frames(page);
     t.ok(!chromeHidden && (await visible()), 'hidden with the chrome, back with it');
-    await page.evaluate(() => window.__sculpt.present.toggle());
+    await page.evaluate(() => window.__sculpt.stage.toggle());
     await frames(page, 3);
-    const presenting = await visible();
-    await page.evaluate(() => window.__sculpt.present.toggle());
+    const stageActive = await visible();
+    await page.evaluate(() => window.__sculpt.stage.toggle());
     await frames(page, 3);
-    t.ok(!presenting, 'hidden in Present mode');
+    t.ok(!stageActive, 'hidden in Stage mode');
     t.ok(await page.evaluate(() => window.__sculpt.input.uiMode() === 'select'), 'and the Select tool, box and all, back after');
 
     // Set scale folds the scale into the vertices: the box reads Scale 1

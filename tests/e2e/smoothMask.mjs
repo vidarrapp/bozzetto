@@ -239,13 +239,13 @@ export const suites = {
     await page.waitForTimeout(150);
     t.ok(!!(await btn('smooth')), 'and it is back with the Paint tool');
 
-    // --- Present: neither shows ---
+    // --- Stage: neither shows ---
     await page.keyboard.press('Shift+4');
     await page.waitForTimeout(300);
-    const present = await page.evaluate(() => {
+    const stage = await page.evaluate(() => {
       const hid = (el) => getComputedStyle(el).visibility === 'hidden' || !!el.closest('.bz-edge') && getComputedStyle(el.closest('.bz-edge')).visibility === 'hidden';
-      return { presenting: document.body.classList.contains('presenting'), smooth: hid(document.querySelector('[data-arm="smooth"]')), mask: hid(document.querySelector('[data-arm="mask"]')) };
+      return { stageActive: document.body.classList.contains('stageActive'), smooth: hid(document.querySelector('[data-arm="smooth"]')), mask: hid(document.querySelector('[data-arm="mask"]')) };
     });
-    t.ok(present.presenting && present.smooth && present.mask, `in Present neither shows (${JSON.stringify(present)})`);
+    t.ok(stage.stageActive && stage.smooth && stage.mask, `in Stage neither shows (${JSON.stringify(stage)})`);
   },
 };

@@ -19,7 +19,7 @@ function guideHtml(mode: KeyMode, updates: boolean): string {
   const esc = (t: string): string =>
     t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const closeKey = keymap.chordFor('ui.help');
-  const head = mode === 'sculpt' ? 'Sculpt hotkeys' : mode === 'paint' ? 'Paint hotkeys' : mode === 'armature' ? 'Armature hotkeys' : mode === 'present' ? 'Present hotkeys' : 'Hotkeys &amp; navigation';
+  const head = mode === 'sculpt' ? 'Sculpt hotkeys' : mode === 'paint' ? 'Paint hotkeys' : mode === 'armature' ? 'Armature hotkeys' : mode === 'stage' ? 'Stage hotkeys' : 'Hotkeys &amp; navigation';
   const closer = closeKey ? `${esc(chordLabel(closeKey))} or Esc to close` : 'Esc or tap to close';
   let html = `<div class="help-guide__head">${head} <span class="help-guide__close">${closer}</span></div>`;
   let group = '';
@@ -71,11 +71,11 @@ export class Help {
   private readonly guide: HTMLDivElement;
   private readonly button: HTMLButtonElement | null;
   private hintTimer: number | undefined;
-  /** The workspace the page is in, and whether Present is up over it: Present has a guide of its own, whichever it began in. */
+  /** The workspace the page is in, and whether Stage is up over it: Stage has a guide of its own, whichever it began in. */
   private base: KeyMode = 'view';
-  private presenting = false;
+  private stageActive = false;
   private get mode(): KeyMode {
-    return this.presenting ? 'present' : this.base;
+    return this.stageActive ? 'stage' : this.base;
   }
   private readonly offKeymap: () => void;
   private readonly offUpdates: () => void;
@@ -89,8 +89,8 @@ export class Help {
     this.base = detail?.mode ?? (detail?.active ? 'sculpt' : 'view');
     this.render();
   };
-  private readonly onPresent = (e: Event): void => {
-    this.presenting = !!(e as CustomEvent<{ active?: boolean }>).detail?.active;
+  private readonly onStage = (e: Event): void => {
+    this.stageActive = !!(e as CustomEvent<{ active?: boolean }>).detail?.active;
     this.render();
   };
 
@@ -98,7 +98,7 @@ export class Help {
 
   /**
    * Esc closes an open guide first, and is spent on that: the same press
-   * does not also leave Present or close a menu behind it. Capture phase,
+   * does not also leave Stage or close a menu behind it. Capture phase,
    * so it comes before every other Esc listener; closed, it does nothing.
    */
   private readonly onEsc = (e: KeyboardEvent): void => {
@@ -197,7 +197,7 @@ export class Help {
     // Sculpt mode swaps the guide content while active (and back on exit),
     // and a rebind redraws it.
     window.addEventListener('bozzetto:sculptmode', this.onSculptMode);
-    window.addEventListener('bozzetto:present', this.onPresent);
+    window.addEventListener('bozzetto:stage', this.onStage);
     // The Help menu's Hotkeys item asks for the guide this way.
     window.addEventListener(HOTKEY_GUIDE_EVENT, this.onGuideEvent);
     window.addEventListener('keydown', this.onEsc, true);
@@ -221,7 +221,7 @@ export class Help {
   dispose(): void {
     if (this.hintTimer !== undefined) clearTimeout(this.hintTimer);
     window.removeEventListener('bozzetto:sculptmode', this.onSculptMode);
-    window.removeEventListener('bozzetto:present', this.onPresent);
+    window.removeEventListener('bozzetto:stage', this.onStage);
     window.removeEventListener(HOTKEY_GUIDE_EVENT, this.onGuideEvent);
     window.removeEventListener('keydown', this.onEsc, true);
     this.offKeymap();

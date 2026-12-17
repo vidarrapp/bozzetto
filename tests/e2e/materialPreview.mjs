@@ -216,8 +216,8 @@ export const suites = {
     page.on('pageerror', (e) => errors.push(e.message));
     await page.setViewportSize({ width: 1180, height: 820 });
     await openSculpt(page, base);
-    await page.evaluate(() => window.__sculpt.present.enter());
-    await page.waitForFunction(() => document.body.classList.contains('presenting'), null, { timeout: 5000 });
+    await page.evaluate(() => window.__sculpt.stage.enter());
+    await page.waitForFunction(() => document.body.classList.contains('stageActive'), null, { timeout: 5000 });
     await tapTab(page, 'panel--lighting');
     const save = async (rigId, name, angle) => {
       await page.evaluate((r) => window.__bozzetto.lighting.applyPreset(r), rigId);

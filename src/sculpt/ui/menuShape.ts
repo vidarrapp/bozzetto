@@ -26,9 +26,9 @@ export function joinGroups(...groups: Array<MenuItem[] | undefined>): MenuItem[]
 export interface FileGroups {
   /** New scene / New armature, Open…. */
   start?: MenuItem[];
-  /** Save file, Save to library, Keep on this device (Present's one Save). */
+  /** Save file, Save to library, Keep on this device (Stage's one Save). */
   save?: MenuItem[];
-  /** Import model…, Z-up OBJ import, Load model…, Export OBJ, then the ways to another place: Send to Sculpt, New sculpt from this, Edit in Present. */
+  /** Import model…, Z-up OBJ import, Load model…, Export OBJ, then the ways to another place: Send to Sculpt, New sculpt from this, Edit in Stage. */
   transfer?: MenuItem[];
   /** Publish…. */
   publish?: MenuItem[];

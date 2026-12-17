@@ -1,8 +1,8 @@
 // Browser smoke tests over the test build: smoke.mjs's suites,
 // armatureProjects.mjs's, armatureSuspend.mjs's, armatureInPage.mjs's, askWindow.mjs's, sculptLayers.mjs's, detailsOverlay.mjs's, workspaceTabs.mjs's, wireAo.mjs's, latency.mjs's, shadows.mjs's, shadowsGroups.mjs's, hardening.mjs's,
-// assetLibrary.mjs's, tweaks.mjs's, units.mjs's, viewerFrame.mjs's, viewerTools.mjs's, passkeyCheck.mjs's, present.mjs's, presentEdges.mjs's,
+// assetLibrary.mjs's, tweaks.mjs's, units.mjs's, viewerFrame.mjs's, viewerTools.mjs's, passkeyCheck.mjs's, stage.mjs's, stageEdges.mjs's,
 // reference.mjs's, deviceStorage.mjs's, objNumbering.mjs's, shell.mjs's, brushCaps.mjs's, clayTabPen.mjs's, channelBox.mjs's,
-// material.mjs's, calipers.mjs's, proportionGuide.mjs's, toolNames.mjs's, paint.mjs's, profileCurves.mjs's, tineRake.mjs's, quadRemesh.mjs's, surfaceSmooth.mjs's, strengthCm.mjs's, loopMask.mjs's, polyGroups.mjs's, zoomFocus.mjs's, webgpuHang.mjs's, and accounts.mjs's, community.mjs's, pages.mjs's and framePresent.mjs's (which start the
+// material.mjs's, calipers.mjs's, proportionGuide.mjs's, toolNames.mjs's, paint.mjs's, profileCurves.mjs's, tineRake.mjs's, quadRemesh.mjs's, surfaceSmooth.mjs's, strengthCm.mjs's, loopMask.mjs's, polyGroups.mjs's, zoomFocus.mjs's, webgpuHang.mjs's, and accounts.mjs's, community.mjs's, pages.mjs's and frameStage.mjs's (which start the
 // real Functions of their own, with wrangler, beside the static server the
 // rest use).
 //
@@ -43,7 +43,7 @@ import { suites as contrast } from './contrast.mjs';
 import { suites as pages } from './pages.mjs';
 import { suites as detailsOverlay } from './detailsOverlay.mjs';
 import { suites as deviceStorage } from './deviceStorage.mjs';
-import { suites as framePresent } from './framePresent.mjs';
+import { suites as frameStage } from './frameStage.mjs';
 import { suites as hardening } from './hardening.mjs';
 import { suites as icons } from './icons.mjs';
 import { suites as help } from './help.mjs';
@@ -59,10 +59,10 @@ import { suites as paint } from './paint.mjs';
 import { suites as paintMath } from './paintMath.mjs';
 import { suites as passkeyCheck } from './passkeyCheck.mjs';
 import { suites as polyGroups } from './polyGroups.mjs';
-import { suites as present } from './present.mjs';
-import { suites as presentEdges } from './presentEdges.mjs';
-import { suites as presentLights } from './presentLights.mjs';
-import { suites as presentScene } from './presentScene.mjs';
+import { suites as stage } from './stage.mjs';
+import { suites as stageEdges } from './stageEdges.mjs';
+import { suites as stageLights } from './stageLights.mjs';
+import { suites as stageScene } from './stageScene.mjs';
 import { suites as spotLights } from './spotLights.mjs';
 import { suites as lightGizmo } from './lightGizmo.mjs';
 import { suites as spotLine } from './spotLine.mjs';
@@ -124,10 +124,10 @@ const suites = {
   ...passkeyCheck,
   ...paint,
   ...paintMath,
-  ...present,
-  ...presentEdges,
-  ...presentLights,
-  ...presentScene,
+  ...stage,
+  ...stageEdges,
+  ...stageLights,
+  ...stageScene,
   ...spotLights,
   ...lightGizmo,
   ...spotLine,
@@ -156,7 +156,7 @@ const suites = {
   ...pages,
   ...contrast,
   ...icons,
-  ...framePresent,
+  ...frameStage,
   ...viewerFrame,
   ...wireAo,
   ...deviceStorage,

@@ -3,7 +3,7 @@
 // armatureScene:
 // - the Scene row is named for the mannequin (the label the Armature tab's Preset select shows),
 //   not the scene, and follows a change of preset;
-// - the eye on the row hides the mannequin in Sculpt, Paint and Present (the viewer's pixels where
+// - the eye on the row hides the mannequin in Sculpt, Paint and Stage (the viewer's pixels where
 //   it stood), a press there asks nothing, it casts no shadow, and showing it brings it back; in
 //   Armature it always shows;
 // - the Material tab's Surface section edits the mannequin's Albedo, Roughness and Metalness in
@@ -13,14 +13,14 @@
 // - the eye and the material come back after a reload, and a record from before has neither;
 // - armature at the start (0.7.27): a scene whose device keeps an armature shows the mannequin after
 //   a reload without Armature being entered (row, pixels, pose, material, in Sculpt, Paint and
-//   Present), hidden by its eye it stays hidden, an empty scene with only an armature does not show
+//   Stage), hidden by its eye it stays hidden, an empty scene with only an armature does not show
 //   Create's empty state, a scene with no armature fetches no Armature code, and the first frame is
 //   not later with an armature than without.
 import { mkdirSync } from 'node:fs';
 import { openSculpt } from './lib.mjs';
 
 const SHOTS = '/tmp/claude-0/-home-user-bozzetto/6fb1e4da-2bbc-5c1e-9aed-93e15a9835c4/scratchpad/app/armscene';
-const KEYS = { Armature: 'Shift+1', Sculpt: 'Shift+2', Paint: 'Shift+3', Present: 'Shift+4' };
+const KEYS = { Armature: 'Shift+1', Sculpt: 'Shift+2', Paint: 'Shift+3', Stage: 'Shift+4' };
 
 const waitHere = (page, name) =>
   page.waitForFunction((n) => document.querySelector('.bz-ws__step[aria-current="step"]')?.textContent === n, name, { timeout: 20_000 });
@@ -208,8 +208,8 @@ export const suites = {
     await page.screenshot({ path: `${SHOTS}/sculpt-hidden.png` });
     await goKey(page, 'Paint');
     t.ok(apart(await patch(page, at), hidden) < 25, 'Paint: still hidden');
-    await goKey(page, 'Present');
-    t.ok(apart(await patch(page, at), hidden) < 25, 'Present: still hidden');
+    await goKey(page, 'Stage');
+    t.ok(apart(await patch(page, at), hidden) < 25, 'Stage: still hidden');
     await goKey(page, 'Armature');
     t.ok(await page.evaluate(() => !!window.__bozzetto.scene.getObjectByName('armature')?.visible), 'Armature: the mannequin shows whatever the eye says');
     await goKey(page, 'Sculpt');
@@ -380,7 +380,7 @@ export const suites = {
     const here = await patch(page, at3);
     await page.screenshot({ path: `${SHOTS}/reload-sculpt.png` });
     t.ok(await page.evaluate(() => window.__sculpt.viewer.camera !== null), 'the view is there');
-    for (const name of ['Paint', 'Present']) {
+    for (const name of ['Paint', 'Stage']) {
       await goKey(page, name);
       t.ok(await page.evaluate(() => !!window.__bozzetto.scene.getObjectByName('armature')?.visible), `${name}: the mannequin shows after the reload`);
     }

@@ -29,7 +29,7 @@ const HALO = 'rgba(0, 0, 0, 0.35)';
  *
  * Pinned measurements show while their object does; the one being made
  * shows with a Pin button on its label. All of it is interface: Tab and
- * Present hide it (style.css), as they hide the panels.
+ * Stage hide it (style.css), as they hide the panels.
  *
  * The proportion guide is drawn here too (GuideLayer.ts): the same canvas
  * and the same boxes, so it is out of every capture the same way.

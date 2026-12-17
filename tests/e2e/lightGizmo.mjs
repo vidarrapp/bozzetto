@@ -1,4 +1,4 @@
-// Handles for the light Present has picked (package lightgizmo): a spot shows three axis arrows at its lamp and a
+// Handles for the light Stage has picked (package lightgizmo): a spot shows three axis arrows at its lamp and a
 // ring at its aim; Key, Fill and Rim show their marker, ringed. A drag on an arrow moves the lamp along that axis
 // only, a drag on the ring moves the aim, a drag on a marker turns the light round the model. Each drag is one undo
 // step, the Lighting tab follows, a locked camera does not stop it, nothing builds, the view does not move, and no
@@ -59,12 +59,12 @@ export const suites = {
     await frames(page, 2);
     t.eq(await shown(page), '', 'and picking with digits there makes none');
 
-    // --- into Present: Key is picked, its marker has a handle -------------------------------------------
-    await page.evaluate(() => window.__sculpt.present.enter());
-    await page.waitForFunction(() => document.body.classList.contains('presenting'), null, { timeout: 8000 });
+    // --- into Stage: Key is picked, its marker has a handle -------------------------------------------
+    await page.evaluate(() => window.__sculpt.stage.enter());
+    await page.waitForFunction(() => document.body.classList.contains('stageActive'), null, { timeout: 8000 });
     await tapTab(page, 'panel--lighting');
     await page.waitForFunction(() => (document.querySelector('.light-handles')?.dataset.shown ?? '') === 'key:marker', null, { timeout: 8000 });
-    t.ok(true, 'in Present the picked light (Key) shows its marker as a handle');
+    t.ok(true, 'in Stage the picked light (Key) shows its marker as a handle');
     await page.keyboard.press('3');
     await page.waitForFunction(() => document.querySelector('.light-handles')?.dataset.shown === 'rim:marker', null, { timeout: 5000 });
     t.ok(true, 'picking Rim moves the handle to Rim and no other light has one');
@@ -84,7 +84,7 @@ export const suites = {
     // --- Fill: drag the marker --------------------------------------------------------------------------
     await page.keyboard.press('2');
     await page.waitForFunction(() => document.querySelector('.light-handles')?.dataset.shown === 'fill:marker', null, { timeout: 5000 });
-    // The markers stay for as long as Present is up (owner, 2026-12-04): Fill's is the picked one, under its handle.
+    // The markers stay for as long as Stage is up (owner, 2026-12-04): Fill's is the picked one, under its handle.
     await page.waitForTimeout(2000);
     t.ok((await page.evaluate(() => document.querySelector('.light-markers')?.dataset.shown ?? '')).includes('fill*'), 'the markers are still up two seconds after the pick, Fill marked as picked');
     const a0 = await angles(page);
@@ -269,7 +269,7 @@ export const suites = {
     // --- a press away from a handle is the view's, as ever --------------------------------------------------
     {
       const cam = await camera(page);
-      // A point on the view itself, clear of Present's panels (which share the right side).
+      // A point on the view itself, clear of Stage's panels (which share the right side).
       const at = await page.evaluate(() =>
         [[980, 700], [640, 740], [560, 700], [640, 160]].find(([x, y]) => document.elementFromPoint(x, y)?.tagName === 'CANVAS') ?? null,
       );
@@ -279,7 +279,7 @@ export const suites = {
       t.ok((await camera(page)) !== cam, 'a drag that misses every handle still orbits');
     }
 
-    // --- double-tap to focus, in Present ------------------------------------------------------------------
+    // --- double-tap to focus, in Stage ------------------------------------------------------------------
     {
       const focusOf = () => page.evaluate(() => window.__bozzetto.getDoFState().focusPoint ?? null);
       const mid = await page.evaluate(() => {
@@ -297,7 +297,7 @@ export const suites = {
       await page.mouse.dblclick(mid[0], mid[1]);
       await frames(page, 2);
       const f1 = await focusOf();
-      t.ok(!!f1 && (!f0 || dist(f0, f1) > 0.01), `in Present a double-tap on the model sets the focus there (${f1?.map((n) => n.toFixed(1))})`);
+      t.ok(!!f1 && (!f0 || dist(f0, f1) > 0.01), `in Stage a double-tap on the model sets the focus there (${f1?.map((n) => n.toFixed(1))})`);
       // A double-tap on a handle sets nothing.
       const h = (await handles(page)).find((q) => q.name === 'y');
       await page.mouse.dblclick(h.x, h.y);
@@ -312,10 +312,10 @@ export const suites = {
     t.ok(true, 'a spot that is off shows no handles');
     await page.evaluate(() => window.__bozzetto.lighting.setSpot('spot1', { enabled: true }));
     await page.waitForFunction(() => /^spot1:/.test(document.querySelector('.light-handles')?.dataset.shown ?? ''), null, { timeout: 5000 });
-    await page.evaluate(() => window.__sculpt.present.leave());
-    await page.waitForFunction(() => !document.body.classList.contains('presenting'), null, { timeout: 8000 });
+    await page.evaluate(() => window.__sculpt.stage.leave());
+    await page.waitForFunction(() => !document.body.classList.contains('stageActive'), null, { timeout: 8000 });
     await page.waitForFunction(() => (document.querySelector('.light-handles')?.dataset.shown ?? '') === '', null, { timeout: 5000 });
-    t.ok(true, 'leaving Present takes the handles with it');
+    t.ok(true, 'leaving Stage takes the handles with it');
     {
       const focusOf = () => page.evaluate(() => window.__bozzetto.getDoFState().focusPoint ?? null);
       const f0 = JSON.stringify(await focusOf());

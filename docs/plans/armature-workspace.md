@@ -4,7 +4,7 @@ Status: plan for Vidar, 2026-11-18. Nothing is built. Decided the same day:
 stages 1 and 2 below are the priority; posing a figure that has already been
 sculpted is a stretch goal and will more likely be a tool of its own.
 
-What was asked for: Armature should be a tab like Sculpt, Paint and Present, in
+What was asked for: Armature should be a tab like Sculpt, Paint and Stage, in
 the same scene, so the pose can be changed and the work picked up again with
 no page change and no question.
 
@@ -33,7 +33,7 @@ saving.
 
 ## 2. What it becomes
 
-One page, four workspaces: **Armature, Sculpt, Paint, Present**. `Shift`+`1` to
+One page, four workspaces: **Armature, Sculpt, Paint, Stage**. `Shift`+`1` to
 `4` and the path move between them, as between the other three today.
 
 **The armature belongs to the scene.** It is saved with it everywhere the
@@ -51,7 +51,7 @@ never by changing tab. The button, **Remesh to a figure**, is in the Armature
 tab's Figure section and in Sculpt's Model tab.
 
 - **Before a figure is made**, the posed mannequin is what you see in Sculpt,
-  Paint and Present too, and it is listed in the Scene tab. It cannot be
+  Paint and Stage too, and it is listed in the Scene tab. It cannot be
   sculpted or painted. A stroke on it asks once:
   `Remesh "Figure" to sculpt it?` with **Remesh** and Cancel, and Remesh makes
   the figure and lets the next stroke land.
@@ -75,7 +75,7 @@ stroke, so Undo walks back through poses and strokes in the order they were
 made, in whichever workspace you are.
 
 **One look, one working view** (decided 2026-11-18). The scene has one look,
-set in Present. Armature shows the working view Sculpt shows, with the floor
+set in Stage. Armature shows the working view Sculpt shows, with the floor
 on, so changing tab does not change the light or rebuild anything.
 
 **Scene files for everything** (decided 2026-11-18). A scene carries its
@@ -94,7 +94,7 @@ The full map of today's code, with files and line numbers, is in
 | --- | --- |
 | Each page adds its window, document and canvas listeners once and never removes them; the two take the same keys (x, w, e, r, t) for different things | Each workspace gets a real suspend and resume. Only the workspace in front hears the pointer and the keys. |
 | Two undo histories of different kinds, two Undo and Redo columns | Armature's steps are recorded in the scene's history as steps of their own (as layer operations are). One column. |
-| Two viewer setups that contradict each other: the floor rule, which lights are on, ambient occlusion against cavity shading, what counts as the subject for shadows | One setup per workspace, applied on entering and put back on leaving, as Present does today. With the working view shared (question 1) the difference is small: the floor, the mannequin shown or hidden, the shadow fit. |
+| Two viewer setups that contradict each other: the floor rule, which lights are on, ambient occlusion against cavity shading, what counts as the subject for shadows | One setup per workspace, applied on entering and put back on leaving, as Stage does today. With the working view shared (question 1) the difference is small: the floor, the mannequin shown or hidden, the shadow fit. |
 | The scene record lists exactly what it keeps, and has no armature | A new `armature` field through every place a scene is written, read, checked and packed. Old scenes open without one. |
 | A figure is an ordinary object with nothing saying where it came from or whether it was edited | A figure remembers which armature and pose made it, and whether it is still untouched. The first stroke, paint, remesh, layer or transform on it ends that, and undoing that step restores it. |
 | Making the figure is a voxel remesh on the main thread; nobody has measured it | It runs only on the button now, never on a switch, so it holds nothing up. Measure it all the same, and show progress as Quad remesh does if it is more than a moment. |
@@ -122,13 +122,13 @@ value), and the memory of which panels each workspace had open
 
 ```ts
 interface Workspace {
-  id: 'armature' | 'sculpt' | 'paint' | 'present';
+  id: 'armature' | 'sculpt' | 'paint' | 'stage';
   keyMode: KeyMode;                          // which keymap rows are its own
   menus(): { file; edit; view: MenuItem[] }; // read when the shell refreshes and each time a menu opens
   path(): Partial<Record<WorkspaceId, PathStep>>;  // steps the shell does not host, or overrides of them
   panels: { left: SidePanel[]; right: SidePanel[] };  // its own, besides Material and Reference
   readout(): Readout;                        // the strip's readout, written every 500 ms and on repaint()
-  details(): DetailLine[] | null;            // null leaves the overlay as it is (Present)
+  details(): DetailLine[] | null;            // null leaves the overlay as it is (Stage)
   history: { undo; redo; canUndo; canRedo }; // the edge column's buttons
   mayEnter?(from); mayLeave?(to);            // false refuses (mid-stroke)
   enter(from); leave(to);                    // show and take the keys; put away
@@ -149,10 +149,10 @@ and `refreshMenus()`, `repaint()` (the readout and the details only), and
 is suspended: Armature's `suspend()` on its own page).
 
 On the Sculpt page, `src/sculpt/workspaces.ts` registers Sculpt, Paint and
-Present, which share the one controller in `mode.ts` as they did. A way into
+Stage, which share the one controller in `mode.ts` as they did. A way into
 Sculpt or Paint does the controller's work (Paint saves what Sculpt had up and
-Sculpt puts Paint away; each stays under Present, which returns to it) and the
-way out of Present is Present's own (`leave(to)`), landing on the workspace
+Sculpt puts Paint away; each stays under Stage, which returns to it) and the
+way out of Stage is Stage's own (`leave(to)`), landing on the workspace
 asked for. The Armature step of the path is the one thing the shell does not
 host: Sculpt's `path()` says it asks, then changes page. On the Armature page
 the shell hosts Armature alone: `enter` is `resume`, `leave` is `suspend` of
@@ -236,7 +236,7 @@ Sculpt carries from its start; `import('./mode')` and the mannequin files load o
 opens the page on it (`project=`, `template=` and `scope=` are read by Armature, the page leaves
 them alone; the address follows the workspace). What is built and what the second half can rely on:
 
-- The page holds the figure state: `armature` on the page's handle (`__sculpt.armature`: `present()`
+- The page holds the figure state: `armature` on the page's handle (`__sculpt.armature`: `stage()`
   once Armature has been loaded this visit, `mannequin()`, `bake()`, `figureChanged()`), and
   `figureMade()` (a figure made by Remesh stands in the scene: its step is in Sculpt's history, so
   undoing it brings the mannequin back). It is derived from the history and kept nowhere. Step E
@@ -249,7 +249,7 @@ them alone; the address follows the workspace). What is built and what the secon
   workspace on leave and by `flushSave`), the scene in its own; nothing about either changed. The
   mount is the one place that reads and writes the record: `loadArmature()` at the mount, `flushSave`.
   Moving the armature into the scene's record means giving the mount `ArmatureState` from the scene
-  (host) instead of `loadArmature()`, and having `host.figureMade`/`present` read the scene. The
+  (host) instead of `loadArmature()`, and having `host.figureMade`/`stage` read the scene. The
   scene should say it has an armature from the start, so the mannequin is drawn after a reload
   without Armature having been entered (today the page has an armature only once Armature has been
   loaded in the visit, which is why a reload shows no mannequin until it is entered).

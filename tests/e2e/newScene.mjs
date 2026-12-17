@@ -9,7 +9,7 @@
 // - File > New scene gives the empty scene (asking first when there is work), and it reloads empty;
 // - an armature tile loads Armature, sets that mannequin and goes to the Armature workspace; a second
 //   tile on a posed armature asks, Cancel keeps it and Replace changes it;
-// - in an empty scene a stroke, Paint, Present, Save file, undo and the panels throw nothing;
+// - in an empty scene a stroke, Paint, Stage, Save file, undo and the panels throw nothing;
 // - ?start=sphere starts with the sphere, and an old kept scene opens as it was.
 import { mkdirSync } from 'node:fs';
 import { openSculpt } from './lib.mjs';
@@ -239,7 +239,7 @@ export const suites = {
     await page.keyboard.press('Escape');
     await page.waitForTimeout(500);
     t.eq((await names(page)).length, 0, 'a stroke on nothing adds nothing');
-    t.eq(errors.length, 0, `an empty scene throws nothing: Paint, Present, Save file, undo, the panels and a stroke (${errors.join(' | ')})`);
+    t.eq(errors.length, 0, `an empty scene throws nothing: Paint, Stage, Save file, undo, the panels and a stroke (${errors.join(' | ')})`);
 
     // --- File > New scene -----------------------------------------------------------------------------
     await page.evaluate(() => window.__sculpt.session.addPrimitive('cube'));

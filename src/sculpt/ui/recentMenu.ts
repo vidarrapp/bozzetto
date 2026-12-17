@@ -9,7 +9,7 @@ export function recentHref(r: Recent): string {
   const id = encodeURIComponent(r.id);
   const scope = r.scope === 'admin' ? '&scope=admin' : '';
   if (r.kind === 'armature') return `/?armature=1&project=${id}${scope}`;
-  if (r.kind === 'present') return `/?tl=${id}&present=1`;
+  if (r.kind === 'stage') return `/?tl=${id}&stage=1`;
   if (r.kind === 'lib') return `/?sculpt=1&lib=${id}`;
   return `/?sculpt=1&project=${id}${scope}`;
 }

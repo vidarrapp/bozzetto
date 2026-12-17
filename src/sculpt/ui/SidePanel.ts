@@ -18,7 +18,7 @@ import { sidesOverlap } from './shellLayout';
  * pressing it again closes it, and there is no close button in the panel.
  * Its place along the edge is shellLayout's; its look is shell.css's.
  * 'bozzetto:panel-set' with {id, open} opens or closes a panel from
- * outside (the View menu, Present mode putting things back).
+ * outside (the View menu, Stage mode putting things back).
  */
 
 export type PanelSide = 'left' | 'right';

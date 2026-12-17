@@ -17,11 +17,11 @@ import { layoutShell } from '../sculpt/ui/shellLayout';
 
 /**
  * The public viewer (`/?tl=<id>`) in the app's frame (docs/ui-spec.md): the
- * quiet version of the shell Sculpt, Armature and Present use. A visitor
+ * quiet version of the shell Sculpt, Armature and Stage use. A visitor
  * looks and nothing here edits, so Edit holds only Preferences… and there
  * is no workspace path. The strip has the menus every place has, in the
  * same order: File (New sculpt from this, for a template; Edit in
- * Present, for the owner; Close, back to where the person came from, ui/origin),
+ * Stage, for the owner; Close, back to where the person came from, ui/origin),
  * Edit, View, Moderation (Report, and the review actions; only when it has
  * one) and Help; the project's name and what it is in the middle; the Star for a
  * member and the hide-interface button at the right; the Render and Material panels under
@@ -29,7 +29,7 @@ import { layoutShell } from '../sculpt/ui/shellLayout';
  * at the foot, with its white play button.
  *
  * It dresses the parts mountViewerParts builds (the viewer, the Render
- * panel, the transport, the guide), as Present does, and changes none of
+ * panel, the transport, the guide), as Stage does, and changes none of
  * their behaviour: every key, the touch controls, the frame meter, the
  * stall log and Tab's staged hiding are the viewer's own. Opt-in: only the
  * public viewer's entry (main.ts) asks for it, so the Create page and the
@@ -43,8 +43,8 @@ import { layoutShell } from '../sculpt/ui/shellLayout';
 export interface ViewerFileItems {
   /** New sculpt from this: a template only; starts a Sculpt scene from the frame on screen. */
   newSculpt?: () => void | Promise<void>;
-  /** Edit in Present: the owner only. */
-  present?: () => void | Promise<void>;
+  /** Edit in Stage: the owner only. */
+  stage?: () => void | Promise<void>;
 }
 
 export interface ViewerFrame {
@@ -75,7 +75,7 @@ export async function mountPublicViewer(
 ): Promise<{ viewer: Viewer; frame: ViewerFrame }> {
   const parts = await mountViewerParts(viewport, manifest, source, onStatus, { author: opts.author, shell: true, frame: true, look: { owner: 'viewer', side: 'right', tabs: ['lighting'], rigLibrary: false } });
   const { viewer, panel, transport } = parts;
-  // How the model is drawn (mode, matcap, shading, wireframe) is the Material tab's at the right, with Render, as in Present; Render at the right never holds it.
+  // How the model is drawn (mode, matcap, shading, wireframe) is the Material tab's at the right, with Render, as in Stage; Render at the right never holds it.
   new MaterialPanel(viewer, { sculpting: false });
   const timelapse = manifest.mode === 'timelapse';
   const frames = manifest.config.frameCount;
@@ -113,7 +113,7 @@ export async function mountPublicViewer(
   const fileItems = (): MenuItem[] => {
     const transfer: MenuItem[] = [];
     if (extras.newSculpt) transfer.push({ label: 'New sculpt from this', hint: 'Starts a new sculpt from the frame on screen', action: extras.newSculpt });
-    if (extras.present) transfer.push({ label: 'Edit in Present', action: extras.present });
+    if (extras.stage) transfer.push({ label: 'Edit in Stage', action: extras.stage });
     return fileMenuItems({ transfer, close, closeHint: () => origin.hint });
   };
   const file = new TopMenu('File', fileItems(), 'file-menu--file', strip.menus, true);

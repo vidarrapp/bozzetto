@@ -15,9 +15,9 @@ export const RECENT_MAX = 10;
 /**
  * What kind of thing it is, which decides where it opens:
  * a sculpt scene project (Sculpt), an armature project (Armature), a
- * published project opened in the Present workspace, or a scene kept on this device (Sculpt).
+ * published project opened in the Stage workspace, or a scene kept on this device (Sculpt).
  */
-export type RecentKind = 'scene' | 'armature' | 'present' | 'lib';
+export type RecentKind = 'scene' | 'armature' | 'stage' | 'lib';
 
 export interface Recent {
   id: string;
@@ -35,7 +35,7 @@ export interface Recent {
 let held: Recent[] = [];
 const listeners = new Set<() => void>();
 
-const KINDS: RecentKind[] = ['scene', 'armature', 'present', 'lib'];
+const KINDS: RecentKind[] = ['scene', 'armature', 'stage', 'lib'];
 
 function valid(x: unknown): x is Recent {
   const r = x as Partial<Recent> | null;
@@ -55,7 +55,7 @@ export function listRecent(): Recent[] {
   if (!mayStore()) return held.slice();
   try {
     const raw = deviceStore.get(RECENT_KEY);
-    const parsed: unknown = raw ? JSON.parse(raw) : [];
+    const parsed: unknown = raw ? JSON.parse(raw, (key, value) => key === 'kind' && value === 'present' ? 'stage' : value) : [];
     return Array.isArray(parsed) ? parsed.filter(valid).slice(0, RECENT_MAX) : [];
   } catch {
     return held.slice();
@@ -119,4 +119,4 @@ export function ago(t: number, now = Date.now()): string {
 }
 
 /** What each kind is called in a hint. */
-export const KIND_LABEL: Record<RecentKind, string> = { scene: 'Sculpt', lib: 'Sculpt', armature: 'Armature', present: 'Present' };
+export const KIND_LABEL: Record<RecentKind, string> = { scene: 'Sculpt', lib: 'Sculpt', armature: 'Armature', stage: 'Stage' };

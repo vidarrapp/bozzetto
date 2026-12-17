@@ -44,7 +44,7 @@ export class PublishWindow {
   private readonly autosaveNote: HTMLDivElement;
   private opened = false;
   private available = false;
-  private inPresent = false;
+  private inStage = false;
   /** Where the window was put; shown clamped to the screen, kept as put. */
   private pos: Position | null = readPosition();
   private drag: { id: number; dx: number; dy: number } | null = null;
@@ -133,16 +133,16 @@ export class PublishWindow {
   }
 
   /**
-   * The strip's Publish button exists only in Present, as the end of the
+   * The strip's Publish button exists only in Stage, as the end of the
    * workspace path; File > Publish opens the window from any workspace.
    */
-  setInPresent(inPresent: boolean): void {
-    this.inPresent = inPresent;
+  setInStage(inStage: boolean): void {
+    this.inStage = inStage;
     this.paintChip();
   }
 
   private paintChip(): void {
-    this.chip.hidden = !(this.available && this.inPresent);
+    this.chip.hidden = !(this.available && this.inStage);
   }
 
   toggle(): void {
@@ -215,7 +215,7 @@ export class PublishWindow {
    * layout boxes say where a docked panel opens.
    */
   private underChip(): Position {
-    // The chip stands in the strip in Present only: elsewhere (File > Publish) the window opens from the strip's right end.
+    // The chip stands in the strip in Stage only: elsewhere (File > Publish) the window opens from the strip's right end.
     const r = this.chip.hidden
       ? { right: window.innerWidth - 12, bottom: 24 }
       : this.chip.getBoundingClientRect();

@@ -232,14 +232,14 @@ export const suites = {
       dialogs.push(d.message());
       void d.accept();
     });
-    // The owner's editor is the Present workspace now (/admin/?p= leads there).
+    // The owner's editor is the Stage workspace now (/admin/?p= leads there).
     const seen = [];
     page.on('response', (r) => r.url().includes('/admin/api') || r.url().includes('/api/config') ? seen.push(`${r.status()} ${r.url().replace(/^https?:..[^/]+/, '')}`) : null);
     page.on('console', (m) => m.type() === 'error' || m.type() === 'warning' ? seen.push(`console ${m.text().slice(0, 200)}`) : null);
     const openEditor = async () => {
       // The page registers the service worker, which would answer a reload past the routes above.
       await page.evaluate(() => navigator.serviceWorker?.getRegistrations().then((rs) => Promise.all(rs.map((r) => r.unregister())))).catch(() => {});
-      await page.goto(`${base}/?tl=${id}&present=1`, { waitUntil: 'domcontentloaded' });
+      await page.goto(`${base}/?tl=${id}&stage=1`, { waitUntil: 'domcontentloaded' });
       await page.waitForFunction(() => !!document.querySelector('.panel--render') && !!window.__bozzetto?.pipeline && !document.getElementById('overlay'), null, { timeout: 90_000 }).catch(async (e) => {
         const state = await page.evaluate(() => ({ url: location.href, panel: !!document.querySelector('.panel--render'), viewer: !!window.__bozzetto, pipeline: !!window.__bozzetto?.pipeline, overlay: document.getElementById('overlay')?.textContent ?? null }));
         throw new Error(`the editor did not come up: ${JSON.stringify(state)} ${JSON.stringify(seen.slice(-12))} (${e.message.split('\n')[0]})`);
@@ -378,11 +378,11 @@ export const suites = {
         window.__aoBox ??= v.subjectBox.clone();
         v.fitSubjectBounds(window.__aoBox.clone().expandByScalar(d), false);
       }, by);
-    /** The GTAO Radius row of the Render panel, which is Present's: Present is entered for it, and kept. */
+    /** The GTAO Radius row of the Render panel, which is Stage's: Stage is entered for it, and kept. */
     const row = async () => {
       await page.evaluate(() => {
         const sculpt = window.__sculpt;
-        if (sculpt && !sculpt.present?.isActive()) sculpt.present.enter();
+        if (sculpt && !sculpt.stage?.isActive()) sculpt.stage.enter();
         // The panel builds its body when it opens: open the Render tab at the left.
         const panel = document.querySelector('.panel--render');
         if (panel?.classList.contains('panel--collapsed')) panel.querySelector(':scope > .panel__handle')?.click();
@@ -538,7 +538,7 @@ export const suites = {
     t.ok(near(s.world, 0.45 * s.subject), `and without real units at the share saved beside it (${s.world.toFixed(3)})`);
     await page.unroute('**/timelapses/demo/manifest.json');
 
-    // The public viewer has no Render tab; the row is Present's. A scene without real units keeps the old rail there.
+    // The public viewer has no Render tab; the row is Stage's. A scene without real units keeps the old rail there.
     await openSculpt(page, base, '&q=low');
     await page.evaluate(() => {
       const v = window.__bozzetto;

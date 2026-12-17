@@ -17,7 +17,7 @@ export interface BackgroundPickers {
 /**
  * The "Background and ground" section: Background (and its colour, or the plate's blur and brightness), Ground, the
  * surface rows and Pedestal width, and Floor offset where the page has no Scene panel floor row of its own.
- * Built into the Render tab where Present has none of it there is not (the viewer's), and into Present's Scene tab
+ * Built into the Render tab where Stage has none of it there is not (the viewer's), and into Stage's Scene tab
  * (BackgroundGroundHost). Returns the function that sets the rows that depend on the selects again.
  */
 export function buildBackgroundGround(body: HTMLElement, viewer: Viewer, shared: BackgroundPickers, sculptOwner: boolean, onGround?: (sel: HTMLSelectElement) => void): () => void {
@@ -114,8 +114,8 @@ export function buildBackgroundGround(body: HTMLElement, viewer: Viewer, shared:
 }
 
 /**
- * The section in Present's Scene tab, under the scene list. It is built from the viewer as it is when it is shown
- * and again when a look is restored or a hotkey changes the ground (the viewer of the owner's Present page is
+ * The section in Stage's Scene tab, under the scene list. It is built from the viewer as it is when it is shown
+ * and again when a look is restored or a hotkey changes the ground (the viewer of the owner's Stage page is
  * remade as the frames change, so it is asked for each time).
  */
 export class BackgroundGroundHost {

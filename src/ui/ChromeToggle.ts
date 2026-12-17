@@ -16,7 +16,7 @@ import { deviceStore } from './deviceStorage';
  * What goes is all in the CSS under body.chrome-hidden, and it slides off
  * rather than snapping: in the shell the left tabs and the edge controls
  * (brush fields, Solo, Undo, Redo, Negative) go out to the left, the right
- * tabs to the right, the tool bar, the Present bar and the transport down,
+ * tabs to the right, the tool bar, the Stage bar and the transport down,
  * and the title strip up (shell.css). The strip's hide button holds its
  * place, so there is always a visible, labelled way back, on a device with
  * no Tab key as much as anywhere else. Elsewhere (the non-shell chips, the

@@ -809,19 +809,19 @@ const emptySpot = (page) =>
  * a press aimed at a slider before it ends lands off the screen.
  */
 const openPanel = async (page, title) => {
-  // The look is Present's (Light, Camera at the left; Render, Output at the right): a test that names the old
-  // Render panel gets Sculpt's Present and the Light tab, which holds the picked light.
+  // The look is Stage's (Light, Camera at the left; Render, Output at the right): a test that names the old
+  // Render panel gets Sculpt's Stage and the Light tab, which holds the picked light.
   if (title === 'Render') {
     await page.evaluate(() => {
       const sculpt = window.__sculpt;
-      if (sculpt && !sculpt.present?.isActive()) sculpt.present.enter();
+      if (sculpt && !sculpt.stage?.isActive()) sculpt.stage.enter();
     });
     title = 'Light';
   } else if (title === 'Render tab') {
-    // Present's own Render tab (tone, ambient occlusion, background).
+    // Stage's own Render tab (tone, ambient occlusion, background).
     await page.evaluate(() => {
       const sculpt = window.__sculpt;
-      if (sculpt && !sculpt.present?.isActive()) sculpt.present.enter();
+      if (sculpt && !sculpt.stage?.isActive()) sculpt.stage.enter();
     });
     title = 'Render';
   }
@@ -857,7 +857,7 @@ const openPanel = async (page, title) => {
 const sliderRow = (page, panel, label, nth = 0) =>
   page.evaluate(
     ([name0, caption, k]) => {
-      // The look's rows are in Light or Camera; the panel is opened if another is up. Present names the look tab "Light".
+      // The look's rows are in Light or Camera; the panel is opened if another is up. Stage names the look tab "Light".
       const name = name0 === 'Render' ? (['Focus', 'Aperture', 'Lens'].includes(caption) ? 'Camera' : ['Bg blur', 'Bg brightness'].includes(caption) ? 'Scene' : ['Strength', 'Radius'].includes(caption) ? 'Render' : 'Light') : name0;
       const p = [...document.querySelectorAll('.panel')].find((el) => el.dataset.panel === name);
       if (name0 === 'Render' && p?.classList.contains('panel--collapsed')) p.querySelector('.panel__handle').click();
@@ -1922,25 +1922,25 @@ export const suites = {
       return { disabled, back: !b.disabled, had: !!cube, has: !!session.getMesh() };
     });
     t.ok(greyed.disabled && greyed.back, `with nothing active the button is disabled, and enabled again after (${JSON.stringify(greyed)})`);
-    // Hidden in Present mode, as the rail is.
-    const presentHidden = await page.evaluate(async () => {
-      const { present } = window.__sculpt;
+    // Hidden in Stage mode, as the rail is.
+    const stageHidden = await page.evaluate(async () => {
+      const { stage } = window.__sculpt;
       const b = document.querySelector('.sculpt-sliders .sculpt-solobtn');
-      present.toggle();
+      stage.toggle();
       await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
       const during = getComputedStyle(b).visibility;
-      present.toggle();
+      stage.toggle();
       await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
       return { during, after: getComputedStyle(b).visibility };
     });
-    t.ok(presentHidden.during === 'hidden' && presentHidden.after === 'visible', `hidden in Present mode, back after (${JSON.stringify(presentHidden)})`);
+    t.ok(stageHidden.during === 'hidden' && stageHidden.after === 'visible', `hidden in Stage mode, back after (${JSON.stringify(stageHidden)})`);
   },
 
   async gallery(page, base, t) {
     // The uploader lives in the Create menu now, not the top row (owner call).
     await page.goto(`${base}/`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('#landing-grid .card--new', { timeout: 30_000 });
-    t.eq(await page.textContent('.landing__tagline'), 'Pose, sculpt & present', 'the tagline');
+    t.eq(await page.textContent('.landing__tagline'), 'Pose, sculpt & stage', 'the tagline');
     const chips = await page.evaluate(() => [...document.querySelectorAll('.bz-strip__right .bz-strip__btn')].map((c) => c.textContent.trim()));
     t.ok(!chips.some((c) => /upload/i.test(c)), `the top row has no upload chip (${chips.join(', ')})`);
     const menu = async (p) => {
@@ -2749,7 +2749,7 @@ export const suites = {
         floor: v.lockedFloor(),
       };
     });
-    // Armature has no Render tab now (the look is Present's), so there is no Ground list here at all.
+    // Armature has no Render tab now (the look is Stage's), so there is no Ground list here at all.
     t.ok(!stage.pedestalOffered && !stage.pedestalWidth, `no Ground list in Armature offers a Pedestal, and there is no Pedestal width (${stage.groundSelects} ground list(s))`);
     t.ok(stage.asked === 'floor' && !stage.seen.includes('pedestal'), `asked for a pedestal, the viewer keeps the floor, and G cycles past it (${stage.asked}; ${stage.seen.join(', ')})`);
     const standing = [];
@@ -4132,7 +4132,7 @@ export const suites = {
     const layout = await page.evaluate(() => {
       const panel = document.querySelector('.panel--scene');
       // The empty scene's Create choices are the panel's other face, shown in place of these.
-      // Present's own groups (lights, background) are in the panel but hidden in Sculpt.
+      // Stage's own groups (lights, background) are in the panel but hidden in Sculpt.
       const order = [...panel.querySelector('.panel__body').children].filter((c) => !c.hidden).map((c) => c.classList[0]).filter((c) => c !== 'outliner__empty');
       const probe = document.createElement('span');
       document.body.appendChild(probe);
@@ -5212,9 +5212,9 @@ export const suites = {
       await owner.goto(`${base}/admin/`, { waitUntil: 'domcontentloaded' });
       await owner.waitForSelector(`.admin-row[data-project="${id}"]`, { timeout: 30_000 });
       const rows = await owner.evaluate(() =>
-        Object.fromEntries([...document.querySelectorAll('.admin-row')].map((r) => [r.dataset.project, { open: r.querySelector('.admin-row__open')?.getAttribute('href') ?? null, edit: !!r.querySelector('.admin-row__present'), priv: r.querySelector('.admin-row__vis input').checked }])),
+        Object.fromEntries([...document.querySelectorAll('.admin-row')].map((r) => [r.dataset.project, { open: r.querySelector('.admin-row__open')?.getAttribute('href') ?? null, edit: !!r.querySelector('.admin-row__stage'), priv: r.querySelector('.admin-row__vis input').checked }])),
       );
-      t.ok(rows[id]?.open === `/?sculpt=1&project=${id}&from=owner` && !rows[id].edit && rows['pub-reel']?.edit, 'the Projects page lists the scenes, opening in Sculpt, and the published work, opening in Present');
+      t.ok(rows[id]?.open === `/?sculpt=1&project=${id}&from=owner` && !rows[id].edit && rows['pub-reel']?.edit, 'the Projects page lists the scenes, opening in Sculpt, and the published work, opening in Stage');
       t.ok(rows['priv-reel']?.priv === true && rows['pub-reel']?.priv === false && rows[id]?.priv === false, `with each one's visibility (${JSON.stringify(rows)})`);
       mark = fake.calls.length;
       await owner.click('.admin-row[data-project="priv-reel"] .admin-row__vis input');
@@ -5361,11 +5361,11 @@ export const suites = {
       const gate = await owner.evaluate(() => ({
         signIn: [...document.querySelectorAll('.gallery-form__gate .gallery-form__signin')].filter((b) => !b.hidden).map((b) => b.textContent),
         fields: [...document.querySelectorAll('.gallery-form__fields')].filter((f) => !f.hidden).length,
-        // The button stands in Present only: look there, and come back.
-        chip: (() => { const w = window.__sculpt; w.present.enter(); const shown = !w.publishWindow.chip.hidden; w.present.leave(); return shown; })(),
+        // The button stands in Stage only: look there, and come back.
+        chip: (() => { const w = window.__sculpt; w.stage.enter(); const shown = !w.publishWindow.chip.hidden; w.stage.leave(); return shown; })(),
       }));
       t.ok(gate.signIn.length === 1 && gate.signIn[0] === 'Sign in again' && gate.fields === 0, `the publish form says the sign-in expired and offers Sign in again (${JSON.stringify(gate)})`);
-      t.ok(gate.chip, 'and the owner\'s device still has the Publish chip in Present, to reach it');
+      t.ok(gate.chip, 'and the owner\'s device still has the Publish chip in Stage, to reach it');
 
       // Save to library: kept on the device, and said so, with the way back in.
       await owner.evaluate(() => window.__sculpt.session.addPrimitive('torus'));
@@ -5876,7 +5876,7 @@ export const suites = {
     const dev = await devices(page);
     const empty = await emptySpot(page);
     t.ok(await openPanel(page, 'Render'), 'the Render panel opens');
-    // Present's Lighting tab holds the picked light's rows alone (the Environment light is the Scene tab's).
+    // Stage's Lighting tab holds the picked light's rows alone (the Environment light is the Scene tab's).
     const intensity = () => sliderRow(page, 'Render', 'Intensity', 0);
     let row = await intensity();
     t.ok(row && row.min === 0 && row.max === 5 && row.thumb === 3, `the key's Intensity runs 0..5 and sits at 3 (${row?.min}..${row?.max}, ${row?.thumb})`);
@@ -6270,7 +6270,7 @@ export const suites = {
   async sliderRanges(page, base, t) {
     await openSculpt(page, base, '&q=low');
     t.ok(await openPanel(page, 'Render'), 'the Render panel opens');
-    // Present: the key's rows are the Lighting tab's, and the Environment light (HDRI, Intensity, Rotation) is the
+    // Stage: the key's rows are the Lighting tab's, and the Environment light (HDRI, Intensity, Rotation) is the
     // Scene tab's, read from its own section there.
     const envRow = (caption) =>
       page.evaluate((name) => {
@@ -6431,17 +6431,17 @@ export const suites = {
         await owner.waitForFunction(() => window.__sculpt.publishWindow.isAvailable(), null, { timeout: 30_000 });
       };
       await boot();
-      // Publish's button stands in the strip in Present only (the end of the
+      // Publish's button stands in the strip in Stage only (the end of the
       // workspace path); from Sculpt and Armature File > Publish… opens the window.
-      const enterPresent = async () => {
+      const enterStage = async () => {
         await owner.keyboard.press('Shift+4');
-        await owner.waitForFunction(() => document.body.classList.contains('presenting'), null, { timeout: 10_000 });
-        // Output opens with Present: closed, so the window's place is as it was beside the chip.
+        await owner.waitForFunction(() => document.body.classList.contains('stageActive'), null, { timeout: 10_000 });
+        // Output opens with Stage: closed, so the window's place is as it was beside the chip.
         await owner.evaluate(() => window.dispatchEvent(new CustomEvent('bozzetto:panel-set', { detail: { id: 'output', open: false } })));
       };
-      const leavePresent = async () => {
-        await owner.evaluate(() => window.__sculpt.present.leave());
-        await owner.waitForFunction(() => !document.body.classList.contains('presenting'), null, { timeout: 10_000 });
+      const leaveStage = async () => {
+        await owner.evaluate(() => window.__sculpt.stage.leave());
+        await owner.waitForFunction(() => !document.body.classList.contains('stageActive'), null, { timeout: 10_000 });
       };
       const viaFile = async () => {
         await owner.evaluate(() => document.querySelector('.file-menu--file__chip').click());
@@ -6471,14 +6471,14 @@ export const suites = {
       s = await publishState(owner);
       t.ok(s.open && s.shown, 'File > Publish… opens the window in Sculpt');
       await owner.evaluate(() => window.__sculpt.publishWindow.close());
-      await enterPresent();
-      const inPresent = await owner.evaluate(() => {
+      await enterStage();
+      const inStage = await owner.evaluate(() => {
         const right = [...document.querySelectorAll('.bz-strip__right > *')].filter((c) => !c.hidden && !(c.classList.contains('bz-strip__account') && !c.textContent.trim())).map((c) => (c.classList.contains('bz-strip__hide') ? 'hide' : c.textContent.trim()));
         const css = getComputedStyle(window.__sculpt.publishWindow.chip);
         return { right, bg: css.backgroundColor, color: css.color };
       });
-      t.eq(inPresent.right.join(', '), 'Publish, hide', 'in Present, signed in, Publish leads the strip\'s right-hand group, the hide button after it');
-      t.ok(inPresent.bg === 'rgb(255, 90, 31)' && inPresent.color === 'rgb(0, 0, 0)', 'and it is the orange action, black text');
+      t.eq(inStage.right.join(', '), 'Publish, hide', 'in Stage, signed in, Publish leads the strip\'s right-hand group, the hide button after it');
+      t.ok(inStage.bg === 'rgb(255, 90, 31)' && inStage.color === 'rgb(0, 0, 0)', 'and it is the orange action, black text');
       s = await publishState(owner);
       t.ok(!s.open && !s.shown && s.chip.expanded === 'false' && !s.chip.lit, 'the window starts closed');
 
@@ -6548,8 +6548,8 @@ export const suites = {
       t.ok(!(await publishState(owner)).open, 'its close button closes it');
 
       // Non-modal: back in Sculpt, opened from File, a pen stroke on the
-      // sphere sculpts (Present locks the brushes), and it stays.
-      await leavePresent();
+      // sphere sculpts (Stage locks the brushes), and it stays.
+      await leaveStage();
       await viaFile();
       t.ok((await publishState(owner)).open, 'File > Publish… opens it again where it was left');
       const dev = await devices(owner);
@@ -6645,7 +6645,7 @@ export const suites = {
 
       // A reload: the place is the session's.
       await boot();
-      await enterPresent();
+      await enterStage();
       await owner.mouse.click(...(await centreOf(owner, '.publish-window__chip')));
       s = await publishState(owner);
       t.ok(s.open && s.rect.l === kept.l && s.rect.t === kept.t, `after a reload it opens where it was left (${showRect(s.rect)})`);
@@ -6678,9 +6678,9 @@ export const suites = {
       await web.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
       await web.waitForFunction(() => window.__sculpt.publishWindow.isAvailable(), null, { timeout: 30_000 }).catch(() => {});
       await web.keyboard.press('Shift+4');
-      await web.waitForFunction(() => document.body.classList.contains('presenting'), null, { timeout: 10_000 });
+      await web.waitForFunction(() => document.body.classList.contains('stageActive'), null, { timeout: 10_000 });
       s = await publishState(web);
-      t.ok(s.chip.shown, 'back in front, signed in meanwhile, the page asks again and the chip appears (in Present)');
+      t.ok(s.chip.shown, 'back in front, signed in meanwhile, the page asks again and the chip appears (in Stage)');
       t.ok(!errors.length, `no page errors as a guest${errors.length ? `: ${errors.join(' | ')}` : ''}`);
     } finally {
       await guestCtx.close();
@@ -7160,7 +7160,7 @@ export const suites = {
     let s = await aoState();
     t.ok(s.ao.enabled && s.out === 'gtao', `the viewer at ?tl=demo renders with GTAO (${s.out})`);
     t.ok(s.ao.intensity === AO_DEFAULT.intensity && s.ao.radius === AO_DEFAULT.radius, `at its calibrated defaults (strength ${s.ao.intensity}, radius ${s.ao.radius})`);
-    // The viewer has no look panels (the look is Present's), so there is no model list to read here.
+    // The viewer has no look panels (the look is Stage's), so there is no model list to read here.
     await viewer({ enabled: false, intensity: 1, radius: 0.3 });
     s = await aoState();
     t.ok(!s.ao.enabled && s.out === 'plain', `a project saved with AO off opens with it off (${s.out})`);
@@ -7251,7 +7251,7 @@ export const suites = {
 
     // The panel: the slider's own travel, and the plate's row beside Bg blur.
     t.ok(await openPanel(page, 'Render'), 'the Render panel opens');
-    // Present: the Environment light (the HDRI select and its Intensity) is the Scene tab's, not the Lighting tab's.
+    // Stage: the Environment light (the HDRI select and its Intensity) is the Scene tab's, not the Lighting tab's.
     await page.evaluate(() => {
       const p = [...document.querySelectorAll('.panel')].find((el) => el.dataset.panel === 'Scene');
       if (p?.classList.contains('panel--collapsed')) p.querySelector('.panel__handle').click();

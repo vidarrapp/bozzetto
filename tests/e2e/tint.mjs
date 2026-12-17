@@ -224,7 +224,7 @@ export const suites = {
   },
 
   // The Colour choice (owner, 2026-11-18): albedo and paint, albedo only, paint only. Which of the two
-  // factors the shader uses; nothing is rewritten. In the Material tab, in Sculpt, Paint and Present.
+  // factors the shader uses; nothing is rewritten. In the Material tab, in Sculpt, Paint and Stage.
   async tintColour(page, base, t) {
     mkdirSync(SHOTS, { recursive: true });
     await page.setViewportSize({ width: 1180, height: 820 });
@@ -237,7 +237,7 @@ export const suites = {
       page.evaluate(() => {
         const has = (el) => !!el && [...el.querySelectorAll('select')].some((s) => [...s.options].some((o) => o.textContent === 'Paint only'));
         const panels = [...document.querySelectorAll('.panel')].filter((p) => has(p)).map((p) => p.dataset.panel);
-        // Read from whichever tab holds it: Material in Sculpt and Paint, Present's Render tab (its Display section).
+        // Read from whichever tab holds it: Material in Sculpt and Paint, Stage's Render tab (its Display section).
         const sel = [...document.querySelectorAll('.panel select')].find((s) => [...s.options].some((o) => o.textContent === 'Paint only'));
         const order = sel ? [...sel.closest('.section').children].map((c) => c.firstElementChild?.textContent ?? c.querySelector('h3')?.textContent) : [];
         return { panels, options: sel ? [...sel.options].map((o) => o.textContent).join(' / ') : null, value: sel?.value ?? null, order: order.join() };
@@ -317,7 +317,7 @@ export const suites = {
     t.ok(pAlb && Math.abs(pAlb[0] - k[0]) < 0.01, `Albedo only publishes the product too, and the look says Plain colour (${pAlb})`);
     t.ok(pPaint && pPaint[0] > 0.99 && pPaint[1] < 0.01, `Paint only publishes the paint alone (${pPaint})`);
 
-    // Save and reopen keeps it; it is in the Material tab in Sculpt, and in Present in the Render tab alone (its Display section).
+    // Save and reopen keeps it; it is in the Material tab in Sculpt, and in Stage in the Render tab alone (its Display section).
     await pick('paint');
     await page.evaluate(async () => {
       window.__bytes = await window.__sculpt.file.pack();
@@ -331,12 +331,12 @@ export const suites = {
     await openPanel(page, 'Material');
     w = await where();
     t.ok(JSON.stringify(w.panels) === '["Material"]' && w.value === 'paint', `in Sculpt it is in the Material tab, on Paint only (${JSON.stringify(w)})`);
-    await page.evaluate(() => window.__sculpt.present.enter());
+    await page.evaluate(() => window.__sculpt.stage.enter());
     await page.waitForTimeout(500);
-    // Present's Material tab is Surface alone: the Display section, with the Colour choice, is its Render tab's.
+    // Stage's Material tab is Surface alone: the Display section, with the Colour choice, is its Render tab's.
     await openPanel(page, 'Render tab');
     w = await where();
-    t.ok(JSON.stringify(w.panels) === '["Render"]' && w.value === 'paint', `and in Present it is in the Render tab, with Display (${JSON.stringify(w)})`);
+    t.ok(JSON.stringify(w.panels) === '["Render"]' && w.value === 'paint', `and in Stage it is in the Render tab, with Display (${JSON.stringify(w)})`);
   },
 
   // Objects with dynamic topology on: the tint rule holds on them (white colours, the albedo times the

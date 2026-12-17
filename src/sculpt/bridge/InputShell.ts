@@ -70,7 +70,7 @@ export interface InputShellHooks {
   frameAll(): void;
   /** Delete: the selected objects go (the Scene panel asks first). */
   deleteSelected(): void;
-  /** Delete or Backspace in Present: the picked spot light goes (false when the pick is not a spot). */
+  /** Delete or Backspace in Stage: the picked spot light goes (false when the pick is not a spot). */
   deletePickedSpot(): boolean;
   /** Ctrl+m: a mirrored copy of the object across its symmetry axis. */
   mirrorSelected(): void;
@@ -108,22 +108,22 @@ export interface InputShellHooks {
   toggleWireframe(): void;
   /** alt+r: arrange (unlock) or lock the reference pictures in the view. */
   toggleArrangeReferences(): void;
-  /** l + drag: move the key light (in Present, the light 1 to 5 picked) by azimuth/elevation degree deltas. */
+  /** l + drag: move the key light (in Stage, the light 1 to 5 picked) by azimuth/elevation degree deltas. */
   moveKeyLight(deltaAzimuth: number, deltaElevation: number): void;
-  /** Present: 1 to 5 pick which light L moves (0 key, 1 fill, 2 rim, 3 and 4 the spots). */
+  /** Stage: 1 to 5 pick which light L moves (0 key, 1 fill, 2 rim, 3 and 4 the spots). */
   pickLight(index: number): void;
   /**
-   * Present: a press at this point (client pixels) is on the drawn marker of a light that is not the picked one;
+   * Stage: a press at this point (client pixels) is on the drawn marker of a light that is not the picked one;
    * true picks that light, and the press is spent on the pick (it turns nothing and orbits nothing).
    */
   markerPick(x: number, y: number): boolean;
-  /** Present: a press at this point (client pixels) is on a spot light's drawn lamp; true picks that light for the drag. */
+  /** Stage: a press at this point (client pixels) is on a spot light's drawn lamp; true picks that light for the drag. */
   lampAt(x: number, y: number): boolean;
-  /** Present: a press at this point is on a handle of the picked light (an axis arrow, the aim ring, a marker); true begins that drag. */
+  /** Stage: a press at this point is on a handle of the picked light (an axis arrow, the aim ring, a marker); true begins that drag. */
   handlePress(x: number, y: number): boolean;
-  /** Present: the pointer of a handle drag moved. */
+  /** Stage: the pointer of a handle drag moved. */
   handleMove(x: number, y: number): void;
-  /** Present: the pointer of a handle drag is up. */
+  /** Stage: the pointer of a handle drag is up. */
   handleRelease(): void;
   /** Arrow keys: turntable step around the subject (degrees). */
   orbitY(deltaDeg: number): void;
@@ -135,10 +135,10 @@ export interface InputShellHooks {
   /** Tab: close open panels, then clear the standing interface. */
   toggleChrome(): void;
   /** Shift+1 to 4 (ws.*): straight to a workspace from any other; the one you are in does nothing. */
-  goWorkspace(to: 'armature' | 'sculpt' | 'paint' | 'present'): void;
+  goWorkspace(to: 'armature' | 'sculpt' | 'paint' | 'stage'): void;
   /** Ctrl+S (file.save): Save to library, or for a guest the copy on this device at once. */
   save(): void;
-  /** Space (play.toggle) in Present: the turntable on or off. */
+  /** Space (play.toggle) in Stage: the turntable on or off. */
   togglePlay(): void;
   /** ctrl+h: show/hide the mask tint (the mask itself stays). */
   toggleMaskTint(): void;
@@ -494,7 +494,7 @@ export class InputShell {
    */
   private lightArmed = false;
   private lightPointer = -1;
-  /** The pointer dragging a spot light's lamp in Present, and where it was last. */
+  /** The pointer dragging a spot light's lamp in Stage, and where it was last. */
   private lampPointer = -1;
   /** The pointer dragging a handle of the picked light (LightHandles), and none when -1. */
   private handlePointer = -1;
@@ -529,12 +529,12 @@ export class InputShell {
   /** Object transform gizmo; mode.ts owns it (it lives in the three scene). */
   transform: TransformGizmo | null = null;
   /**
-   * Present mode (mode.ts sets it): nothing on the scene answers a press
+   * Stage mode (mode.ts sets it): nothing on the scene answers a press
    * or a key. A finger navigates whatever Preferences says, the pen and the
    * mouse orbit wherever they land, and the brush ring stays away; the
    * held L still moves the light, which is the look and not the scene.
    */
-  presenting = false;
+  stageActive = false;
   /**
    * The Paint workspace is up (mode.ts sets it): its own tools answer on the
    * digits (the keymap's 'paint' mode), the sculpting brushes, Calipers and the
@@ -1435,8 +1435,8 @@ export class InputShell {
     // A hover pick owed from before the press must not land mid-stroke.
     this.hoverDue = false;
     if (e.button !== 0) return; // middle/right stay with OrbitControls
-    if (this.presenting) {
-      this.presentPress(e);
+    if (this.stageActive) {
+      this.stagePress(e);
       return;
     }
     if (e.pointerType === 'touch') {
@@ -1869,13 +1869,13 @@ export class InputShell {
   }
 
   /**
-   * A press in Present mode: never a stroke, a pick or a gizmo drag. A
+   * A press in Stage mode: never a stroke, a pick or a gizmo drag. A
    * finger goes the fingers-navigate way (one orbits, two pan and zoom),
    * the pen still outranks fingers, and a pen or mouse press orbits - or
    * pans, with the modifier OrbitControls reads - as a press that missed
    * the model does.
    */
-  private presentPress(e: PointerEvent): void {
+  private stagePress(e: PointerEvent): void {
     // A press on a handle of the picked light is that handle's drag, whatever the pointer, ahead of the lamp and the view.
     if (!this.lKeyHeld && this.handlePointer === -1 && this.lampPointer === -1 && this.hooks.handlePress(e.clientX, e.clientY)) {
       this.handlePointer = e.pointerId;
@@ -1920,7 +1920,7 @@ export class InputShell {
       return;
     }
     this.orbitPointer = e.pointerId;
-    this.verdict?.(`orbit ${e.pointerType} (presenting)`);
+    this.verdict?.(`orbit ${e.pointerType} (Stage)`);
     this.hooks.orbitBegin();
   }
 
@@ -1977,8 +1977,8 @@ export class InputShell {
       return;
     }
 
-    // Presenting there is no ring to place and no stroke to feed.
-    if (this.presenting) return;
+    // In Stage there is no ring to place and no stroke to feed.
+    if (this.stageActive) return;
 
     if (this.marquee) {
       this.moveSelectPress(e);
@@ -2104,7 +2104,7 @@ export class InputShell {
     this.hoverDue = false;
     const s = this.session;
     if (this.pointerId !== -1 || s._action !== Enums.Action.NOTHING) return;
-    if (this.presenting || this.transform?.isActive() || this.selectMode || this.measureMode || this.adjust || this.lKeyHeld || this.loopDrag) return;
+    if (this.stageActive || this.transform?.isActive() || this.selectMode || this.measureMode || this.adjust || this.lKeyHeld || this.loopDrag) return;
     const surf = s.hoverSurface(true);
     this.syncCursorTines();
     this.cursor.setTineAxis(null);
@@ -2634,8 +2634,8 @@ export class InputShell {
       s.cameras.removeSelected();
       return this.claim(e);
     }
-    // Present, a spot light picked in the Scene tab or by its key: Delete takes it, and undo brings it back.
-    if ((e.key === 'Delete' || e.key === 'Backspace') && !e.ctrlKey && !e.metaKey && !e.altKey && !this.held && this.presenting && this.hooks.deletePickedSpot()) {
+    // Stage, a spot light picked in the Scene tab or by its key: Delete takes it, and undo brings it back.
+    if ((e.key === 'Delete' || e.key === 'Backspace') && !e.ctrlKey && !e.metaKey && !e.altKey && !this.held && this.stageActive && this.hooks.deletePickedSpot()) {
       return this.claim(e);
     }
 
@@ -2660,11 +2660,11 @@ export class InputShell {
 
     // The keymap says what this chord means here; the table is the user's
     // to edit (Preferences), so nothing below names a key.
-    const action = keymap.actionFor(e, this.presenting ? 'present' : this.paintMode ? 'paint' : 'sculpt');
-    // Present mode looks and does not touch: what the keymap does not mark as Present's (the brushes, the
+    const action = keymap.actionFor(e, this.stageActive ? 'stage' : this.paintMode ? 'paint' : 'sculpt');
+    // Stage mode looks and does not touch: what the keymap does not mark as Stage's (the brushes, the
     // gizmo, the mask, the history, the selection) is claimed and goes nowhere, so the viewer's own
     // bindings on the same keys stay dormant too.
-    if (!action && this.presenting && keymap.actionFor(e, 'sculpt')) return this.claim(e);
+    if (!action && this.stageActive && keymap.actionFor(e, 'sculpt')) return this.claim(e);
     if (!action) {
       if (this.held) return;
       // The digits are the paint tools' alone in Paint: the ones it has no tool for do not reach the viewer's matcaps.
@@ -2704,17 +2704,17 @@ export class InputShell {
       case 'ws.paint':
         this.hooks.goWorkspace('paint');
         return this.claim(e);
-      case 'ws.present':
-        this.hooks.goWorkspace('present');
+      case 'ws.stage':
+        this.hooks.goWorkspace('stage');
         return this.claim(e);
       case 'file.save':
         this.hooks.save();
         return this.claim(e);
       case 'play.toggle':
-        // Play / pause, the viewer's key: in Present the turntable is what
+        // Play / pause, the viewer's key: in Stage the turntable is what
         // plays. Sculpt has no timeline, so outside it the key is inert
         // (claimed, so the viewer's transport underneath never hears it).
-        if (this.presenting) this.hooks.togglePlay();
+        if (this.stageActive) this.hooks.togglePlay();
         return this.claim(e);
       case 'brush.sizeDown':
       case 'brush.sizeUp':
@@ -2838,11 +2838,11 @@ export class InputShell {
       case 'brush.symmetry':
         s.toggleSymmetry();
         return this.claim(e);
-      case 'present.light1':
-      case 'present.light2':
-      case 'present.light3':
-      case 'present.light4':
-      case 'present.light5':
+      case 'stage.light1':
+      case 'stage.light2':
+      case 'stage.light3':
+      case 'stage.light4':
+      case 'stage.light5':
         this.hooks.pickLight(Number(action.id.slice(-1)) - 1);
         return this.claim(e);
       case 'light.move':

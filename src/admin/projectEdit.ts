@@ -3,7 +3,7 @@ import type { Visibility } from './api';
 
 /**
  * What the two owner pages that edit a published frame project share: the
- * editor (/admin/?p=) and Present (/?tl=&present=1). The shapes they read
+ * editor (/admin/?p=) and Stage (/?tl=&stage=1). The shapes they read
  * from /admin/api/projects/:id, how a stage list is tidied before it is
  * sent, and the look as the project's blocks. One place, so the two cannot
  * drift apart in what they write.

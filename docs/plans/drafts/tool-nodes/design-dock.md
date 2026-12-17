@@ -28,7 +28,7 @@ Ways to open and close it:
 
 - **Library button.** A 44 px tile at the bar's far right, after Transform with an extra 8 px of space. Icon `fi-ss-apps` (it is in uicons solid straight). Tip: "Tool library". While the sheet is open the button has the `--bz-hover` fill, the way an open menu's name has its fill. There is no close button: as with a folder tab, pressing the Library button again closes the sheet.
 - **View menu.** A checked item "Tool library", in the panels group after "Tool panel" (viewMenu.ts:80-90). No default key; the action `ui.toolLibrary` can be bound in Preferences. The free plain letters in sculpt mode are c, g, i, j, k, m, n, o, u, v, y and z.
-- **Closing.** It closes on the Library button, the View item, Tab (it counts as a panel for `PANEL_CLOSE_ALL_EVENT`), Esc when nothing is being dragged, Present, and Hide interface.
+- **Closing.** It closes on the Library button, the View item, Tab (it counts as a panel for `PANEL_CLOSE_ALL_EVENT`), Esc when nothing is being dragged, Stage, and Hide interface.
 - **Tapping a row** picks that tool and closes the sheet ("Tap a tool to use it"). Drags keep the sheet open.
 - **Right-click on empty bar space** (mouse) opens a menu with "Tool library" and "Reset tool bar".
 

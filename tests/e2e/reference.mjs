@@ -1612,7 +1612,7 @@ export const suites = {
   // Normal shows the picture's colours; every mode the panel offers matches what CSS gives for the same
   // pair of colours (a page element blended by the browser is the reference); opacity mixes; pictures
   // stack in order; a picture lines up with its frame at device scale 1 and 2 and at a lowered render
-  // scale; flip and greyscale show; a thumbnail and Present have none of it; five pictures blend the
+  // scale; flip and greyscale show; a thumbnail and Stage have none of it; five pictures blend the
   // topmost four; a mode, an opacity or a place builds no shader; no page element is a picture.
   async refBlend(page, base, t) {
     const errors = [];
@@ -1781,7 +1781,7 @@ export const suites = {
     t.ok(gr.every(isGrey), `Greyscale takes the colour out (${JSON.stringify(gr)})`);
     await look({ grey: false });
 
-    // A thumbnail has none of it, nor has Present.
+    // A thumbnail has none of it, nor has Stage.
     const thumbPx = async () =>
       page.evaluate(async () => {
         const blob = await window.__sculpt.viewer.captureThumbnail(200, false);
@@ -1800,19 +1800,19 @@ export const suites = {
     t.ok((await px(pts[2])).every((v, k) => Math.abs(v - cs[2][k]) <= 8), 'and the view still shows it');
     await page.evaluate(() => {
       const w = window.__sculpt;
-      if (w.present?.enter) w.present.enter();
-      else window.dispatchEvent(new CustomEvent('bozzetto:present', { detail: { active: true } }));
+      if (w.stage?.enter) w.stage.enter();
+      else window.dispatchEvent(new CustomEvent('bozzetto:stage', { detail: { active: true } }));
     });
     await page.waitForTimeout(700);
-    const pres = await page.evaluate(() => ({ n: window.__sculpt.viewer.overlayCount(), body: document.body.classList.contains('presenting') }));
-    t.eq(pres.n, 0, `Present shows none (presenting ${pres.body})`);
+    const pres = await page.evaluate(() => ({ n: window.__sculpt.viewer.overlayCount(), body: document.body.classList.contains('stageActive') }));
+    t.eq(pres.n, 0, `Stage shows none (active ${pres.body})`);
     await page.evaluate(() => {
       const w = window.__sculpt;
-      if (w.present?.leave) w.present.leave();
-      else window.dispatchEvent(new CustomEvent('bozzetto:present', { detail: { active: false } }));
+      if (w.stage?.leave) w.stage.leave();
+      else window.dispatchEvent(new CustomEvent('bozzetto:stage', { detail: { active: false } }));
     });
     await page.waitForTimeout(700);
-    t.eq(await page.evaluate(() => window.__sculpt.viewer.overlayCount()), 1, 'and leaving Present brings it back');
+    t.eq(await page.evaluate(() => window.__sculpt.viewer.overlayCount()), 1, 'and leaving Stage brings it back');
 
     // Two overlapping pictures stack in order: the later is above, and blends with what is below.
     await page.evaluate(() => window.__sculpt.reference.board.takeOut(window.__sculpt.reference.board.list()[0].id));

@@ -213,7 +213,7 @@ export type ArmatureMount = (() => void) & {
 /**
  * Armature, a workspace of the Sculpt page (owner design): a posable
  * mannequin, the first step of a sculpt through Remesh to a figure. The
- * page's shell hosts it beside Sculpt, Paint and Present (src/armature/
+ * page's shell hosts it beside Sculpt, Paint and Stage (src/armature/
  * workspace.ts loads this module the first time it is entered), in Sculpt's
  * own working view with the floor shown.
  *

@@ -43,7 +43,7 @@ body:is(.bz-shell, .bz-page) {
 
 /* --- the old top row ------------------------------------------------------
    The strip replaces it: the gallery link (File > Close), Help (Help menu,
-   and H still works), Present (View) and the rest. Hidden, not removed:
+   and H still works), Stage (View) and the rest. Hidden, not removed:
    the page under the mode owns those elements. */
 body:is(.bz-shell, .bz-page) > .topbar {
   display: none;
@@ -334,10 +334,10 @@ body:is(.bz-shell, .bz-page) .bz-readout__val {
 }
 
 /* --- the workspace path ----------------------------------------------------
-   After the menus: a 1px by 12px separator, then Armature, Sculpt, Present
+   After the menus: a 1px by 12px separator, then Armature, Sculpt, Stage
    with a quiet arrow between. The step you are in sits on the viewport's
    colour and is bold; the others are dim and fill on hover. In Armature
-   Present is dimmer still and cannot be pressed. */
+   Stage is dimmer still and cannot be pressed. */
 body:is(.bz-shell, .bz-page) .bz-strip__sep {
   flex: 0 0 auto;
   width: 1px;
@@ -1263,7 +1263,7 @@ body.armature-ws .sculpt-cursor {
 }
 
 /* Scene, Model, Layers and Tool are Sculpt's and Paint's: their tabs leave no gap in the row. */
-body.bz-shell.armature-ws:not(.presenting) :is(.panel--scene, .panel--model, .panel--layers, .panel--sculpt) {
+body.bz-shell.armature-ws:not(.stageActive) :is(.panel--scene, .panel--model, .panel--layers, .panel--sculpt) {
   display: none;
 }
 
@@ -1343,39 +1343,39 @@ body.bz-shell.armature-ws:not(.presenting) :is(.panel--scene, .panel--model, .pa
   font-size: 14px;
 }
 
-/* --- Present, the third workspace (sculpt/ui/Present.ts) -----------------------
+/* --- Stage, the third workspace (sculpt/ui/Stage.ts) -----------------------
    What edits is put away and locked: the tool bar, the edge controls, the
    brush ring, and the Scene, Model and Tool panels with
    their tabs (display, so their tabs leave no gap in the row). Reference goes
    with them (owner, 2026-12-04: the references are for the working
    workspaces). Material stays as a right-hand tab, its Surface section and
-   its picture of the material; its Display section is Render's in Present,
+   its picture of the material; its Display section is Render's in Stage,
    which stands beside it with Output. Scene, Camera and Lighting are at the
-   left. The Output tab and panel exist in Present only. */
-body.presenting .sculpt-toolbar__brushes,
-body.presenting .sculpt-sliders,
-body.presenting .bz-edge,
-body.presenting .sculpt-hist,
-body.presenting .sculpt-leveltoast,
-body.presenting .sculpt-cursor {
+   left. The Output tab and panel exist in Stage only. */
+body.stageActive .sculpt-toolbar__brushes,
+body.stageActive .sculpt-sliders,
+body.stageActive .bz-edge,
+body.stageActive .sculpt-hist,
+body.stageActive .sculpt-leveltoast,
+body.stageActive .sculpt-cursor {
   visibility: hidden !important;
   opacity: 0;
 }
 
-body.bz-shell.presenting .panel:not(.panel--lighting):not(.panel--camera):not(.panel--render):not(.panel--output):not(.panel--scene) {
+body.bz-shell.stageActive .panel:not(.panel--lighting):not(.panel--camera):not(.panel--render):not(.panel--output):not(.panel--scene) {
   visibility: hidden !important;
 }
 
-body.bz-shell.presenting .panel:not(.panel--lighting):not(.panel--camera):not(.panel--render):not(.panel--output):not(.panel--scene) > .panel__handle {
+body.bz-shell.stageActive .panel:not(.panel--lighting):not(.panel--camera):not(.panel--render):not(.panel--output):not(.panel--scene) > .panel__handle {
   display: none;
 }
 
-/* Lighting, Camera and Render are Present's tabs at the left, and Lighting the public viewer's at the right; Sculpt builds them for its Present. */
-body.bz-shell:not(.presenting):not(.bz-frames):not(.bz-viewer) :is(.panel--lighting, .panel--camera, .panel--render) {
+/* Lighting, Camera and Render are Stage's tabs at the left, and Lighting the public viewer's at the right; Sculpt builds them for its Stage. */
+body.bz-shell:not(.stageActive):not(.bz-frames):not(.bz-viewer) :is(.panel--lighting, .panel--camera, .panel--render) {
   display: none;
 }
 
-body.bz-shell:not(.presenting):not(.bz-frames) .panel--output {
+body.bz-shell:not(.stageActive):not(.bz-frames) .panel--output {
   display: none;
 }
 
@@ -1384,34 +1384,34 @@ body.bz-shell .panel--output {
 }
 
 /* The Output panel: the Image and Turntable (or Reel) sections' controls. */
-body.bz-shell .present-output .section + .section {
+body.bz-shell .stage-output .section + .section {
   margin-top: 16px;
 }
 
-body.bz-shell .present-out__note {
+body.bz-shell .stage-out__note {
   margin: 8px 0;
   color: var(--bz-text-2);
   font: 400 12px/16px var(--bz-font);
 }
 
-body.bz-shell .present-out__row {
+body.bz-shell .stage-out__row {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-body.bz-shell .present-out__row[hidden] {
+body.bz-shell .stage-out__row[hidden] {
   display: none;
 }
 
-body.bz-shell .present-out__progress {
+body.bz-shell .stage-out__progress {
   flex: 1 1 auto;
   min-width: 0;
   height: 8px;
 }
 
 /* The bar where the tool bar was: bottom centre, flush, the panel's surface. */
-body.bz-shell .present-bar {
+body.bz-shell .stage-bar {
   position: fixed;
   left: 50%;
   bottom: env(safe-area-inset-bottom, 0px);
@@ -1433,11 +1433,11 @@ body.bz-shell .present-bar {
   -webkit-user-select: none;
 }
 
-body.bz-shell .present-bar[hidden] {
+body.bz-shell .stage-bar[hidden] {
   display: none;
 }
 
-body.bz-shell .present-bar__play {
+body.bz-shell .stage-bar__play {
   display: grid;
   place-items: center;
   flex: 0 0 auto;
@@ -1445,25 +1445,25 @@ body.bz-shell .present-bar__play {
   padding: 0 8px;
 }
 
-body.bz-shell .present-bar__play .fi {
+body.bz-shell .stage-bar__play .fi {
   display: block;
   font-size: 16px;
   line-height: 1;
   pointer-events: none;
 }
 
-body.bz-shell .present-bar__speed {
+body.bz-shell .stage-bar__speed {
   flex: 0 0 auto;
   width: 168px;
 }
 
 @media (max-width: 420px) {
-  body.bz-shell .present-bar__speed {
+  body.bz-shell .stage-bar__speed {
     width: 112px;
   }
 }
 
-/* Publish (Present only) and Save (Present of a published project): the one
+/* Publish (Stage only) and Save (Stage of a published project): the one
    orange action of the workspace, at the
    right of the strip. */
 body:is(.bz-shell, .bz-page) .bz-strip__btn.bz-strip__btn--primary,
@@ -1479,7 +1479,7 @@ body:is(.bz-shell, .bz-page) .bz-strip__btn.bz-strip__btn--primary[hidden] {
   display: none;
 }
 
-/* --- Present of a published project (present/) ---------------------------
+/* --- Stage of a published project (stage/) ---------------------------
    The owner's page for a timelapse or a model on the site: the same strip
    and folder tabs, Project at the left, Render and Output at the right,
    and the transport where the tool bar stood. `body.bz-frames` marks it. */
@@ -1498,7 +1498,7 @@ body.bz-shell .panel--frames [hidden] {
   display: none !important;
 }
 
-/* --- Frames: the sequence the project plays (present/FramesPanel.ts) ------
+/* --- Frames: the sequence the project plays (stage/FramesPanel.ts) ------
    The drop box, the counts, Add more and the trash. */
 body.bz-shell .bz-drop {
   display: flex;
@@ -1706,7 +1706,7 @@ body.bz-shell .bz-stagefields[hidden] {
 }
 
 /* The reel's lines under Output. */
-body.bz-shell .present-output .reel {
+body.bz-shell .stage-output .reel {
   margin: 0;
   padding: 0;
   border: 0;
@@ -1735,7 +1735,7 @@ body.bz-shell .reel-running progress {
   margin: 0;
 }
 
-body.bz-shell .present-output .reel-record {
+body.bz-shell .stage-output .reel-record {
   width: auto;
   margin-top: 4px;
 }
@@ -1790,7 +1790,7 @@ body.bz-shell .transport--shell .transport__play {
 }
 
 /* Play and pause: a regular button, its icon light grey at rest and white
-   while pressed or playing, in the viewer, in review and in Present alike;
+   while pressed or playing, in the viewer, in review and in Stage alike;
    the orange is the line's and Save's. */
 body.bz-shell .transport--shell .transport__play {
   background: var(--bz-control);
@@ -2031,7 +2031,7 @@ body.bz-viewer .transport--shell:has(.transport__stage-desc:not(:empty)) .transp
 body.bz-shell .panel > .panel__handle,
 body.bz-shell .bz-edge,
 body.bz-shell .sculpt-toolbar__brushes,
-body.bz-shell .present-bar,
+body.bz-shell .stage-bar,
 body.bz-shell .transport--shell,
 body.bz-shell .bz-strip,
 body.bz-shell .bz-strip__hide {
@@ -2049,7 +2049,7 @@ body.bz-shell.chrome-hidden .panel {
 body.bz-shell.chrome-hidden .panel > .panel__handle,
 body.bz-shell.chrome-hidden .bz-edge,
 body.bz-shell.chrome-hidden .sculpt-toolbar__brushes,
-body.bz-shell.chrome-hidden .present-bar,
+body.bz-shell.chrome-hidden .stage-bar,
 body.bz-shell.chrome-hidden .transport--shell,
 body.bz-shell.chrome-hidden .bz-strip,
 body.bz-shell.chrome-hidden .bz-strip__hide {
@@ -2078,7 +2078,7 @@ body.bz-shell.chrome-hidden .sculpt-toolbar__brushes {
   transform: translateY(calc(100% + 108px + env(safe-area-inset-bottom, 0px)));
 }
 
-body.bz-shell.chrome-hidden .present-bar,
+body.bz-shell.chrome-hidden .stage-bar,
 body.bz-shell.chrome-hidden .transport--shell {
   transform: translate(-50%, calc(100% + 24px + env(safe-area-inset-bottom, 0px)));
 }
@@ -2107,7 +2107,7 @@ body.bz-shell.chrome-hidden .bz-strip__hide {
   body.bz-shell .panel > .panel__handle,
   body.bz-shell .bz-edge,
   body.bz-shell .sculpt-toolbar__brushes,
-  body.bz-shell .present-bar,
+  body.bz-shell .stage-bar,
   body.bz-shell .transport--shell,
   body.bz-shell .bz-strip,
   body.bz-shell .bz-strip__hide {
@@ -2394,8 +2394,8 @@ body:is(.bz-shell, .bz-page) .file-menu--sub {
   user-select: none;
 }
 
-body.presenting .ref-layer,
-body.presenting .ref-chrome {
+body.stageActive .ref-layer,
+body.stageActive .ref-chrome {
   display: none;
 }
 
@@ -3028,9 +3028,9 @@ body.bz-shell .panel__foot .panel__reset {
 /* --- The Paint workspace (mode.ts enterPaint) ---------------------------------
    Its tabs are Scene and Layers on the left, Tool, Material and Reference on
    the right: the Model tab is put away (display, so it leaves no gap in the
-   row) until Sculpt is back, and Present, entered from Paint, still shows
+   row) until Sculpt is back, and Stage, entered from Paint, still shows
    Lighting, Camera and Render. Negative is Sculpt's, and goes from the left edge. */
-body.bz-shell.paint-ws:not(.presenting) .panel--model {
+body.bz-shell.paint-ws:not(.stageActive) .panel--model {
   display: none;
 }
 
@@ -3071,7 +3071,7 @@ body.bz-shell .panel__libbtn:focus-visible {
   outline-offset: 2px;
 }
 
-/* Present's Scene tab: lights and cameras are what it is for. The objects, the calipers and the armature are shown, greyed
+/* Stage's Scene tab: lights and cameras are what it is for. The objects, the calipers and the armature are shown, greyed
    and out of reach; what changes an object (the material, the floor, Solo) is not offered; the Lights group rows are
    the camera rows' kind. */
 .outliner__lights {
@@ -3084,13 +3084,13 @@ body.bz-shell .panel__libbtn:focus-visible {
   display: none;
 }
 
-body.presenting .panel--present-scene .outliner__row:not(.outliner__row--camera):not(.outliner__row--light),
-body.presenting .panel--present-scene .outliner__calipers {
+body.stageActive .panel--stage-scene .outliner__row:not(.outliner__row--camera):not(.outliner__row--light),
+body.stageActive .panel--stage-scene .outliner__calipers {
   opacity: 0.4;
   pointer-events: none;
 }
 
-body.presenting .panel--present-scene .outliner__material {
+body.stageActive .panel--stage-scene .outliner__material {
   display: none;
 }
 
@@ -3102,13 +3102,13 @@ body.presenting .panel--present-scene .outliner__material {
   opacity: 0.5;
 }
 
-/* Create's rows in Present: Spot light greyed, with its reason beside it, once there are two. */
-.outliner__menu--present .outliner__menu-action:disabled {
+/* Create's rows in Stage: Spot light greyed, with its reason beside it, once there are two. */
+.outliner__menu--stage .outliner__menu-action:disabled {
   opacity: 0.45;
   cursor: default;
 }
 
-.outliner__menu--present .outliner__menu-aside {
+.outliner__menu--stage .outliner__menu-aside {
   margin-left: auto;
   font-size: 11px;
   color: var(--bz-text-3);

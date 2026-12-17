@@ -15,7 +15,7 @@ export interface ToolsHost {
   inHand(): string | null;
   /** Take a tool in hand, as a tap on the bar does. */
   pick(id: string): void;
-  /** Whether tools can be used here at all (Present looks and does not sculpt). */
+  /** Whether tools can be used here at all (Stage looks and does not sculpt). */
   canUse(): boolean;
   /** A press on a tile that may lift: the dock takes it; `menu` is what a long press without moving opens. */
   lift(e: PointerEvent, id: string, tile: HTMLElement, menu: () => void): void;
@@ -131,7 +131,7 @@ export class ToolsView implements LibraryView {
   /** A tap: the tool in hand, or, for one of the other workspace, where it is used. */
   private use(def: ToolDef): void {
     if (!this.host.canUse()) {
-      this.ctx.say('Tools are not used in Present.');
+      this.ctx.say('Tools are not used in Stage.');
       return;
     }
     if (def.workspace !== this.host.workspace()) {

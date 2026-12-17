@@ -67,8 +67,8 @@ export const suites = {
     await page.setViewportSize({ width: 1180, height: 820 });
     await openSculpt(page, base, '&nosplash=1');
     await ready(page);
-    await page.evaluate(() => window.__sculpt.present.enter());
-    await page.waitForFunction(() => document.body.classList.contains('presenting'), null, { timeout: 8000 });
+    await page.evaluate(() => window.__sculpt.stage.enter());
+    await page.waitForFunction(() => document.body.classList.contains('stageActive'), null, { timeout: 8000 });
     // The ground in shadow-only mode over a plain light background, the rig's lights off, one spot.
     await page.evaluate(() => {
       const v = window.__bozzetto;

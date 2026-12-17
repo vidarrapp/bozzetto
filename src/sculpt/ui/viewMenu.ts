@@ -143,7 +143,7 @@ export function viewMenuItems(h: ViewHooks): MenuItem[] {
   if (h.workspace) {
     const way = h.workspace;
     const spaces: MenuItem[] = [];
-    for (const [id, label] of [['armature', 'Armature'], ['sculpt', 'Sculpt'], ['paint', 'Paint'], ['present', 'Present']] as const) {
+    for (const [id, label] of [['armature', 'Armature'], ['sculpt', 'Sculpt'], ['paint', 'Paint'], ['stage', 'Stage']] as const) {
       const step = (): PathStep | undefined => way().steps[id];
       const here = (): boolean => way().current === id;
       spaces.push({

@@ -1,5 +1,5 @@
 // The look panels (owner call, 2026-11-17: Sculpt had too many tabs). Render
-// leaves Sculpt and Armature and lives in Present as three tabs, Lighting,
+// leaves Sculpt and Armature and lives in Stage as three tabs, Lighting,
 // Camera and Render; the public viewer has Lighting alone. Here: the tab set of
 // every place the plain static server reaches, the three panels' rows, the
 // rig library (built-in rigs, Save, Rename, Delete, Export, Import and a
@@ -75,10 +75,10 @@ export async function viewLabels(page) {
 const keyLight = (page) => page.evaluate(() => window.__bozzetto.lighting.state().find((l) => l.id === 'key'));
 const viewerReady = (page) => page.waitForFunction(() => !!window.__bozzetto?.pipeline && !document.getElementById('overlay'), null, { timeout: 90_000 });
 
-/** Into Sculpt's Present by its hotkey. */
-async function present(page) {
-  await page.evaluate(() => window.__sculpt.present.enter());
-  await page.waitForFunction(() => document.body.classList.contains('presenting'), null, { timeout: 5000 });
+/** Into Sculpt's Stage by its hotkey. */
+async function stage(page) {
+  await page.evaluate(() => window.__sculpt.stage.enter());
+  await page.waitForFunction(() => document.body.classList.contains('stageActive'), null, { timeout: 5000 });
 }
 
 const BUILT_IN = ['three_point', 'key_only', 'raking_key', 'rembrandt', 'butterfly', 'split', 'rim', 'top_light', 'under_light', 'soft_front'];
@@ -101,10 +101,10 @@ export const suites = {
     const ids = await page.evaluate(() => window.__bozzetto.lighting.presets().map((p) => p.id));
     t.ok(BUILT_IN.every((id) => ids.includes(id)), `the rig list has all the built-in rigs (${ids.join(',')})`);
 
-    // Present from Sculpt: Scene, Camera at the left; Light, Render, Output at the right (owner, 2026-12-13:
+    // Stage from Sculpt: Scene, Camera at the left; Light, Render, Output at the right (owner, 2026-12-13:
     // Material is gone, Lighting moved to the right as Light).
-    await present(page);
-    t.eq(await tabRow(page), 'left:Scene,left:Camera,right:Light,right:Render,right:Output', 'Present from Sculpt: Scene, Camera at the left; Light, Render, Output at the right');
+    await stage(page);
+    t.eq(await tabRow(page), 'left:Scene,left:Camera,right:Light,right:Render,right:Output', 'Stage from Sculpt: Scene, Camera at the left; Light, Render, Output at the right');
     const pv = await viewLabels(page);
     const want = ['Scene panel', 'Camera panel', 'Light panel', 'Render panel', 'Output panel'];
     t.ok(want.every((w) => pv.includes(w)), `its View menu lists the five panels (${pv.join('|')})`);
@@ -124,7 +124,7 @@ export const suites = {
     await page.keyboard.press('1');
     await page.waitForFunction(() => [...document.querySelectorAll('.panel--lighting .section > h3')].some((h) => h.textContent === 'Key'), null, { timeout: 5000 });
 
-    // The Environment light is the Scene tab's in Present, above Background and ground.
+    // The Environment light is the Scene tab's in Stage, above Background and ground.
     await tapTab(page, 'panel--scene');
     const sceneSections = await sectionsOf(page, 'panel--scene');
     t.ok(sceneSections.includes('Environment light') && sceneSections.indexOf('Environment light') < sceneSections.indexOf('Background and ground'), `the Scene tab has Environment light, above Background and ground (${sceneSections.join()})`);
@@ -138,16 +138,16 @@ export const suites = {
     await tapTab(page, 'panel--lighting');
     t.ok(await page.evaluate(() => !document.querySelector('.panel--lighting [data-role=rig-browse]')), 'Light has no Browse button (the Rig section is gone; rigs browse from the Scene tab)');
     await page.mouse.move(640, 500);
-    await page.screenshot({ path: `${SHOTS}/sculpt-present-lighting.png` });
+    await page.screenshot({ path: `${SHOTS}/sculpt-stage-lighting.png` });
 
     await tapTab(page, 'panel--camera');
     t.ok(await isOpen(page, 'panel--camera'), 'Camera opens (it is at the left; Light is at the right)');
     t.eq((await rowsOf(page, 'panel--camera')).join(), 'Projection,Lens,Depth of field', 'Camera: Projection, Lens and Depth of field');
     await page.evaluate(() => document.querySelector('.panel--camera .dof-rows').closest('.section').querySelector('.checkbox input').click());
     t.eq((await rowsOf(page, 'panel--camera')).join(), 'Projection,Lens,Depth of field,Aperture,Focus', 'with Depth of field on, Aperture and Focus follow');
-    await page.screenshot({ path: `${SHOTS}/sculpt-present-camera.png` });
+    await page.screenshot({ path: `${SHOTS}/sculpt-stage-camera.png` });
 
-    // Render opened with Present and may still stand open: a tap on its tab would shut it.
+    // Render opened with Stage and may still stand open: a tap on its tab would shut it.
     if (!(await isOpen(page, 'panel--render'))) await tapTab(page, 'panel--render');
     t.ok(await isOpen(page, 'panel--render'), 'Render is open');
     t.eq((await sectionsOf(page, 'panel--render')).join(), 'Display,Tone,Ambient occlusion', 'Render: Display, then Tone and Ambient occlusion (the saves are Output\'s; Background and ground are in the Scene tab)');
@@ -155,7 +155,7 @@ export const suites = {
     t.ok(['Tone mapping', 'Model'].every((r) => render.includes(r)) && !['Background', 'Ground'].some((r) => render.includes(r)), `Render has its rows, and not Background or Ground (${render.join(', ')})`);
     t.eq(render.slice(0, 2).join(), 'Shadows,Mode', 'Display starts with the Shadows master, then Mode');
     t.ok(['Smooth shading', 'Wireframe', 'Wire opacity'].every((r) => render.includes(r)), 'and has Smooth shading, Wireframe and Wire opacity');
-    t.ok(await page.evaluate(() => !document.querySelector('.panel--render .present-out__save') && !document.querySelector('.panel--render .present-output')), 'Render holds neither Save image nor the turntable');
+    t.ok(await page.evaluate(() => !document.querySelector('.panel--render .stage-out__save') && !document.querySelector('.panel--render .stage-output')), 'Render holds neither Save image nor the turntable');
     // The Shadows master there is the one switch: it sets the lights' master, and follows View > Shadows.
     const shadows0 = await page.evaluate(() => window.__bozzetto.lighting.getShadowsMaster());
     await page.evaluate(() => document.querySelector('.panel--render [data-role=shadows-master] input').click());
@@ -168,7 +168,7 @@ export const suites = {
       'Shift+S flips it back, and the one open row follows',
     );
     // View > Shadows is the same switch (a menu may put the open panel away: the row is read once Render is up again).
-    t.ok(await menuPick(page, 'View', 'Shadows'), 'View has Shadows in Present');
+    t.ok(await menuPick(page, 'View', 'Shadows'), 'View has Shadows in Stage');
     t.eq(await page.evaluate(() => window.__bozzetto.lighting.getShadowsMaster()), !shadows0, 'View > Shadows sets the same master');
     if (!(await isOpen(page, 'panel--render'))) await tapTab(page, 'panel--render');
     t.eq(await page.evaluate(() => document.querySelector('.panel--render [data-role=shadows-master] input').checked), !shadows0, 'and the Shadows row in Render shows it');
@@ -186,17 +186,17 @@ export const suites = {
     t.ok((await isOpen(page, 'panel--output')) && !(await isOpen(page, 'panel--render')), 'Output opens and Render closes (one panel a side)');
     t.eq((await sectionsOf(page, 'panel--output')).join(), 'Image,Turntable', 'Output: Image and Turntable');
     t.ok(await page.evaluate(() => ['Save image', 'Save turntable'].every((n) => [...document.querySelectorAll('.panel--output button')].some((b) => b.textContent === n && b.getClientRects().length > 0))), 'with Save image and Save turntable');
-    await page.screenshot({ path: `${SHOTS}/sculpt-present-output.png` });
+    await page.screenshot({ path: `${SHOTS}/sculpt-stage-output.png` });
     await tapTab(page, 'panel--render');
     t.ok(await page.evaluate(() => {
       const foot = document.querySelector('.panel--render .panel__body').lastElementChild;
       return !!foot && !!foot.querySelector('button') && foot.querySelector('button').textContent === 'Reset look';
     }), 'Reset look is at the foot of Render');
-    await page.screenshot({ path: `${SHOTS}/sculpt-present-render.png` });
+    await page.screenshot({ path: `${SHOTS}/sculpt-stage-render.png` });
 
-    // Leaving Present puts the tabs away again.
-    await page.evaluate(() => window.__sculpt.present.leave());
-    t.eq(await tabRow(page), 'left:Scene,left:Model,left:Layers,right:Tool,right:Material,right:Reference', 'leaving Present brings Sculpt\'s tabs back and puts Lighting, Camera, Render and Output away');
+    // Leaving Stage puts the tabs away again.
+    await page.evaluate(() => window.__sculpt.stage.leave());
+    t.eq(await tabRow(page), 'left:Scene,left:Model,left:Layers,right:Tool,right:Material,right:Reference', 'leaving Stage brings Sculpt\'s tabs back and puts Lighting, Camera, Render and Output away');
     // The Display section is the Material panel's again, without the row Render put in it.
     await tapTab(page, 'panel--material');
     const backSections = await sectionsOf(page, 'panel--material');
@@ -399,7 +399,7 @@ export const suites = {
       const rig = [...document.querySelectorAll('.panel--lighting .section')].find((s) => s.querySelector('h3')?.textContent === 'Rig');
       return !!rig && !rig.querySelector('select') && !rig.querySelector('.rig-actions') && !rig.querySelector('[data-role=rig-browse]');
     }), 'the visitor has no rig picker (the browse button belongs to pages with the library)');
-    // The viewer's Lighting tab is as it was (owner, 2026-12-04: only Present's changed): Shadows heads the Lights
+    // The viewer's Lighting tab is as it was (owner, 2026-12-04: only Stage's changed): Shadows heads the Lights
     // section, every light follows with Add spot light, and the Environment light is here, not in a Scene tab.
     const viewerLighting = await page.evaluate(() => {
       const sec = (name) => [...document.querySelectorAll('.panel--lighting .section')].find((s) => s.querySelector('h3').textContent === name);

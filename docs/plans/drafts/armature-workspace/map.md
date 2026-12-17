@@ -5,7 +5,7 @@ Nothing was edited. Paths are relative to the repo root. "mode.ts" means `src/ar
 ## 1. Entry and boot
 
 **Routing is `src/main.ts` only, and it routes just two addresses.**
-- Lines 43-58: `workspace = (!id && (sculpt=1 || armature=1)) || (id && present=1 && review!=1)`. A workspace awaits `ensureDeviceChoice()` first.
+- Lines 43-58: `workspace = (!id && (sculpt=1 || armature=1)) || (id && stage=1 && review!=1)`. A workspace awaits `ensureDeviceChoice()` first.
 - Line 59: `!id && sculpt=1` calls `bootSculpt()` (line 164).
 - Line 63: `!id && armature=1` calls `bootArmature()` (line 411).
 - If both flags are present, Sculpt wins because it is tested first.
@@ -20,7 +20,7 @@ Nothing was edited. Paths are relative to the repo root. "mode.ts" means `src/ar
 | `?paint=1` | Sculpt only | `sculpt/mode.ts:2468` calls `enterPaint()`. `setPaintAddress` (`:1655-1665`) writes and clears it with `replaceState`. |
 | `?from=` | `ui/origin.ts` | Where File > Close goes. The hand-off addresses (`/?sculpt=1&handoff=1`, `/?armature=1&scene=1`) do not carry it. |
 | `?tl=<id>&sculpt=1` | `main.ts:239-262` | A dev spike that mounts Sculpt over a project's viewer. |
-| `?tl=<id>&present=1` | `main.ts:128-146` | The owner's Present page for a published project. It is a different thing from Sculpt's Present workspace (`present/open`). |
+| `?tl=<id>&stage=1` | `main.ts:128-146` | The owner's Stage page for a published project. It is a different thing from Sculpt's Stage workspace (`stage/open`). |
 
 **Both boots are identical in shape.**
 - Show `SculptSplash`.
@@ -31,11 +31,11 @@ Nothing was edited. Paths are relative to the repo root. "mode.ts" means `src/ar
 - `main.ts:184`, `:260` and `:433` discard the returned disposer, so the app never calls it.
 
 **Globals**
-- `window.__bozzetto` is the `Viewer`, set at `viewer/mountViewer.ts:78`. `present/workspace.ts:267` deletes it.
+- `window.__bozzetto` is the `Viewer`, set at `viewer/mountViewer.ts:78`. `stage/workspace.ts:267` deletes it.
 - `window.__sculpt` is set at `sculpt/mode.ts:2388` and deleted in the disposer at `:2485`.
 - `window.__armature` is set at `armature/mode.ts:2368` and deleted at `:2430`.
 - `mountViewerParts` also builds, per page: `Help`, `FpsMeter`, the stall log, `installShortcuts` and `pageChrome()`. It builds no `LookPanels`, because `opts.look` is not passed.
-- Sculpt builds its own `LookPanels` at `sculpt/mode.ts:2019`: owner `sculpt`, tabs lighting/camera/render, shown only in Present (CSS at `shell.css:1156`).
+- Sculpt builds its own `LookPanels` at `sculpt/mode.ts:2019`: owner `sculpt`, tabs lighting/camera/render, shown only in Stage (CSS at `shell.css:1156`).
 - Armature has no `LookPanels`. Its panels are Armature, Material and Reference (View menu list at `armature/mode.ts:2056-2060`).
 
 ## 2. The Viewer
@@ -93,7 +93,7 @@ Nothing was edited. Paths are relative to the repo root. "mode.ts" means `src/ar
 - Edit: Undo, Redo, Paste picture, Preferences.
 - View: frame all, wireframe, shadows, details, move light, references, panels, Hide interface, and the workspace list.
 - Help: `helpMenuItems()`.
-- Workspace path (`workspaceNow`, `:1900`): current `armature`; Sculpt step runs `send(panel.resolution)`. Paint and Present steps are `{unavailable: 'Paint works from Sculpt. Go to Sculpt first.'}` (and the same wording for Present).
+- Workspace path (`workspaceNow`, `:1900`): current `armature`; Sculpt step runs `send(panel.resolution)`. Paint and Stage steps are `{unavailable: 'Paint works from Sculpt. Go to Sculpt first.'}` (and the same wording for Stage).
 
 **Keymap and dispatch**
 - 15 rows with `mode:'armature'` (`ui/keymap.ts:166-184`), including `arm.symmetry` x, `arm.move` w, `arm.rotate` e, `arm.gizmo` t, `arm.scale` r, `arm.resetPose` shift+r, `arm.deselect` Escape, `arm.send` ctrl+enter, `arm.light` hold l, and `arm.undo` / `arm.redo` with `sameKeyAs` Sculpt's.
@@ -125,12 +125,12 @@ Nothing was edited. Paths are relative to the repo root. "mode.ts" means `src/ar
 
 **Sculpt-only pieces**
 - `InputShell` (`bridge/InputShell.ts`, constructed at `mode.ts:1158`): listens on the canvas's parent container, capture phase, for `pointerdown`, `pointermove`, `pointerup`, `pointercancel` and `pointerleave` (`:544-548`). On `window` it listens for `keydown` and `keyup` (`:549-550`, mode `'paint'` or `'sculpt'` at `:2472`), plus `blur`, `resize` and `scroll` (`:554-556`).
-- `SculptToolbar`, `BrushSliders` (the left `.bz-edge` column, which also gets Armature's Arrange button), `SculptPanel`, `ScenePanel`, `ModelPanel`, `LayersPanel`, `LookPanels`, `PublishWindow`, `PresentMode`, `FileMenu`, `MeasureOverlay`, `TransformGizmo`, `BrushCursor`, `ScenePersist` (`persist`), `fileActions`, `MaterialLibrary`.
+- `SculptToolbar`, `BrushSliders` (the left `.bz-edge` column, which also gets Armature's Arrange button), `SculptPanel`, `ScenePanel`, `ModelPanel`, `LayersPanel`, `LookPanels`, `PublishWindow`, `StageMode`, `FileMenu`, `MeasureOverlay`, `TransformGizmo`, `BrushCursor`, `ScenePersist` (`persist`), `fileActions`, `MaterialLibrary`.
 - Sculpt's dispose is the large block `:2490-2600`, also never called by `main.ts`.
 
 **Shared code already used by both** (the new workspace can reuse them as they are)
 - `src/sculpt/ui/TitleStrip.ts`: `bz-shell` body class, `startShellLayout()` (resize / MutationObserver / transitionend observers), and the 4-step path with `data-workspace`.
-- `TopMenu`, `menuShape` (`fileMenuItems`, `editMenuItems`), `viewMenu` (it lists `armature`, `sculpt`, `paint`, `present`), `recentMenu`.
+- `TopMenu`, `menuShape` (`fileMenuItems`, `editMenuItems`), `viewMenu` (it lists `armature`, `sculpt`, `paint`, `stage`), `recentMenu`.
 - `panelMemory.rememberPanels(mode)` (keys `bz.panels.<mode>`) and `SHELL_LAYOUT_EVENT`.
 - `SidePanel`, `DetailsOverlay`, `statusToast`, `HistoryButtons`, `VoxelOverlay`, `shell.css`.
 - `pageChrome()` (a single shared `ChromeToggle`), `Help` and `Preferences`.
@@ -140,15 +140,15 @@ Nothing was edited. Paths are relative to the repo root. "mode.ts" means `src/ar
 
 **Per page, not shared:** each mode builds its own `TitleStrip`, menus, panels and edge controls.
 
-**How Sculpt hides things for Present and Paint (the model a new workspace follows)**
-- `enterPresent()` (`:1376-1410`) records what was up (chrome hidden, which side panels were open, Select tool, gizmo mode, mask tint). Then:
+**How Sculpt hides things for Stage and Paint (the model a new workspace follows)**
+- `enterStage()` (`:1376-1410`) records what was up (chrome hidden, which side panels were open, Select tool, gizmo mode, mask tint). Then:
   - It exits the tools (`input.exitSelect()`, `exitMeasure()`, `exitTransform()`).
   - It collapses the side panels (`setCollapsed(true)`).
-  - It sets `input.presenting = true` and calls `cursor.hide()`.
-  - It adds `body.presenting`, calls `viewer.materials.setPresenting(true)`, and dispatches `bozzetto:present`.
+  - It sets `input.stageActive = true` and calls `cursor.hide()`.
+  - It adds `body.stageActive`, calls `viewer.materials.setStageActive(true)`, and dispatches `bozzetto:stage`.
   - It returns a closure that undoes all of it.
-- CSS under `body.presenting` hides `.sculpt-toolbar__brushes`, `.sculpt-sliders`, `.bz-edge` and panels other than Lighting, Camera, Render, Output and Material (`shell.css:1137-1160`, `:2062`).
-- `PresentMode` (`ui/Present.ts:251-275`) wraps it with `enter()` and `leave()`, then dispatches `SHELL_LAYOUT_EVENT`.
+- CSS under `body.stageActive` hides `.sculpt-toolbar__brushes`, `.sculpt-sliders`, `.bz-edge` and panels other than Lighting, Camera, Render, Output and Material (`shell.css:1137-1160`, `:2062`).
+- `StageMode` (`ui/Stage.ts:251-275`) wraps it with `enter()` and `leave()`, then dispatches `SHELL_LAYOUT_EVENT`.
 - `enterPaint()` / `leavePaint()` (`:1671-1718`): remember `paintWas {tool, model, select, gizmo}`, exit select, measure and transform, collapse the Model panel, set `input.paintMode`, add `body.paint-ws`, call `toolbar.setWorkspace(true)`, `layersPanel.setPaint(true)`, `input.selectBrush(PAINT)`, dispatch `bozzetto:sculptmode {mode:'paint'}`, `setPaintAddress(true)`, `paintPath()`, `SHELL_LAYOUT_EVENT`.
 - `workspaceNow()` (`:1723`) returns `current` and the `steps` for the strip and the View menu. The strip gets `strip.setWorkspace(...)` from `paintPath()` (`:2456`), and the View menu is rebuilt with `viewMenu.setItems(viewItems())` in the same function.
 - The Armature step is `{action: () => goArmature()}` (`:1726`).
@@ -226,7 +226,7 @@ Nothing was edited. Paths are relative to the repo root. "mode.ts" means `src/ar
 **`goArmature` in Sculpt (`:2436-2455`)**
 - `hasArmature()` checks for a draft.
 - `askWindow({title:'Make a new armature for this scene?', text:'The figure you send back is added to this scene as a new object. Nothing in the scene is replaced.' + (draft ? ' The armature in progress on this device will be replaced.' : ''), yes:'New armature', danger: draft})`.
-- On yes: `present?.leave()`, `snapshot()`, `persist.flush()`, `storeLook()`, then `location.href = '/?armature=1&scene=1'`.
+- On yes: `stage?.leave()`, `snapshot()`, `persist.flush()`, `storeLook()`, then `location.href = '/?armature=1&scene=1'`.
 - Armature (`:207-214`) with `scene=1` sets `saved = null` (a brand-new figure whatever the autosave held), strips the parameter, and `forScene` is kept in the autosave (`flushSave` at `:1423`).
 - The code comment at `sculpt/mode.ts:2430` says it plainly: nothing in the scene records an armature it came from.
 
@@ -283,7 +283,7 @@ Nothing was edited. Paths are relative to the repo root. "mode.ts" means `src/ar
 
 **Suites that open Armature: about 35 suites in 22 e2e files**
 - That is 33 found by a script that checks each suite body (and the helpers it calls) for `armature=1`, `__armature` or `openArmature`, plus `armatureControls` and `armatureLook` (exported as `{ armatureControls, armatureLook }`), which that script missed.
-- Files: `armatureControls`, `armatureProjects`, `clarity`, `clayTabPen`, `detailsOverlay`, `deviceStorage`, `docScroll`, `help`, `latency`, `lookTabs`, `material`, `menuShape`, `presentEdges`, `recentMenu`, `reference`, `shadows`, `shell`, `smoke`, `studyName`, `tweaks`, `units`, `webgpuHang`.
+- Files: `armatureControls`, `armatureProjects`, `clarity`, `clayTabPen`, `detailsOverlay`, `deviceStorage`, `docScroll`, `help`, `latency`, `lookTabs`, `material`, `menuShape`, `stageEdges`, `recentMenu`, `reference`, `shadows`, `shell`, `smoke`, `studyName`, `tweaks`, `units`, `webgpuHang`.
 - Of 203 suites counted in total, about 35 depend on `?armature=1` booting Armature on its own and on `window.__armature` existing after that load.
 - If `?armature=1` stays a valid address that opens the Sculpt page on its Armature workspace, most of these keep working as long as `window.__armature` still appears and the standalone surface (menus, panels) matches.
 - Those that would change regardless: the five hand-off suites, which assert the page change (`waitForURL handoff=1`) and `window.__sculpt` after it; the suites that check Armature has no Scene, Model or Layers panels, or specific menu rows (`menuShape`, `shell`, `help`, `detailsOverlay`); and the `smoke.mjs:7697` service-worker offline check.
@@ -298,14 +298,14 @@ Nothing was edited. Paths are relative to the repo root. "mode.ts" means `src/ar
 - `ui/startWork.ts`: `startArmature()` clears the armature autosave and does `location.href='/?armature=1'` (`:105`). `startSculpt()` does `/?sculpt=1` (`:86`). `importObj` uses `/?sculpt=1&obj=1`. Landing's Create window (`Landing.ts:190-250`) has New Sculpt, New Armature, Import OBJ (and Create timelapse for the owner), with the "A posable figure to reference, or to send to Sculpt as a base." hint.
 - `ui/Landing.ts` and the project pages hard-code `/?armature=1&...` and `/?sculpt=1&...` addresses at: `Landing.ts:284`, `:289`, `:797`; `ui/account/myProjects.ts:357-370`; `admin/main.ts:353`, `:366`; `sculpt/ui/recentMenu.ts:11`.
 - `ReferenceBoard` scope is `'sculpt' | 'armature'` (`reference/board.ts:149`), so the two have separate boards. `panelMemory` is keyed per mode.
-- Help content (`src/help/content/*.ts`) presents Armature as a separate mode: `modes.ts:96-113` (the "Armature mode" topic with its own File items), `:43`, `:67`, `:69` (the path **Armature › Sculpt › Paint › Present**), `basics.ts:12-19`, `:56` ("In Armature"), `panels.ts:147`, `:174`, `:210`, `:244`. The Help guide switches key tables on `bozzetto:sculptmode`.
-- Comments in `armature/mode.ts` still say the Render panel is built on the `bozzetto:sculptmode` event (`:168`) and that Armature has a Render panel; Render moved to Present on 2026-11-17.
+- Help content (`src/help/content/*.ts`) presents Armature as a separate mode: `modes.ts:96-113` (the "Armature mode" topic with its own File items), `:43`, `:67`, `:69` (the path **Armature › Sculpt › Paint › Stage**), `basics.ts:12-19`, `:56` ("In Armature"), `panels.ts:147`, `:174`, `:210`, `:244`. The Help guide switches key tables on `bozzetto:sculptmode`.
+- Comments in `armature/mode.ts` still say the Render panel is built on the `bozzetto:sculptmode` event (`:168`) and that Armature has a Render panel; Render moved to Stage on 2026-11-17.
 - `docs/HANDOFF.md:6`: "stages 1 and 2 are the priority; stage 3 is a stretch goal ... Plan to be written in docs/plans/". No plan file for it exists yet (`docs/plans/` has `reference-and-measure.md`, `tool-library-and-nodes.md`).
 
 ## The ten hardest facts for the merge
 
 1. **Both modes bind global input and neither removes it in practice.** Armature adds 7 window listeners (`armature/mode.ts:1283, 1284, 1485, 1493, 2172, 2177, 2184`), 2 document listeners (`:1476`, `:1477`) and 2 canvas listeners (`:1281`, `:1282`). `InputShell` adds 5 on its container and 5 on window (`InputShell.ts:544-556`). Both disposers exist (`armature/mode.ts:2371`, `sculpt/mode.ts:2490`) but `main.ts` throws them away, so a workspace switch cannot call them as written.
-2. **Same keys, different actions, same table.** Armature x / w / e / t / r (`keymap.ts:166-170`) match Sculpt x, w, e, t, r (`:69-73`). `actionFor(e, mode)` picks by mode, but both handlers run on the same `window.keydown` capture and each calls `stopPropagation` / `preventDefault` when it claims one. A workspace must gate one of them; neither has a suspend switch except InputShell's `presenting` / `paintMode` flags.
+2. **Same keys, different actions, same table.** Armature x / w / e / t / r (`keymap.ts:166-170`) match Sculpt x, w, e, t, r (`:69-73`). `actionFor(e, mode)` picks by mode, but both handlers run on the same `window.keydown` capture and each calls `stopPropagation` / `preventDefault` when it claims one. A workspace must gate one of them; neither has a suspend switch except InputShell's `stageActive` / `paintMode` flags.
 3. **Two undo histories with different shapes.** Sculpt uses the vendor state manager. Armature uses `undoStack` / `redoStack` JSON strings with a limit of 100 (`mode.ts:1286-1368`) and buttons in its own `.bz-edge`. One page has one Undo / Redo edge column (`BrushSliders.ts:172`).
 4. **Two incompatible viewer configurations.** Sculpt: cavity composite with GTAO off, fill and rim lights off, no environment, flat clay, ground off, floor `0` or `null` by units. Armature: GTAO pipeline, key light only casts, environment kept, floor fixed at the figure's soles. The two `lockFloor` calls (`armature/mode.ts:167`, `:313` and `sculpt/mode.ts:384`) and `setSculptVisible` (Sculpt's `reconcile` at `:683`, Armature `:334`) are the clearest direct conflicts. `Viewer.liveShadowBox` (`Viewer.ts:2913`) prefers `shadowSubject`, so the figure falls out of the shadow fit.
 5. **The look has two homes.** Sculpt: `currentLook` key plus `SavedScene.look`. Armature: `ArmatureFile.look`. The hand-off's `look` field is written (`armature/mode.ts:1667`) and never read by Sculpt. In one scene there is one `viewer.getLook()`.
@@ -316,4 +316,4 @@ Nothing was edited. Paths are relative to the repo root. "mode.ts" means `src/ar
 10. **Page-level reload and address assumptions.** `?armature=1` and `?sculpt=1` are two entries in `main.ts`, in `updates.ts reloadIsFree`, in the service worker allow-list pattern, in Landing, My projects, the owner Projects page, Open recent and the Create window; `?paint=1` and `?scene=1` are read inside the modes; File > Close and the hand-off addresses lose `from=`. Armature projects and scene projects are two server modes with two file formats (`armature.json`, `scene.bozz`) and two gallery cards.
 11. **Tests.** About 35 suites in 22 e2e files boot Armature through `openArmature` / `/?armature=1` and `window.__armature` (`lib.mjs:199`). Five suites assert the page change (`waitForURL handoff=1`, then `window.__sculpt`): `armatureSendThumb`, `unitsArmature`, `deviceStorage`, `voxelGrid`, `shellWorkspaces`.
 12. **The Armature mode is not torn down cleanly even when it is asked to be.** The disposer does not restore `viewer.tapToFocus` (set false at `armature/mode.ts:182`), does not unsubscribe `onDeviceChoice` (`:1433`), and never disposes the highlight material. `handleViews.setHandleViewport` and the figure caches (`figureReads`, `parsed`, `pending`) are module-level, so a second mount would reuse them.
-13. **The workspace path already exists but the Armature step is a page change both ways.** `TitleStrip` has the four steps (`TitleStrip.ts:65`), Sculpt's Armature step is `goArmature` (a question and `location.href`), and Armature's Sculpt step is `send()` (`mode.ts:1909`). Paint and Present are marked "unavailable" in Armature.
+13. **The workspace path already exists but the Armature step is a page change both ways.** `TitleStrip` has the four steps (`TitleStrip.ts:65`), Sculpt's Armature step is `goArmature` (a question and `location.href`), and Armature's Sculpt step is `send()` (`mode.ts:1909`). Paint and Stage are marked "unavailable" in Armature.

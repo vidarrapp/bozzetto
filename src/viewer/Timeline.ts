@@ -93,7 +93,7 @@ export class Timeline {
     this.loop = loop;
   }
 
-  /** Put another stage list in (the owner's Present editing them), kept in frame order. */
+  /** Put another stage list in (the owner's Stage editing them), kept in frame order. */
   setStages(stages: StageEntry[]): void {
     this.stages = [...stages].sort((a, b) => a.frame - b.frame);
   }

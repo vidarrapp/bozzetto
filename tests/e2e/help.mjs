@@ -91,7 +91,7 @@ export const suites = {
     t.ok(dashes === s.all.length, 'no topic is listed twice');
 
     // The topics asked for are all there.
-    for (const id of ['getting-started', 'navigating', 'brush-settings', 'model-panel', 'scene-panel', 'material-panel', 'render-panel', 'files', 'present', 'armature', 'preferences', 'hotkeys', 'about']) {
+    for (const id of ['getting-started', 'navigating', 'brush-settings', 'model-panel', 'scene-panel', 'material-panel', 'render-panel', 'files', 'stage', 'armature', 'preferences', 'hotkeys', 'about']) {
       t.ok(s.all.includes(id), `there is a "${id}" topic`);
     }
 

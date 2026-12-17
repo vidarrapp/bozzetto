@@ -1,7 +1,7 @@
 {
   "name": "Bozzetto",
   "short_name": "Bozzetto",
-  "description": "Pose, sculpt & present, in the browser.",
+  "description": "Pose, sculpt & stage, in the browser.",
   "start_url": "/",
   "scope": "/",
   "display": "fullscreen",

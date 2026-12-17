@@ -35,7 +35,7 @@ import { ProjectPanel } from './ProjectPanel';
 import { OutputPanel } from './OutputPanel';
 import { FramesPanel } from './FramesPanel';
 import { SceneLightsPanel } from './SceneLightsPanel';
-import { isSpotId, pickedLight, setPickedLight } from '../ui/presentLights';
+import { isSpotId, pickedLight, setPickedLight } from '../ui/stageLights';
 import { mountScaleBanner } from './setScale';
 import {
   FramesSource,
@@ -51,7 +51,7 @@ import { notSavedNotice, saveNewProject } from './saveNew';
 import { originOf } from '../ui/origin';
 
 /**
- * The Present workspace for a frame project (mode `timelapse` or `model`):
+ * The Stage workspace for a frame project (mode `timelapse` or `model`):
  * the one place that makes one and edits one (owner decision, 2026-11-12,
  * folding the Create page and the owner's frame editor into it). It is the
  * page's viewer and Render panel under Sculpt's shell - the title strip,
@@ -59,7 +59,7 @@ import { originOf } from '../ui/origin';
  * the left, Frames, Project, Material, Render and Output at the right, and
  * the transport at the foot.
  *
- * Two ways in. `/?tl=<id>&present=1` (open.ts) is a published project, for
+ * Two ways in. `/?tl=<id>&stage=1` (open.ts) is a published project, for
  * the owner only; `/create/` (create/main.ts) is a project that is not on
  * the site yet, for whoever may use the page. The difference is what Save
  * is: for a published project the one Save writes the look with whatever
@@ -148,7 +148,7 @@ export async function mountWorkspace(opts: WorkspaceOptions): Promise<Viewer | n
   let place = create?.place ?? null;
   // A published project opened here, or saved here, is at the top of the recent list.
   const noteOpened = (name: string): void => {
-    if (id) recordRecent({ id, kind: 'present', name: name.trim() || id, place: 'Projects' });
+    if (id) recordRecent({ id, kind: 'stage', name: name.trim() || id, place: 'Projects' });
   };
   noteOpened(title0);
 
@@ -466,7 +466,7 @@ export async function mountWorkspace(opts: WorkspaceOptions): Promise<Viewer | n
   );
   // The workspace path as the strip and the View menu both read it.
   const workspaceNow = (): { current: Workspace; steps: Partial<Record<Workspace, PathStep>> } => ({
-    current: 'present',
+    current: 'stage',
     steps: {
       armature: { unavailable: 'This project has no sculpt scene' },
       sculpt: { unavailable: 'This project has no sculpt scene' },
@@ -733,7 +733,7 @@ export async function mountWorkspace(opts: WorkspaceOptions): Promise<Viewer | n
 
   // A handle for the tests and the console: whether the page is Edited, and what its look was.
   if (import.meta.env.DEV || import.meta.env.MODE === 'test') {
-    (window as unknown as { __presentPage?: object }).__presentPage = {
+    (window as unknown as { __stagePage?: object }).__stagePage = {
       isEdited,
       lookKey,
       saved,

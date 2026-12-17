@@ -1,7 +1,7 @@
 // Sliders as a whole-row touch target (ui/sliderScrub): a press anywhere on a
 // slider's row and a drag sideways scrubs its value, relatively, from where
 // it is; a tap changes nothing; a vertical swipe scrolls the panel. And the
-// Camera panel (Present's) holds the depth of field rows. Each gets
+// Camera panel (Stage's) holds the depth of field rows. Each gets
 // (page, base, t).
 import { openSculpt } from './lib.mjs';
 
@@ -67,7 +67,7 @@ export const suites = {
   async sliderScrub(page, base, t) {
     // --- the desktop keeps the native slider under a mouse ------------------
     await openSculpt(page, base);
-    await page.evaluate(() => window.__sculpt.present.enter()); // the look panels are Present's
+    await page.evaluate(() => window.__sculpt.stage.enter()); // the look panels are Stage's
     await page.click('.panel--camera > .panel__handle');
     await page.waitForTimeout(400);
     const desk = await page.evaluate(() => getComputedStyle(document.querySelector('.panel--camera label.compact input[type=range]')).pointerEvents);
@@ -105,7 +105,7 @@ export const suites = {
       const errors = [];
       p.on('pageerror', (e) => errors.push(String(e)));
       await openSculpt(p, base);
-      await p.evaluate(() => window.__sculpt.present.enter());
+      await p.evaluate(() => window.__sculpt.stage.enter());
       await p.click('.panel--camera > .panel__handle');
       await p.waitForTimeout(500);
       await p.evaluate(() => {

@@ -5,7 +5,7 @@ import { div } from '../ui/dom';
 import { heldMegabytes, type FrameItem } from './frameStore';
 
 /**
- * The Frames tab of the Present workspace (present/): the sequence the
+ * The Frames tab of the Stage workspace (stage/): the sequence the
  * project plays, which the Create page and the owner's frame editor each
  * had a part of. Add frames (drop .obj or .glb files, or choose them),
  * see how many there are and what is held in memory, or clear the lot.

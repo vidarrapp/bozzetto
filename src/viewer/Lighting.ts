@@ -28,7 +28,7 @@ export type LightId = 'key' | 'fill' | 'rim';
 
 /** The rig's spot lights: up to two, Spot 1 and Spot 2. */
 export type SpotId = 'spot1' | 'spot2';
-/** Any light of the rig: what Present's 1 to 5 pick and L moves. */
+/** Any light of the rig: what Stage's 1 to 5 pick and L moves. */
 export type AnyLightId = LightId | SpotId;
 export const SPOT_IDS: SpotId[] = ['spot1', 'spot2'];
 export const SPOT_LABELS: Record<SpotId, string> = { spot1: 'Spot 1', spot2: 'Spot 2' };
@@ -618,7 +618,7 @@ export class Lighting {
     return this.floorCentre(new Vector3());
   }
 
-  /** Swing a spot around its aim at its distance, and raise or lower it, by degrees: hold-L in Present. The aim stays. */
+  /** Swing a spot around its aim at its distance, and raise or lower it, by degrees: hold-L in Stage. The aim stays. */
   private nudgeSpot(id: SpotId, deltaAzimuth: number, deltaElevation: number): void {
     const c = this.spotConf[id];
     if (!c) return;
@@ -665,7 +665,7 @@ export class Lighting {
         this.spotLights[id] = light;
         this.spotDrawn[id] = null;
       }
-      // The rig slider's turn, about the subject: the view's own turn (Sculpt's and Present's lights ride the view) is not, so a spot stays where it is as the view turns.
+      // The rig slider's turn, about the subject: the view's own turn (Sculpt's and Stage's lights ride the view) is not, so a spot stays where it is as the view turns.
       const q = this.spotQuat.setFromAxisAngle(UP_AXIS, MathUtils.degToRad(this.rigRotationDeg));
       light.position.set(c.position[0], c.position[1], c.position[2]).applyQuaternion(q).add(fc);
       const aim = c.aim ?? this.spotCentre();
@@ -930,7 +930,7 @@ export class Lighting {
     this.nudge('key', deltaAzimuth, deltaElevation);
   }
 
-  /** nudgeKey for any light (Present's hold-L moves the one picked with 1, 2 and 3). */
+  /** nudgeKey for any light (Stage's hold-L moves the one picked with 1, 2 and 3). */
   nudge(id: AnyLightId, deltaAzimuth: number, deltaElevation: number): void {
     if (id === 'spot1' || id === 'spot2') {
       this.nudgeSpot(id, deltaAzimuth, deltaElevation);
@@ -994,7 +994,7 @@ export class Lighting {
   /**
    * Where a light comes from, as a unit vector from the subject toward it in
    * the world (the rig's turn with the view included), and the subject's
-   * centre and radius: what Present's light markers are drawn from.
+   * centre and radius: what Stage's light markers are drawn from.
    */
   directionOf(id: LightId, out: Vector3): Vector3 {
     this.rig.updateMatrixWorld(true);

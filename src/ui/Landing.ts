@@ -61,7 +61,7 @@ export async function renderLanding(app: HTMLElement): Promise<void> {
       <header class="landing__head">
         <div>
           <h1 class="landing__title"><img class="landing__logo" src="/assets/bozzetto-logotype.svg" alt="Bozzetto" /></h1>
-          <p class="landing__tagline">Pose, sculpt &amp; present</p>
+          <p class="landing__tagline">Pose, sculpt &amp; stage</p>
         </div>
 
       </header>

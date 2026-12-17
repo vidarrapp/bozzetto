@@ -106,7 +106,7 @@ The layout changes, and two things are new features.
 
 - The 24px menu bar: File, Edit, View and Help on the left, the object readout
   in the centre, help and hide-interface icons on the right. "← Gallery"
-  becomes File › Close, Publish moves into File, Present into View, and
+  becomes File › Close, Publish moves into File, Stage into View, and
   the theme button into Preferences.
 - Menus: hung under their name, the open name inverted, the hovered row
   bold, submenus for Mirror and Radial copies, reasons shown on
@@ -138,7 +138,7 @@ The layout changes, and two things are new features.
 
 Preferences, Help, the Publish window, Set scale, sign-in, the install
 and update notices, toasts, the colour and matcap pickers, the curve
-editor, the channel box, the outliner, the Armature panel, Present mode
+editor, the channel box, the outliner, the Armature panel, Stage mode
 and the frame meter.
 
 ### 6. Touch (M)

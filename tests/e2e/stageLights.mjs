@@ -1,24 +1,24 @@
-// Present's lights (package presentkeys): in Present 1, 2 and 3 pick which light
+// Stage's lights (package stagekeys): in Stage 1, 2 and 3 pick which light
 // hold-L (and View > Move light) moves, the picked light is named on the
-// status line, and the lights show in the view for as long as Present is up
+// status line, and the lights show in the view for as long as Stage is up
 // (owner, 2026-12-04; they used to go 1.5 s after a pick): one marker for
 // each light that is on, the picked one orange, the others grey, drawn over
 // the view and in no saved picture. A press on a grey marker picks its
 // light. Sculpt keeps 1, 2 and 3 for its tools and L for the key light, with
 // no markers.
 //
-// presentLights: all of that.
+// stageLights: all of that.
 import { openSculpt } from './lib.mjs';
 import { tapTab } from './lookTabs.mjs';
 
-const SHOTS = '/tmp/claude-0/-home-user-bozzetto/6fb1e4da-2bbc-5c1e-9aed-93e15a9835c4/scratchpad/app/presentkeys';
+const SHOTS = '/tmp/claude-0/-home-user-bozzetto/6fb1e4da-2bbc-5c1e-9aed-93e15a9835c4/scratchpad/app/stagekeys';
 
 const angles = (page) => page.evaluate(() => Object.fromEntries(window.__bozzetto.lighting.state().map((l) => [l.id, [l.azimuth, l.elevation]])));
 const shown = (page) => page.evaluate(() => document.querySelector('.light-markers')?.dataset.shown ?? '');
 const toast = (page) => page.evaluate(() => [...document.querySelectorAll('.sculpt-toast')].map((e) => e.textContent).join('|'));
 
 export const suites = {
-  async presentLights(page, base, t) {
+  async stageLights(page, base, t) {
     const errors = [];
     page.on('pageerror', (e) => errors.push(String(e)));
     await page.setViewportSize({ width: 1180, height: 820 });
@@ -52,14 +52,14 @@ export const suites = {
     t.eq(await shown(page), '', 'and no light markers show in Sculpt while it is held');
     await page.keyboard.up('l');
 
-    // --- into Present: Key is the pick ------------------------------------------------------
-    await page.evaluate(() => window.__sculpt.present.enter());
-    await page.waitForFunction(() => document.body.classList.contains('presenting'), null, { timeout: 5000 });
+    // --- into Stage: Key is the pick ------------------------------------------------------
+    await page.evaluate(() => window.__sculpt.stage.enter());
+    await page.waitForFunction(() => document.body.classList.contains('stageActive'), null, { timeout: 5000 });
     await tapTab(page, 'panel--lighting');
     const c0 = await counters();
     const p0 = await angles(page);
     await holdAndDrag();
-    t.eq(changed(p0, await angles(page)), 'key', 'in Present, with nothing picked, L moves the key light');
+    t.eq(changed(p0, await angles(page)), 'key', 'in Stage, with nothing picked, L moves the key light');
 
     // --- 1, 2 and 3 --------------------------------------------------------------------------
     for (const [digit, id, word] of [['2', 'fill', 'Fill light'], ['3', 'rim', 'Rim light'], ['1', 'key', 'Key light']]) {
@@ -154,7 +154,7 @@ export const suites = {
     const setPanel = (id, open) => page.evaluate(([i, o]) => window.dispatchEvent(new CustomEvent('bozzetto:panel-set', { detail: { id: i, open: o } })), [id, open]);
     for (const id of ['lighting', 'scene', 'camera', 'render', 'output']) await setPanel(id, false);
     await page.waitForTimeout(400);
-    const pick = () => page.evaluate(() => window.__sculpt.present.pickedLight());
+    const pick = () => page.evaluate(() => window.__sculpt.stage.pickedLight());
     const cam = () => page.evaluate(() => window.__bozzetto.camera.position.toArray().map((v) => Math.round(v * 1e4) / 1e4).join());
     t.eq(await pick(), 'fill', 'Fill is the pick, from the key 2');
     const rimAt = await markerOf('rim');
@@ -220,20 +220,20 @@ export const suites = {
     await page.waitForTimeout(1500);
     await page.keyboard.up('l');
     t.eq(JSON.stringify(grew(c1, await counters())), '{}', 'a second showing, with a light dragged, builds no shader or pipeline and allocates nothing');
-    console.log(`  presentLights: from before the first showing to after the second: ${JSON.stringify(grew(c0, await counters()))}`);
+    console.log(`  stageLights: from before the first showing to after the second: ${JSON.stringify(grew(c0, await counters()))}`);
 
     // --- leaving and coming back picks Key again -------------------------------------------
     await page.keyboard.press('3');
-    await page.evaluate(() => window.__sculpt.present.leave());
-    await page.waitForFunction(() => !document.body.classList.contains('presenting'), null, { timeout: 5000 });
-    t.eq(await shown(page), '', 'leaving Present takes the markers away at once');
-    await page.evaluate(() => window.__sculpt.present.enter());
-    await page.waitForFunction(() => document.body.classList.contains('presenting'), null, { timeout: 5000 });
+    await page.evaluate(() => window.__sculpt.stage.leave());
+    await page.waitForFunction(() => !document.body.classList.contains('stageActive'), null, { timeout: 5000 });
+    t.eq(await shown(page), '', 'leaving Stage takes the markers away at once');
+    await page.evaluate(() => window.__sculpt.stage.enter());
+    await page.waitForFunction(() => document.body.classList.contains('stageActive'), null, { timeout: 5000 });
     await page.waitForFunction(() => (document.querySelector('.light-markers')?.dataset.shown ?? '') === 'key*,fill,rim', null, { timeout: 5000 });
     t.ok(true, 'and entering it again shows them with no pick made, Key as the picked one');
     const k0 = await angles(page);
     await holdAndDrag();
-    t.eq(changed(k0, await angles(page)), 'key', 'entering Present again picks the key light');
+    t.eq(changed(k0, await angles(page)), 'key', 'entering Stage again picks the key light');
 
     // --- the shot ----------------------------------------------------------------------------
     await page.keyboard.press('2');
@@ -241,12 +241,12 @@ export const suites = {
     await page.mouse.move(300, 300);
     await page.keyboard.down('l');
     await page.waitForTimeout(2000);
-    await page.screenshot({ path: `${SHOTS}/present-lights.png` });
+    await page.screenshot({ path: `${SHOTS}/stage-lights.png` });
     await page.keyboard.up('l');
 
-    // --- leaving Present to Sculpt: the digits are tools again --------------------------------
-    await page.evaluate(() => window.__sculpt.present.leave());
-    await page.waitForFunction(() => !document.body.classList.contains('presenting'), null, { timeout: 5000 });
+    // --- leaving Stage to Sculpt: the digits are tools again --------------------------------
+    await page.evaluate(() => window.__sculpt.stage.leave());
+    await page.waitForFunction(() => !document.body.classList.contains('stageActive'), null, { timeout: 5000 });
     const tool2 = await page.evaluate(() => window.__sculpt.input.currentToolIndex());
     await page.keyboard.press('3');
     t.ok((await page.evaluate(() => window.__sculpt.input.currentToolIndex())) !== tool2, 'back in Sculpt the digit 3 picks a tool');

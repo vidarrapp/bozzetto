@@ -62,7 +62,7 @@ export interface Workspace {
    * What the steps of the path do from here, for the steps the shell does not
    * decide: it makes every step to a hosted workspace a `go`, and this
    * replaces or adds to those (Armature's Sculpt step sends and changes page,
-   * Paint and Present are not reachable from there, with the reason).
+   * Paint and Stage are not reachable from there, with the reason).
    */
   path(): Partial<Record<WorkspaceId, PathStep>>;
   /**
@@ -73,7 +73,7 @@ export interface Workspace {
   panels: { left: SidePanel[]; right: SidePanel[] };
   /** The title strip's readout. */
   readout(): Readout;
-  /** The details overlay's lines; null leaves it as it is (Present shows none). */
+  /** The details overlay's lines; null leaves it as it is (Stage shows none). */
   details(): DetailLine[] | null;
   /** Undo and Redo, the edge column's buttons. */
   history: HistoryHooks;
@@ -275,7 +275,7 @@ export class Studio {
     next.enter(from.id);
     this.front = next;
     this.silence(from, next);
-    // Idempotent where the workspace has done it itself in its own order (Sculpt's Present).
+    // Idempotent where the workspace has done it itself in its own order (Sculpt's Stage).
     this.panels?.go(to);
     this.refresh();
     return true;

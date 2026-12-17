@@ -116,7 +116,7 @@ and **View › Asset library**.
 - **Tabs** across the top: the four kinds. All four are always there, so
   assets can be browsed and tidied from any workspace. Where an asset cannot
   be seen (a light rig while sculpting), using it still works and the window
-  says "Shows in Present".
+  says "Shows in Stage".
 - **Where from:** Bozzetto, Mine, Community, as three buttons under the tabs.
   The search field searches the one that is showing.
 - **Each asset is a tile:** a picture, its name, and a small mark if it is in

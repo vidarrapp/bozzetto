@@ -2,10 +2,10 @@
 // the active object's Surface (Albedo, Roughness, Metalness) and the Display
 // (Mode and its matcap, Smooth shading, Wireframe, Wire opacity), both moved
 // out of the Model and Render panels. In Armature it is the right edge's first
-// tab, and in the public viewer it stands before Lighting. A Present has
+// tab, and in the public viewer it stands before Lighting. A Stage has
 // Display at the top of its Render tab (owner, 2026-12-04), and keeps the
 // Material tab there too: its Surface alone, before Render, its open state
-// shut to the Present record.
+// shut to the Stage record.
 // Each gets (page, base, t).
 import { openArmature, openSculpt } from './lib.mjs';
 
@@ -146,26 +146,26 @@ export const suites = {
       return window.__sculpt.library.materialFor(window.__sculpt.session.getMesh()).roughness;
     });
     t.near(rough, 0.8, 1e-6, 'the Roughness slider changes the active object\'s roughness');
-    // Present drops the Material tab (owner, 2026-12-13): the panel is gone entirely. Its Display section
+    // Stage drops the Material tab (owner, 2026-12-13): the panel is gone entirely. Its Display section
     // stands at the top of Render, working as it does here.
-    t.ok(await isOpen(page, 'panel--material'), 'the Material panel is open going into Present');
-    await page.evaluate(() => window.__sculpt.present.enter());
+    t.ok(await isOpen(page, 'panel--material'), 'the Material panel is open going into Stage');
+    await page.evaluate(() => window.__sculpt.stage.enter());
     await settle(page, 300);
     const put = await page.evaluate(() => {
       const el = document.querySelector('.panel--material');
       return { open: !el.classList.contains('panel--collapsed'), tab: el.querySelector('.panel__handle').getClientRects().length > 0, seen: getComputedStyle(el).visibility !== 'hidden' };
     });
-    t.ok(!put.open && !put.tab && !put.seen, `in Present the Material panel is dropped: its body and its tab are away (${JSON.stringify(put)})`);
+    t.ok(!put.open && !put.tab && !put.seen, `in Stage the Material panel is dropped: its body and its tab are away (${JSON.stringify(put)})`);
     if (!(await isOpen(page, 'panel--render'))) await tab(page, 'panel--render');
-    const inPresent = await sectionsOf(page, 'panel--render');
-    t.eq(Object.keys(inPresent)[0], 'Display', 'Render starts with the Display section there');
-    t.eq((inPresent.Display ?? []).slice(0, 2).join(), 'Shadows,Mode', 'which starts with the Shadows master, then Mode');
-    t.ok(['Smooth shading', 'Wireframe', 'Wire opacity'].every((l) => (inPresent.Display ?? []).includes(l)), `and has Smooth shading, Wireframe and Wire opacity (${(inPresent.Display ?? []).join(', ')})`);
+    const inStage = await sectionsOf(page, 'panel--render');
+    t.eq(Object.keys(inStage)[0], 'Display', 'Render starts with the Display section there');
+    t.eq((inStage.Display ?? []).slice(0, 2).join(), 'Shadows,Mode', 'which starts with the Shadows master, then Mode');
+    t.ok(['Smooth shading', 'Wireframe', 'Wire opacity'].every((l) => (inStage.Display ?? []).includes(l)), `and has Smooth shading, Wireframe and Wire opacity (${(inStage.Display ?? []).join(', ')})`);
     await page.click('.panel--render .checkbox:has-text("Wireframe")');
     t.eq(await page.evaluate(() => window.__bozzetto.isWireframe()), true, 'the Wireframe switch works from Render');
     await page.click('.panel--render .checkbox:has-text("Wireframe")');
     t.eq(await page.evaluate(() => window.__bozzetto.isWireframe()), false, 'and off again');
-    await page.evaluate(() => window.__sculpt.present.leave());
+    await page.evaluate(() => window.__sculpt.stage.leave());
     await settle(page, 300);
     const backIn = await sectionsOf(page, 'panel--material');
     t.ok((await isOpen(page, 'panel--material')) && Object.keys(backIn).join(',') === 'Surface,Display' && !backIn.Display.includes('Shadows'), `back in Sculpt the Material panel is open again with Surface and Display, and no Shadows row (${JSON.stringify(Object.keys(backIn))})`);
@@ -331,9 +331,9 @@ export const suites = {
     );
   },
 
-  // Present's workspace: the Material tab after Frames and Project; the look tabs
+  // Stage's workspace: the Material tab after Frames and Project; the look tabs
   // have no Material section. And the public viewer keeps Mode in its Material tab.
-  async materialPresent(page, base, t) {
+  async materialStage(page, base, t) {
     const errors = [];
     page.on('pageerror', (e) => errors.push(String(e)));
     await page.goto(`${base}/create/`, { waitUntil: 'domcontentloaded' });
@@ -344,9 +344,9 @@ export const suites = {
     await page.waitForFunction(() => document.querySelector('.panel--frames .bz-rowline .bz-val')?.textContent === '3' && !!window.__bozzetto?.pipeline, null, { timeout: 90_000 });
     await settle(page, 400);
     const row = await tabs(page);
-    t.eq(row.filter((x) => x.side === 'left').map((x) => x.name).join(','), 'Scene,Camera,Frames,Project', 'Present has Scene, Camera, Frames and Project on the left');
+    t.eq(row.filter((x) => x.side === 'left').map((x) => x.name).join(','), 'Scene,Camera,Frames,Project', 'Stage has Scene, Camera, Frames and Project on the left');
     t.eq(row.filter((x) => x.side === 'right').map((x) => x.name).join(','), 'Light,Render,Output', 'and Light, Render and Output on the right');
-    // Material is dropped from Present (owner, 2026-12-13); its Display section is Render's.
+    // Material is dropped from Stage (owner, 2026-12-13); its Display section is Render's.
     await tab(page, 'panel--render');
     const render = await sectionsOf(page, 'panel--render');
     t.eq(Object.keys(render).join(','), 'Display,Tone,Ambient occlusion', 'Render has Display, Tone and Ambient occlusion');
@@ -396,7 +396,7 @@ export const suites = {
     await settle(page, 400);
     const again = await tabs(page);
     t.eq(again.map((x) => `${x.side}:${x.name}`).join(','), 'left:Scene,left:Camera,left:Frames,left:Project,right:Light,right:Render,right:Output', 'after the view is rebuilt for a new frame the seven tabs are still there (Material dropped, Frames/Project left, owner 2026-12-13)');
-    t.eq(await page.evaluate(() => document.querySelectorAll('.panel--material').length), 0, 'Material is dropped from the present view (owner 2026-12-13)');
+    t.eq(await page.evaluate(() => document.querySelectorAll('.panel--material').length), 0, 'Material is dropped from the Stage view (owner 2026-12-13)');
     t.ok(!errors.length, `no page errors (${errors.join(' | ')})`);
 
     // The public viewer: Material and Lighting at the right, nothing at the left, and Mode in Material.

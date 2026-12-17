@@ -4,15 +4,15 @@ import { followPanelOpacity } from '../ui/appearance';
 import { installSliderBubble } from '../ui/sliderBubble';
 import { installSliderScrub } from '../ui/sliderScrub';
 import { checkSignIn, roleOf, type SignIn } from '../admin/api';
-import { mountWorkspace } from '../present/workspace';
+import { mountWorkspace } from '../stage/workspace';
 import { ensureDeviceChoice } from '../ui/deviceChoice';
 
 /**
- * `/create/` (the gallery's Create > Create timelapse): the Present
+ * `/create/` (the gallery's Create > Create timelapse): the Stage
  * workspace with no project yet, opened on its Frames tab, empty. Drop a
  * sculpt sequence there, set up the look in the real viewer, and keep it.
  * Frames are converted in the browser and held in memory; nothing is
- * uploaded until Save (present/workspace.ts has the rest).
+ * uploaded until Save (stage/workspace.ts has the rest).
  *
  * For a guest it is backend-free: nothing is uploaded, saved, or gated;
  * the reel's GIF and MP4 are what it makes, and Sign in (with accounts on)
@@ -22,7 +22,7 @@ import { ensureDeviceChoice } from '../ui/deviceChoice';
  * its title, mode and fps, the frames uploaded, the stages and the look as
  * its data, and a 4:5 picture - and opens My projects, where it is viewed
  * and shared. Who may use the page is as it was: anyone. The owner's
- * frame editor is the same workspace, at /?tl=<id>&present=1&tab=frames.
+ * frame editor is the same workspace, at /?tl=<id>&stage=1&tab=frames.
  */
 
 /** Where a save goes for this sign-in, or null for a guest (suspended or expired: a guest's page). */

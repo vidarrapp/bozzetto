@@ -84,7 +84,7 @@ export const SHELL_LAYOUT_EVENT = 'bozzetto:shell-layout';
 
 /** The tabs, left to right on each side: the panel's variant class gives its place. */
 // The workspace has Scene, Camera, Frames and Project at the left, and Light, Render and Output at the right.
-// Sculpt's Present has Scene and Camera at the left, and Light, Render and Output at the right. The public
+// Sculpt's Stage has Scene and Camera at the left, and Light, Render and Output at the right. The public
 // viewer has Lighting at the right, where it follows Material.
 const LEFT_ORDER = ['panel--scene', 'panel--model', 'panel--layers', 'panel--armature', 'panel--camera', 'panel--frames', 'panel--project', 'panel--lighting'];
 const RIGHT_ORDER = ['panel--sculpt', 'panel--material', 'panel--reference', 'panel--lighting', 'panel--render', 'panel--output'];
@@ -94,7 +94,7 @@ function tabsOf(order: string[], side: 'left' | 'right'): HTMLElement[] {
   for (const cls of order) {
     const edge = side === 'left' ? '.panel--left' : '.panel:not(.panel--left)';
     const handle = document.querySelector<HTMLElement>(`${edge}.${cls} > .panel__handle`);
-    // A tab that is not shown (display none: Present puts some away) takes no place in the row.
+    // A tab that is not shown (display none: Stage puts some away) takes no place in the row.
     if (handle && handle.getClientRects().length > 0) out.push(handle);
   }
   return out;
@@ -146,11 +146,11 @@ function setLimits(): void {
   const vh = window.innerHeight;
   const vw = window.innerWidth;
   const panelW = Math.min(PANEL_WIDTH, vw);
-  // What stands at the foot of the screen: the tool bar, or in Present the turntable bar,
-  // or on the owner's Present of a published project, and in the public viewer, its transport.
+  // What stands at the foot of the screen: the tool bar, or in Stage the turntable bar,
+  // or on the owner's Stage of a published project, and in the public viewer, its transport.
   const body = document.body.classList;
   const bar = document.querySelector<HTMLElement>(
-    body.contains('bz-frames') || body.contains('bz-viewer') ? '.transport--shell' : body.contains('presenting') ? '.present-bar' : '.sculpt-toolbar__brushes',
+    body.contains('bz-frames') || body.contains('bz-viewer') ? '.transport--shell' : body.contains('stageActive') ? '.stage-bar' : '.sculpt-toolbar__brushes',
   );
   const barBox = bar && bar.getClientRects().length > 0 ? bar.getBoundingClientRect() : null;
   const edge = document.querySelector<HTMLElement>('.bz-edge');
@@ -186,7 +186,7 @@ export function startShellLayout(): () => void {
   const watched = new Set<Element>();
   const ro = new ResizeObserver(soon);
   const watch = (): void => {
-    const now = document.querySelectorAll('.panel > .panel__handle, .bz-edge, .sculpt-toolbar__brushes, .present-bar, .transport--shell');
+    const now = document.querySelectorAll('.panel > .panel__handle, .bz-edge, .sculpt-toolbar__brushes, .stage-bar, .transport--shell');
     for (const e of now) {
       if (watched.has(e)) continue;
       watched.add(e);

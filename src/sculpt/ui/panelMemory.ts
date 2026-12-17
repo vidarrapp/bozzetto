@@ -1,6 +1,6 @@
 /**
  * Which panel was open on each side, kept per workspace (Armature, Sculpt,
- * Paint, Present: WorkspacePanels, built by the shell), so a visit starts as
+ * Paint, Stage: WorkspacePanels, built by the shell), so a visit starts as
  * the last one ended.
  *
  * The panels announce themselves on 'bozzetto:panel-open' and
@@ -22,7 +22,7 @@ const SIDES: Record<string, 'left' | 'right'> = {
   material: 'right',
   reference: 'right',
   sculpt: 'right',
-  // Present's own (Sculpt's page builds them; Armature's has none).
+  // Stage's own (Sculpt's page builds them; Armature's has none).
   lighting: 'left',
   camera: 'left',
   render: 'right',
@@ -70,7 +70,7 @@ const ROOT: Record<string, string> = {
   render: '.panel--render',
   output: '.panel--output',
   frames: '.panel--frames',
-  // The owner's Present of a published project (present/): its two own tabs.
+  // The owner's Stage of a published project (stage/): its two own tabs.
   project: '.panel--project',
 };
 
@@ -82,15 +82,15 @@ export function panelIsOpen(id: string): boolean {
 
 // --- The workspaces of the Sculpt page --------------------------------------------
 
-export type WorkspaceKey = 'armature' | 'sculpt' | 'paint' | 'present';
+export type WorkspaceKey = 'armature' | 'sculpt' | 'paint' | 'stage';
 
 /** The panels each workspace has: what a stored list may name for it. */
 const OF: Record<WorkspaceKey, string[]> = {
   armature: ['armature', 'material', 'reference'],
   sculpt: ['scene', 'model', 'layers', 'sculpt', 'material', 'reference'],
   paint: ['scene', 'layers', 'sculpt', 'material', 'reference'],
-  // Reference and Material are put away in Present: a record from before that named them is not opened.
-  present: ['scene', 'camera', 'lighting', 'render', 'output'],
+  // Reference and Material are put away in Stage: a record from before that named them is not opened.
+  stage: ['scene', 'camera', 'lighting', 'render', 'output'],
 };
 
 /** What a workspace opens the first time (Sculpt as it always began: nothing). */
@@ -98,11 +98,11 @@ const FIRST_VISIT: Record<WorkspaceKey, string[]> = {
   armature: [],
   sculpt: [],
   paint: ['layers', 'sculpt'],
-  present: ['render'],
+  stage: ['render'],
 };
 
 /**
- * Sculpt, Paint and Present each remember their own panels, one a side,
+ * Sculpt, Paint and Stage each remember their own panels, one a side,
  * kept on the device like the other modes'. `go` puts the one you leave
  * away (its record stays as it stood) and opens what the one you enter last
  * had. Nothing else in the switch opens or closes a panel; what the panels

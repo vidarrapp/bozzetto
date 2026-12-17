@@ -9,7 +9,7 @@
  * button is red with a white label, Cancel has the focus, and Enter never
  * confirms. This replaces the browser's own question box, which the installed app
  * draws badly and Pencil cannot reach well. The one native question left is
- * the leave prompt of beforeunload (present/workspace.ts): browsers allow
+ * the leave prompt of beforeunload (stage/workspace.ts): browsers allow
  * nothing else there.
  *
  * The page stands down while it is up (`has-modal`: the hotkeys and Tab).

@@ -27,7 +27,7 @@ export const CAVITY_RADIUS_MIN = 2;
 export const CAVITY_RADIUS_MAX = 12;
 
 /**
- * The attribute on a row another panel put into the Display section, straight under its heading (Present's Render
+ * The attribute on a row another panel put into the Display section, straight under its heading (Stage's Render
  * puts the Shadows master there): MaterialControls keeps such a row across its own rebuilds, and whoever put it
  * there takes it out.
  */
@@ -192,7 +192,7 @@ export function checkbox(
  * it the matcap gallery or, over a published model, its colour source and
  * albedo, roughness and metalness), Smooth shading, Wireframe and Wire
  * opacity. One builder for the places that show it: the Material panel of the
- * public viewer and of the workspaces, and the Render panel of a Present,
+ * public viewer and of the workspaces, and the Render panel of a Stage,
  * which is handed the section (lookPanels' displayControls). It owns its
  * section, built again by rebuild(), and its pickers, kept across rebuilds:
  * a picker's own drag echoes back through a look restore, and disposing it
@@ -218,8 +218,8 @@ export class MaterialControls {
   /** The cavity strength to come back to after it was switched off (zero is its "off"). */
   private cavityStrength: number = DEFAULT_CAVITY.strength;
 
-  /** Present opens or closes over the sculpt: the choices are read again (the Colour choice is there in every workspace). */
-  private readonly onPresent = (): void => {
+  /** Stage opens or closes over the sculpt: the choices are read again (the Colour choice is there in every workspace). */
+  private readonly onStage = (): void => {
     if (this.options && this.root.isConnected) this.rebuildOptions();
   };
 
@@ -239,7 +239,7 @@ export class MaterialControls {
     const h = document.createElement('h3');
     h.textContent = opts.heading ?? 'Material';
     this.root.appendChild(h);
-    window.addEventListener('bozzetto:present', this.onPresent);
+    window.addEventListener('bozzetto:stage', this.onStage);
   }
 
   /** Build the controls again from the viewer's live state. */
@@ -365,7 +365,7 @@ export class MaterialControls {
   }
 
   dispose(): void {
-    window.removeEventListener('bozzetto:present', this.onPresent);
+    window.removeEventListener('bozzetto:stage', this.onStage);
     this.albedoPicker?.dispose();
     this.mcPicker?.dispose();
     this.root.remove();
@@ -379,7 +379,7 @@ export class MaterialControls {
     const state = mats.getMaterialState();
 
     if (this.viewer.getMaterial() === 'lit' && this.colour && this.colourOffered) {
-      // A sculpt, in Sculpt, Paint and Present alike: which of the two factors
+      // A sculpt, in Sculpt, Paint and Stage alike: which of the two factors
       // the shader uses. The albedo itself stays per object, in the Surface
       // section; nothing about the paint or the material is changed here.
       const source = selectEl(

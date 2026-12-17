@@ -128,6 +128,14 @@ export const suites = {
     t.ok(row.disabled && row.hint === 'Nothing opened yet', 'and the row is greyed out again');
     await page.keyboard.press('Escape');
 
+    // Projects kept before the workspace rename still appear under Stage.
+    await page.evaluate((k) => localStorage.setItem(k, JSON.stringify([{ id: 'tl-demo', kind: 'present', name: 'Study', place: 'Projects', at: Date.now() }])), KEY);
+    await fileRow(page);
+    await page.click('.file-menu--file .file-menu__item--sub');
+    t.ok((await subRows(page)).some((r) => r.startsWith('Study [Stage · Projects')), 'a saved project keeps its Stage shortcut');
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+
     // A phone: the second list takes the menu's place, with Back on top.
     await page.evaluate((k) => localStorage.setItem(k, JSON.stringify([{ id: 'arm-1', kind: 'armature', name: 'Old figure', place: 'Projects', at: Date.now() - 60_000 * 5 }])), KEY);
     await page.setViewportSize({ width: 390, height: 844 });

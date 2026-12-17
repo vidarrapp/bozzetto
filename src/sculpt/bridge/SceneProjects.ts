@@ -40,7 +40,7 @@ export interface SceneUpload {
   /** The routes that project is on: 'admin' for the owner tools' (SceneLink.scope). */
   scope?: 'admin';
   /**
-   * A save from Present mode: the view and the look as the project's
+   * A save from Stage mode: the view and the look as the project's
    * manifest blocks (GallerySave.presentationPatch), written once the file
    * is in. The file carries its own look either way.
    */

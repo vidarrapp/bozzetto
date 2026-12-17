@@ -74,7 +74,7 @@ export const suites = {
       });
     }
     t.ok(hits.length === 0, `src asks nothing with confirm(, alert( or prompt( (${hits.join(' | ') || 'none'})`);
-    t.eq(beforeUnload.join(','), 'present/workspace.ts', 'beforeunload is the one native question left, in Present: browsers allow nothing else there');
+    t.eq(beforeUnload.join(','), 'stage/workspace.ts', 'beforeunload is the one native question left, in Stage: browsers allow nothing else there');
   },
 
   async askWindow(page, base, t) {

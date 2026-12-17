@@ -140,15 +140,15 @@ async function keysEverywhere(page, t) {
       await page.evaluate((w) => window.__sculpt.studio.go(w), to);
       await page.waitForFunction((n) => document.querySelector('.bz-ws__step[aria-current="step"]')?.textContent === n, name, { timeout: 90_000 });
       if (to === 'armature') await page.waitForFunction(() => !!window.__armature && !window.__armature.isSuspended(), null, { timeout: 90_000 });
-      if (to === 'present') await page.waitForFunction(() => document.body.classList.contains('presenting'), null, { timeout: 8000 });
+      if (to === 'stage') await page.waitForFunction(() => document.body.classList.contains('stageActive'), null, { timeout: 8000 });
       await page.waitForTimeout(300);
     };
     await page.keyboard.press('h');
-    for (const [to, name] of [['sculpt', 'Sculpt'], ['paint', 'Paint'], ['armature', 'Armature'], ['present', 'Present']]) {
+    for (const [to, name] of [['sculpt', 'Sculpt'], ['paint', 'Paint'], ['armature', 'Armature'], ['stage', 'Stage']]) {
       if (to !== 'sculpt') await go(to, name);
       const g = await guide();
       t.ok(g.rows.includes('P: Perspective / orthographic') && g.rows.includes('Shift+P: Frame meter'), `${name}'s guide lists P for the projection and Shift+P for the frame meter`);
-      if (to === 'present') await page.screenshot({ path: `${SHOTS}/guide-present.png` });
+      if (to === 'stage') await page.screenshot({ path: `${SHOTS}/guide-stage.png` });
       await page.keyboard.press('h'); // closed, so the key does not land in it
       await page.mouse.move(600, 420);
       await page.keyboard.press('p');
@@ -634,9 +634,9 @@ export const suites = {
     await waitOrtho(false);
     t.ok(Math.abs((await fovNow()) - persFov) < 1e-9, 'a look from before has no projection and loads perspective');
 
-    // --- Present: the Camera tab's switch and the P key agree both ways ---
-    await page.evaluate(() => window.__sculpt.present.enter());
-    await page.waitForFunction(() => document.body.classList.contains('presenting'), null, { timeout: 8000 });
+    // --- Stage: the Camera tab's switch and the P key agree both ways ---
+    await page.evaluate(() => window.__sculpt.stage.enter());
+    await page.waitForFunction(() => document.body.classList.contains('stageActive'), null, { timeout: 8000 });
     await tapTab(page, 'panel--camera');
     await page.waitForSelector('.panel--camera select[aria-label="Projection"]', { timeout: 10_000 });
     const panel = () =>
@@ -660,7 +660,7 @@ export const suites = {
     await page.waitForFunction(() => document.querySelector('.bz-readout__lens')?.textContent === 'Orthographic', null, { timeout: 30_000, polling: 250 }).catch(() => {});
     ps = await panel();
     t.ok(ps.lensOff && ps.lensDim && ps.readout === 'Orthographic', `the tab's switch makes it orthographic: the lens row is greyed and the strip reads "${ps.readout}"`);
-    await page.screenshot({ path: `${SHOTS}/present-camera-projection.png` });
+    await page.screenshot({ path: `${SHOTS}/stage-camera-projection.png` });
     await page.mouse.move(640, 420);
     await page.keyboard.press('p');
     await waitOrtho(false);
@@ -677,7 +677,7 @@ export const suites = {
     await page.selectOption('.panel--camera select[aria-label="Projection"]', 'perspective');
     await page.selectOption('.panel--camera select[aria-label="Projection"]', 'orthographic');
     await page.waitForTimeout(1500);
-    await page.evaluate(() => window.__sculpt.present.leave());
+    await page.evaluate(() => window.__sculpt.stage.leave());
     await page.reload();
     await page.waitForFunction(() => !!window.__sculpt?.viewer && !document.getElementById('overlay'), null, { timeout: 90_000 });
     await page.waitForFunction(() => window.__sculpt.viewer.isOrthographic(), null, { timeout: 30_000, polling: 250 }).then(

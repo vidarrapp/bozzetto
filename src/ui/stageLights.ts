@@ -1,15 +1,15 @@
 import type { AnyLightId } from '../viewer/Lighting';
 
 /**
- * Which light Present is on: the one hold-L moves, the one the Lighting tab shows the rows of, the one drawn as picked,
+ * Which light Stage is on: the one hold-L moves, the one the Lighting tab shows the rows of, the one drawn as picked,
  * and the one the Scene tab marks. One place holds it, so the keys 1 to 5, a tap on a Scene row, a tap on a lamp in the
  * view and the status line all agree. Whoever picks calls setPickedLight (the Sculpt page goes through
- * PresentMode.pickLight, which says it on the status line and shows the markers first); whoever follows listens for
+ * StageMode.pickLight, which says it on the status line and shows the markers first); whoever follows listens for
  * LIGHT_PICK_EVENT ({ id }) and reads pickedLight().
  */
 
 /** The pick changed: detail { id }. */
-export const LIGHT_PICK_EVENT = 'bozzetto:present-light';
+export const LIGHT_PICK_EVENT = 'bozzetto:stage-light';
 /** The list of lights, or one's switch, changed (a spot made or taken out, a light turned on or off). */
 export const LIGHTS_CHANGED_EVENT = 'bozzetto:lights-changed';
 

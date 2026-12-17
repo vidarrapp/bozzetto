@@ -1,7 +1,7 @@
 import { DEFAULT_CAVITY, type Viewer, type LookState, type ToneMappingId } from '../viewer/Viewer';
 import { buildBackgroundGround } from './backgroundGround';
 import { EnvironmentLightHost } from './environmentLight';
-import { LIGHT_NAMES, LIGHT_PICK_EVENT, LIGHTS_CHANGED_EVENT, isSpotId, settlePick } from './presentLights';
+import { LIGHT_NAMES, LIGHT_PICK_EVENT, LIGHTS_CHANGED_EVENT, isSpotId, settlePick } from './stageLights';
 import { PRESETS, presetRig, SPOT_LIMITS, type AnyLightId, type Lighting, type LightId, type Point3, type RigValues, type SpotId, type SpotStateView } from '../viewer/Lighting';
 import { div, labelRow, selectEl } from './dom';
 import { colorPicker, type ColorPickerHandle } from './ColorPicker';
@@ -36,13 +36,13 @@ import { RIGS_CHANGED_EVENT, myRigs } from './rigLibrary';
  *   Render    tone mapping, ambient occlusion, background and ground, and
  *             Reset look at the foot
  *
- * They are Present's (at the left, after the workspace's own tabs are put
+ * They are Stage's (at the left, after the workspace's own tabs are put
  * away), and the public viewer and review mode have the Lighting tab alone,
  * at the right. Sculpt and Armature have none of them: the key light is moved
  * with the L key or View > Move light, and the cavity is on the Material tab.
- * Sculpt builds them for its Present, where they show.
+ * Sculpt builds them for its Stage, where they show.
  *
- * A Present (`oneLight`) words two of them its own way (owner, 2026-12-04).
+ * A Stage (`oneLight`) words two of them its own way (owner, 2026-12-04).
  * Lighting is the picked light's properties: the Rig section, then that
  * light's rows under its name, and neither the Shadows master nor the
  * Environment light, which are Render's and the Scene tab's there. Render
@@ -58,7 +58,7 @@ import { RIGS_CHANGED_EVENT, myRigs } from './rigLibrary';
 
 export interface LookPanelsOptions {
   /**
-   * Where the panels are built. 'sculpt': Sculpt's Present, where Reset look
+   * Where the panels are built. 'sculpt': Sculpt's Stage, where Reset look
    * asks the mode (which owns the defaults and the stored record) and the
    * floor offset is the Scene panel's. 'viewer': everywhere else, where the
    * look it opened with comes back.
@@ -67,13 +67,13 @@ export interface LookPanelsOptions {
   side: PanelSide;
   tabs: Array<'lighting' | 'camera' | 'render'>;
   /**
-   * Per-tab side override: a tab listed here is built on that side instead of `side`. Present uses it to put
+   * Per-tab side override: a tab listed here is built on that side instead of `side`. Stage uses it to put
    * Lighting (Light) and Render at the right while Camera stays at the left (owner, 2026-12-13).
    */
   sides?: Partial<Record<'lighting' | 'camera' | 'render', PanelSide>>;
-  /** The Lighting panel's tab and heading; Present renames it "Light" (owner, 2026-12-13). Default "Lighting". */
+  /** The Lighting panel's tab and heading; Stage renames it "Light" (owner, 2026-12-13). Default "Lighting". */
   lightTitle?: string;
-  /** Drop the Rig section (and its Rotate rig) from the Lighting panel. Present's Light panel has no Rig (owner, 2026-12-13). */
+  /** Drop the Rig section (and its Rotate rig) from the Lighting panel. Stage's Light panel has no Rig (owner, 2026-12-13). */
   hideRig?: boolean;
   /** The look Reset look goes back to; the viewer's as it stands when this is left out. */
   openedLook?: LookState;
@@ -88,13 +88,13 @@ export interface LookPanelsOptions {
    */
   onBrowseRigs?: () => void;
   /**
-   * Present's Lighting tab: the rows of the picked light only (presentLights has the pick, the Scene tab and the keys
+   * Stage's Lighting tab: the rows of the picked light only (stageLights has the pick, the Scene tab and the keys
    * set it), with no Add spot light (the Scene tab's Create makes spots). Off, as in the public viewer, every light's
    * rows follow one another and Add spot light is there.
    */
   oneLight?: boolean;
   /**
-   * Present's Render tab starts with the Display section (mode, matcap, colour, shading, wireframe: ui/Panel's
+   * Stage's Render tab starts with the Display section (mode, matcap, colour, shading, wireframe: ui/Panel's
    * MaterialControls): the page owns it and gives its element here, asked for each time the tab builds, and it
    * stands at the top, above Tone. Null: the page has none to give now.
    */
@@ -160,8 +160,8 @@ abstract class LookPanel extends SidePanel {
   private readonly onControlsRefresh = (): void => {
     if (!this.isCollapsed() && this.built) this.sync();
   };
-  /** Sculpt's Present ended: what it showed goes away with it. */
-  private readonly onPresent = (e: Event): void => {
+  /** Sculpt's Stage ended: what it showed goes away with it. */
+  private readonly onStage = (e: Event): void => {
     if (this.shared.opts.owner === 'sculpt' && !(e as CustomEvent<{ active?: boolean }>).detail?.active) this.setCollapsed(true);
   };
 
@@ -179,7 +179,7 @@ abstract class LookPanel extends SidePanel {
     };
     window.addEventListener('bozzetto:look-restored', this.onLookRestored);
     window.addEventListener(CONTROLS_REFRESH_EVENT, this.onControlsRefresh);
-    window.addEventListener('bozzetto:present', this.onPresent);
+    window.addEventListener('bozzetto:stage', this.onStage);
   }
 
   /** Build the sections from the viewer's live state. */
@@ -208,7 +208,7 @@ abstract class LookPanel extends SidePanel {
   override dispose(): void {
     window.removeEventListener('bozzetto:look-restored', this.onLookRestored);
     window.removeEventListener(CONTROLS_REFRESH_EVENT, this.onControlsRefresh);
-    window.removeEventListener('bozzetto:present', this.onPresent);
+    window.removeEventListener('bozzetto:stage', this.onStage);
     this.closePopovers();
     super.dispose();
   }
@@ -223,14 +223,14 @@ const CUSTOM = 'custom';
 
 class LightingPanel extends LookPanel {
   private rigSelect?: HTMLSelectElement;
-  /** The Environment light section, where the tab has it (a Present has it in its Scene tab). */
+  /** The Environment light section, where the tab has it (a Stage has it in its Scene tab). */
   private readonly env: EnvironmentLightHost | null;
   private shadowsCheckbox?: HTMLInputElement;
   private lightControls?: HTMLDivElement;
   private readonly onRigs = (): void => {
     if (!this.isCollapsed()) this.rebuild();
   };
-  /** Present: another light was picked, so the panel shows its rows under its name. */
+  /** Stage: another light was picked, so the panel shows its rows under its name. */
   private readonly onPick = (): void => {
     if (this.shared.opts.oneLight && !this.isCollapsed()) this.rebuild();
   };
@@ -238,7 +238,7 @@ class LightingPanel extends LookPanel {
   private readonly onLights = (): void => {
     if (!this.isCollapsed() && this.lightControls?.isConnected) this.rebuildLightControls();
   };
-  /** The section under the rig's rows that holds the picked light's own (Present). */
+  /** The section under the rig's rows that holds the picked light's own (Stage). */
   private pickedSection?: HTMLElement;
 
   constructor(shared: Shared) {
@@ -261,7 +261,7 @@ class LightingPanel extends LookPanel {
     if (!this.shared.opts.hideRig) this.buildRig(body);
     this.lightControls = div('light-controls');
     if (this.shared.opts.oneLight) {
-      // Present: what applies to the whole rig is above, and the picked light's own rows are the rest of the tab,
+      // Stage: what applies to the whole rig is above, and the picked light's own rows are the rest of the tab,
       // under its name. The other lights are the Scene tab's to list; the Shadows master is Render's and the
       // Environment light the Scene tab's.
       const lighting = this.viewer.lighting;
@@ -465,7 +465,7 @@ class LightingPanel extends LookPanel {
       }
       into.appendChild(box);
     }
-    // Present has none: the Scene tab's Create makes the spots.
+    // Stage has none: the Scene tab's Create makes the spots.
     if (!only && lighting.canAddSpot()) {
       const add = button('Add spot light', () => {
         const id = lighting.addSpot();
@@ -685,7 +685,7 @@ class RenderPanel extends LookPanel {
     this.buildDisplay(body);
     this.buildTone(body);
     this.buildAO(body);
-    // Present has the section in its Scene tab (ui/backgroundGround).
+    // Stage has the section in its Scene tab (ui/backgroundGround).
     if (!this.shared.opts.oneLight) this.buildBackground(body);
     if (devMode()) this.buildDeveloper(body);
     const foot = div('panel__foot');
@@ -696,7 +696,7 @@ class RenderPanel extends LookPanel {
   }
 
   /**
-   * A Present's Render starts with Display: the page's own section (displayControls), put here for as long as the tab
+   * A Stage's Render starts with Display: the page's own section (displayControls), put here for as long as the tab
    * shows it, with the Shadows master as its first row (the Lighting tab has it in the public viewer; View > Shadows
    * and shift+s set the same switch, and sync reads it again). The row is a guest in the page's section: the section
    * keeps it across its own rebuilds (MaterialControls), and each build here replaces the one before.
@@ -766,7 +766,7 @@ class RenderPanel extends LookPanel {
 
   /**
    * The AO model the viewer is on: GTAO when it is enabled; else the cavity
-   * when that has a strength (Sculpt's Present, where the Material tab sets
+   * when that has a strength (Sculpt's Stage, where the Material tab sets
    * it); else off.
    */
   private aoModeOfLook(): string {

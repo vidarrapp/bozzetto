@@ -9,7 +9,7 @@ import type { Viewer } from '../viewer/Viewer';
  * stepping is keyboard-only (installShortcuts). Owns viewer.onFrame,
  * onPlayStateChange, onBufferChange and onBufferingChange.
  *
- * With `shell` it is the bar of the owner's Present page (shell.css): the
+ * With `shell` it is the bar of the owner's Stage page (shell.css): the
  * line with the played part in orange, a tick at each stage, the frame
  * counter; the stage's words go to the title strip instead. The same
  * markup serves both, so there is one transport, not two.

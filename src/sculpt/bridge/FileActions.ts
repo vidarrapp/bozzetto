@@ -75,7 +75,7 @@ export interface FileActionHooks {
   /** A picture of the viewport, for a library card. */
   captureThumb(): Promise<Blob>;
   /**
-   * In Present mode, the view and the look as a project's manifest blocks,
+   * In Stage mode, the view and the look as a project's manifest blocks,
    * for Save to library to write beside the file; null otherwise.
    */
   presentation?(): Record<string, unknown> | null;

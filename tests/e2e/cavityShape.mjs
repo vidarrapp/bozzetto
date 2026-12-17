@@ -3,7 +3,7 @@
 // angles) but it does show on the edge of the nose and the side of the eye
 // ... it's more of an outline shader"). Each case builds its own geometry
 // in the page (the sculpt's mesh hidden), draws it with the cavity off and
-// on through the viewer's own still capture (the one Present's Save image
+// on through the viewer's own still capture (the one Stage's Save image
 // takes), and reads the pixels.
 //
 //   - a groove carved across a sphere darkens at three zooms by a similar

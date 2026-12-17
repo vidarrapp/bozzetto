@@ -34,7 +34,7 @@ export interface ManifestDefaults {
   lightingPreset: string;
   /**
    * The output grade the look was set under ("cinematic", "agx", ...),
-   * where a publish from Sculpt's Present mode stored one. Absent, the
+   * where a publish from Sculpt's Stage mode stored one. Absent, the
    * viewer's own default.
    */
   toneMapping?: string;

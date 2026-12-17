@@ -377,7 +377,7 @@ export const suites = {
   // release off it puts the colour back; and the drag opens no popover.
   async swatchPick(page, base, t) {
     await openForInput(page, base);
-    t.ok(await openPanel(page, 'Render'), "Sculpt: Present's Lighting tab opens");
+    t.ok(await openPanel(page, 'Render'), "Sculpt: Stage's Lighting tab opens");
     const sphere = await viewMiddle(page);
     // The key light, picked off the sphere it lights.
     const keyAt = await swatchOf(page, 'Light', 'Colour', '.light');
@@ -406,7 +406,7 @@ export const suites = {
     t.eq((await keyLight(page)).color, keyNow, 'a release over the panel cancels: the key light is as it was');
 
     // The background, a solid colour, picked off the sphere.
-    t.ok(await openPanel(page, 'Render tab'), "Present's Render tab opens");
+    t.ok(await openPanel(page, 'Render tab'), "Stage's Render tab opens");
     t.ok(await openPanel(page, 'Scene'), "and its Scene tab, which has the background");
     await page.evaluate(() => {
       const p = [...document.querySelectorAll('.panel')].find((el) => el.dataset.panel === 'Scene');
@@ -424,8 +424,8 @@ export const suites = {
     t.ok(nearFrame(bg, lit) && /^#[0-9a-f]{6}$/.test(bg), `and keeps it on the release (${bg})`);
 
     // The paint brush's swatch, on the same implementation: in the Paint workspace's Tool panel.
-    await page.evaluate(() => window.__sculpt.present.leave());
-    await page.waitForFunction(() => !document.body.classList.contains('presenting'), null, { timeout: 10_000 });
+    await page.evaluate(() => window.__sculpt.stage.leave());
+    await page.waitForFunction(() => !document.body.classList.contains('stageActive'), null, { timeout: 10_000 });
     await page.keyboard.press('Shift+3');
     await page.waitForFunction(() => document.body.classList.contains('paint-ws'), null, { timeout: 10_000 });
     t.ok(await openPanel(page, 'Tool'), 'the Tool panel opens on the Paint brush in the Paint workspace');
@@ -481,7 +481,7 @@ export const suites = {
   async pickerSize(page, base, t) {
     await page.setViewportSize({ width: 744, height: 1133 });
     await openForInput(page, base);
-    t.ok(await openPanel(page, 'Render'), "Present's Lighting tab opens on a 744 x 1133 view");
+    t.ok(await openPanel(page, 'Render'), "Stage's Lighting tab opens on a 744 x 1133 view");
     const keyAt = await swatchOf(page, 'Light', 'Colour', '.light');
     await page.mouse.click(...keyAt);
     const m = await page.evaluate(() => {

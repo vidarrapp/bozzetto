@@ -6,8 +6,8 @@ import { stageIndexAt, type Stage } from '../admin/projectEdit';
 import type { ProjectMode } from '../types/manifest';
 
 /**
- * The Project tab of the owner's Present page for a published frame
- * project (present/): what the editor's sidebar had as Settings, Stages
+ * The Project tab of the owner's Stage page for a published frame
+ * project (stage/): what the editor's sidebar had as Settings, Stages
  * and Save thumbnail, as a left-hand tab. It holds the working copy of
  * what is edited here (title, mode, visibility, frames a second, the stages)
  * and says when something changed; saving it is the page's one Save. Create

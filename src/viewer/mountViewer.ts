@@ -27,7 +27,7 @@ export interface MountOptions {
   /** The look panels to build, and where; none when left out. */
   look?: Omit<LookPanelsOptions, 'openedLook'>;
   /**
-   * The owner's Present page (present/): the Render panel headed Render,
+   * The owner's Stage page (stage/): the Render panel headed Render,
    * and the transport as the shell's bar. Both are this page's own parts
    * in another dress, not copies.
    */
@@ -42,7 +42,7 @@ export interface MountOptions {
   /**
    * The look Reset look in the Render panel goes back to, when the page
    * rebuilds the view and the one on screen is no longer the one it opened
-   * with (the Present workspace). Taken from the viewer as it boots otherwise.
+   * with (the Stage workspace). Taken from the viewer as it boots otherwise.
    */
   openedLook?: LookState;
   /** The viewer needs the preserved drawing buffer (Save image reads the canvas). */
@@ -78,7 +78,7 @@ export async function mountViewerParts(
   (window as unknown as { __bozzetto?: Viewer }).__bozzetto = viewer;
   viewer.onStatus = onStatus ?? null; // boot reports loading phases (env) through this
   await viewer.boot();
-  // The grade a presented look was published under (Sculpt's Present
+  // The grade a presented look was published under (Sculpt's Stage
   // mode); setToneMapping ignores anything that is not one.
   const grade = manifest.defaults.toneMapping;
   if (grade) viewer.setToneMapping(grade as ToneMappingId);

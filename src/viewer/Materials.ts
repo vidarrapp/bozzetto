@@ -142,14 +142,14 @@ export class Materials {
   private maskTintOn = false;
   /**
    * The mask tint's switch as a value (1 on, 0 off) the colour node multiplies the mask by,
-   * so turning the tint on or off is a uniform and not a different shader: Present puts it
+   * so turning the tint on or off is a uniform and not a different shader: Stage puts it
    * away and brings it back at every switch, and a rebuilt shader there was a stall each way.
    */
   private readonly maskTintU = uniform(0);
   /**
    * What a sculpt shows, as values the colour node mixes by: the albedo's share (0 under
    * 'paint') and the paint's (0 under 'albedo'), so the Colour choice is a value and not a
-   * different shader; and whether the poly group colours show (never in Present). A look that
+   * different shader; and whether the poly group colours show (never in Stage). A look that
    * comes back is the shader it was, with nothing to build.
    */
   private readonly albedoU = uniform(1);
@@ -240,22 +240,22 @@ export class Materials {
   }
 
   /**
-   * Sculpt's Present mode: the look's Plain colour shows on the sculpt too,
+   * Sculpt's Stage mode: the look's Plain colour shows on the sculpt too,
    * as the published model will show it. Otherwise the paint is the work
    * while sculpting, whatever the look says.
    */
-  private presenting = false;
+  private stageActive = false;
 
-  setPresenting(on: boolean): void {
-    if (on === this.presenting) return;
-    this.presenting = on;
+  setStageActive(on: boolean): void {
+    if (on === this.stageActive) return;
+    this.stageActive = on;
     this.rebuildSculptColor();
   }
 
   /**
    * Several colour-state changes as one: the colour node is composed once, for
-   * where they end, not once for each step on the way (Present's entry turns
-   * the mask tint off and presenting on, and a state in between is a shader
+   * where they end, not once for each step on the way (Stage's entry turns
+   * the mask tint off and Stage on, and a state in between is a shader
    * nobody sees).
    */
   batch(change: () => void): void {
@@ -303,7 +303,7 @@ export class Materials {
   /**
    * The colour nodes composed for each state (see rebuildSculptColor), kept so
    * a state that comes back is the same graph and the renderer finds its
-   * shader again instead of building one: Present and back is two states, not
+   * shader again instead of building one: Stage and back is two states, not
    * a rebuild each way.
    */
   private readonly colorGraphs = new Map<string, { color: unknown; rough: unknown; metal: unknown }>();
@@ -333,7 +333,7 @@ export class Materials {
   private rebuildSculptColor(): void {
     this.albedoU.value = this.source === 'paint' ? 0 : 1;
     this.paintU.value = this.source === 'albedo' ? 0 : 1;
-    this.groupU.value = this.groupColorsOn && this.sculptVertexColor && !this.presenting ? 1 : 0;
+    this.groupU.value = this.groupColorsOn && this.sculptVertexColor && !this.stageActive ? 1 : 0;
     if (this.batching) {
       this.batchDirty = true;
       return;
@@ -404,7 +404,7 @@ export class Materials {
           node = attribute('color', 'vec3');
         }
       }
-      // The poly group colours, while they show (never in Present, which
+      // The poly group colours, while they show (never in Stage, which
       // shows the model as it will be published).
       // Flat: each triangle takes its provoking corner's colour, which
       // GeometrySync turns the triangles to make its face's group's, so a

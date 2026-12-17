@@ -9,13 +9,13 @@ export const BASICS: Topic[] = [
     group: G,
     tools: ['Hide the interface', 'Show the interface'],
     blocks: [
-      p('Bozzetto Web is a browser app for posing, sculpting and presenting. **Armature** is a posable mannequin you pose and make into a figure, with **Remesh to a figure**, as a base for Sculpt. **Sculpt** is clay, brushes and paint. **Present** lights and frames the finished work, and publishes it. You find it in three places: the gallery, the viewer and the editors.'),
+      p('Bozzetto Web is a browser app for posing, sculpting and presenting. **Armature** is a posable mannequin you pose and make into a figure, with **Remesh to a figure**, as a base for Sculpt. **Sculpt** is clay, brushes and paint. **Stage** lights and frames the finished work, and publishes it. You find it in three places: the gallery, the viewer and the editors.'),
       h('Start a sculpt'),
       p('In the gallery, choose **Create**. You can start a **New scene** (an empty scene with clay, brushes and paint, which opens on the choices for what to add first: a primitive, a base mesh or an armature), a **New armature** (a posable figure) or **Import model** (one .obj, .glb, .stl or .ply file from another app, opened in Sculpt as a new scene; geometry only).'),
       p('The gallery and the other pages (Community, My projects, Account, Review, Owner tools) have the same title strip as the editors. **File** starts a new scene, a new armature or a model import, **View** lists the pages you may visit with the one you are on checked, **Help** is the same everywhere, the page\'s name is in the middle, and **Sign in**, or your @handle menu with **Account** and **Sign out**, is at the right. When you are signed in, the @handle menu is at the right end of the strip in the editors and the viewer too.'),
       h('What is on the screen in Sculpt'),
       list(
-        'The **title strip** across the top has the **File**, **Edit**, **View** and **Help** menus at the left, then the workspace path **Armature › Sculpt › Paint › Present**, the scene\'s name and where it is kept in the middle, and, at the right, your @handle menu when you are signed in, then the hide button (and **Publish**, in Present only, when you are signed in).',
+        'The **title strip** across the top has the **File**, **Edit**, **View** and **Help** menus at the left, then the workspace path **Armature › Sculpt › Paint › Stage**, the scene\'s name and where it is kept in the middle, and, at the right, your @handle menu when you are signed in, then the hide button (and **Publish**, in Stage only, when you are signed in).',
         'The **details** at the top left of the view are plain text: in Sculpt and Paint the object\'s name, **Tris**, **Verts**, **Level**, its **Size** in cm, the active **Layer** and more, in Armature the figure\'s name, height and selected joint. **View**, then **Details**, or **Shift + I**, shows and hides them, and the Pencil works straight through them.',
         'The **tool bar** along the bottom holds the tools, each with its hotkey digit, which **View**, then **Hotkeys on tools**, shows or hides.',
         'The **edge controls** at the bottom left are, from the bottom, Carve (negative), Smooth, Mask, Undo, Redo and Solo, with the brush size and strength fields above them while the Tool panel is closed. A field names itself (Size, Strength) only while you press it or point at it, and a button shows its name when you point at it or hold it.',
@@ -31,7 +31,7 @@ export const BASICS: Topic[] = [
       h('What is on the screen in the viewer'),
       list(
         'The **title strip** has the same menus as everywhere else, in the same order: **File**, **Edit**, **View** and **Help**, with a **Moderation** menu between **View** and **Help** when you are signed in and there is something in it. **Edit** holds **Preferences…**, and **View** has **Frame all**, **Wireframe**, **Shadows**, **Move light**, the panels and **Hide interface**. At the right are the star, for a member looking at shared work, and the hide button.',
-        '**File** has **New sculpt from this** on the site\'s own templates, which starts a new sculpt from the frame on screen; **Edit in Present**, for the owner; and **Close**, which goes back to the page you came from. Shared work from Community is to look at only.',
+        '**File** has **New sculpt from this** on the site\'s own templates, which starts a new sculpt from the frame on screen; **Edit in Stage**, for the owner; and **Close**, which goes back to the page you came from. Shared work from Community is to look at only.',
         '**Moderation** has **Report…**, which sends a reviewer a report about shared work, and, in review mode, **Approve**, **Reject…**, **Hide…** and **Unhide**, as the work allows.',
       ),
       h('Hide the interface'),
@@ -62,7 +62,7 @@ export const BASICS: Topic[] = [
       p('In the Select tool, **Alt** and drag orbits.'),
       h('Straight views and orthographic'),
       p('Hold **Shift** while you orbit and the view turns to the nearest straight view, Front, Back, Left, Right, Top or Bottom, with a small label naming it. It stays there while you drag on and moves to the next one when you turn past halfway. Let go of Shift and the view turns freely again from where it is. This works with the mouse, the Pencil and a finger, in every workspace. A Shift press on the model still smooths, and a press that starts with Shift pans.'),
-      p('**P** switches between perspective and orthographic, in Sculpt, Paint, Armature and Present. What is in view keeps its size when you switch. Orthographic has no lens, so the Camera tab greys the lens while it is on, and the look saves the choice with the scene.'),
+      p('**P** switches between perspective and orthographic, in Sculpt, Paint, Armature and Stage. What is in view keeps its size when you switch. Orthographic has no lens, so the Camera tab greys the lens while it is on, and the look saves the choice with the scene.'),
       h('In Armature'),
       p('The view moves as it does in Sculpt. Tapping a part selects its joint, and tapping off the figure lets it go, so turning the view keeps your selection.'),
       p('All of these keys can be changed. See the Hotkeys topic.'),

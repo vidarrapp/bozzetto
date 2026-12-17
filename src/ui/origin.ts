@@ -1,7 +1,7 @@
 /**
  * Where File > Close goes: back to the page the person came from.
  *
- * The page that opens the viewer, Sculpt, Armature or Present names itself
+ * The page that opens the viewer, Sculpt, Armature or Stage names itself
  * in the address as `from=`, as review mode already names the Review tab
  * it was opened from: `community`, `me`, `owner`, or `u:<handle>` for a
  * member's page. Nothing in the address (a shared link, a bookmark, a typed
@@ -46,5 +46,5 @@ export function withFrom(href: string, from: string): string {
   return `${href}${href.includes('?') ? '&' : '?'}from=${encodeURIComponent(from)}`;
 }
 
-/** The origin of the page the viewer was opened from, for the links it makes (Edit in Present keeps it). */
+/** The origin of the page the viewer was opened from, for the links it makes (Edit in Stage keeps it). */
 export const currentFrom = (): string => originOf().from;

@@ -1,16 +1,16 @@
 import { div } from './dom';
 import { CONTROLS_REFRESH_EVENT } from './Panel';
 import { type AnyLightId, type Lighting } from '../viewer/Lighting';
-import { LIGHT_NAMES, LIGHT_PICK_EVENT, LIGHTS_CHANGED_EVENT, announceLightsChanged, isSpotId, settlePick } from './presentLights';
+import { LIGHT_NAMES, LIGHT_PICK_EVENT, LIGHTS_CHANGED_EVENT, announceLightsChanged, isSpotId, settlePick } from './stageLights';
 
 /**
- * The Lights group of Present's Scene tab: Key, Fill and Rim, then each spot light there is. A row is an eye
+ * The Lights group of Stage's Scene tab: Key, Fill and Rim, then each spot light there is. A row is an eye
  * (the light on or off, as the Lighting tab's switch is), its name, and on the picked row a trash can that takes
  * the light out (a rig light or a spot alike). A tap on a row picks the light: the
  * `pick` the page gives is the one the keys 1 to 5 go through.
  *
  * It lays out like the Cameras group, with the same row classes; the Sculpt page's Scene panel and the owner's
- * Present page's one both build it.
+ * Stage page's one both build it.
  */
 export class LightsGroup {
   readonly el: HTMLDivElement;

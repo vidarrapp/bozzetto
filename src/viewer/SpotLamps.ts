@@ -55,7 +55,7 @@ function coneGeometry(): BufferGeometry {
  * the cone's outline out to the aim, in real units. They are scene objects
  * drawn into the wire overlay's target (Viewer.buildPipeline), so the model
  * hides them where it is in front and GTAO never sees them; the picked
- * one is orange, the others grey. Shown in Present only, and never while a
+ * one is orange, the others grey. Shown in Stage only, and never while a
  * picture is made (the Viewer hides the group for every capture and
  * readback).
  */
@@ -88,7 +88,7 @@ export class SpotLamps {
     this.group.visible = false;
   }
 
-  /** Present is up: the lamps are drawn. */
+  /** Stage is up: the lamps are drawn. */
   setWanted(on: boolean): void {
     this.wanted = on;
     this.sync();
