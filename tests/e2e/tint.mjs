@@ -261,7 +261,9 @@ export const suites = {
     const albedoOut = await centre(page, 0, 190);
     await pick('paint');
     const paint = await centre(page);
-    const paintOut = await centre(page, 0, 190);
+    // Nearer the middle than the other two samples: the default sphere is a true sphere now, and 190 px
+    // down sits close enough to its outline that the light alone tints a white surface past the check's 40.
+    const paintOut = await centre(page, 0, 160);
     await openPanel(page, 'Material');
     await page.screenshot({ path: join(SHOTS, 'paint-only.png') });
     const after = await colours(page);
