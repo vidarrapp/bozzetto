@@ -2920,18 +2920,56 @@ export class SculptSession {
   /**
    * The default subject, as upstream addSphere builds it (a subdivided cube;
    * vertex positions and quad indices copied verbatim from
-   * Primitives.createCubeArray, UVs dropped). Bozzetto clamps lower than
-   * upstream: about 50k triangles (24,576 quads) instead of ~200k, per the
-   * WS1 review defaults; ctrl+d subdivides further on demand.
+   * Primitives.createCubeArray, UVs dropped), then put on a sphere (below).
+   * Bozzetto clamps lower than upstream: about 50k triangles (24,576 quads)
+   * instead of ~200k, per the WS1 review defaults; ctrl+d subdivides further
+   * on demand.
    */
   addSphere(): Multimesh {
     const mesh = new Multimesh(this.buildQuadCubeBase());
     if (!this.units) mesh.normalizeSize();
     this.subdivideClamp(mesh);
+    this.roundToSphere(mesh);
     if (this.units) this.standOnFloor(mesh, PRIMITIVE_SIZES.sphere);
     this.meshNames.set(mesh, this.uniqueMeshName('Sphere'));
     this.addNewMesh(mesh);
     return mesh;
+  }
+
+  /**
+   * Put every vertex of the subdivided cube at one distance from its centre.
+   * A cube smoothed by Catmull-Clark is round only to the eye at rest: its
+   * faces' centres pull in further than its corners, so the finest level ran
+   * from radius 1 along the axes to 1.031 towards the corners, and the
+   * outline swelled and sank eight times a turn. Each vertex keeps its
+   * direction and its place in the order, so the quads and their flow are the
+   * smoothed cube's; only the radius changes, to the one the axes had (the
+   * object's size is what it was).
+   *
+   * Every kept level is rounded, not the finest alone: a level below is the
+   * level above's first vertices (lowerAnalysis copies them down), so this is
+   * what stepping down would arrive at, and the details a step down records
+   * carry the finest level back up as it is here.
+   */
+  private roundToSphere(mesh: Multimesh): void {
+    const top = mesh.getVertices();
+    let radius = Infinity;
+    for (let i = 0, n = mesh.getNbVertices() * 3; i < n; i += 3) {
+      radius = Math.min(radius, Math.hypot(top[i], top[i + 1], top[i + 2]));
+    }
+    for (const level of mesh._meshes) {
+      const v = level.getVertices();
+      for (let i = 0, n = level.getNbVertices() * 3; i < n; i += 3) {
+        const s = radius / Math.hypot(v[i], v[i + 1], v[i + 2]);
+        v[i] *= s;
+        v[i + 1] *= s;
+        v[i + 2] *= s;
+      }
+    }
+    // The level in hand: its normals, faces' boxes and octree from the new positions.
+    mesh.updateGeometry();
+    mesh.updateCenter();
+    mesh.updateBuffers();
   }
 
   /** The 8-vertex quad cube both Sphere (smoothed) and Cube (linear) grow from. */
