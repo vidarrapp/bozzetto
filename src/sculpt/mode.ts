@@ -53,7 +53,7 @@ import { ModelsView } from '../library/TileViews';
 import { MeasureOverlay } from './ui/MeasureOverlay';
 import { LightMarkers } from './ui/LightMarkers';
 import type { AnyLightId } from '../viewer/Lighting';
-import { LIGHT_NAMES, LIGHT_ORDER, LIGHT_PICK_EVENT, LIGHTS_CHANGED_EVENT, announceLightsChanged, isSpotId, pickedLight, setPickedLight } from '../ui/presentLights';
+import { LIGHT_NAMES, LIGHT_ORDER, LIGHT_PICK_EVENT, LIGHTS_CHANGED_EVENT, announceLightsChanged, isSpotId, pickedLight, setPickedLight } from '../ui/stageLights';
 import { LightHandles } from './ui/LightHandles';
 import type { LightPose } from '../viewer/Lighting';
 import { BrushSliders } from './ui/BrushSliders';
@@ -82,7 +82,7 @@ import { LookPanels } from '../ui/lookPanels';
 import { SculptPanel } from './ui/SculptPanel';
 import { fromFileReferences, toFileReferences } from '../reference/board';
 import { imageName, stillRatio } from '../viewer/capture/still';
-import { PresentMode, PresentOutputPanel, type TurntableRequest } from './ui/Present';
+import { StageMode, StageOutputPanel, type TurntableRequest } from './ui/Stage';
 import { recordTurntable } from '../viewer/capture/turntable';
 import { downloadBlob } from '../ui/download';
 import type { SculptMesh } from '@sculpt-vendor/mesh/Mesh';
@@ -743,13 +743,13 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
   let fileMenu: FileMenu | null = null;
   let sculptPanel: SculptPanel | null = null;
   let sliders: BrushSliders | null = null;
-  // Present mode (ui/Present): the frame tick turns its turntable, so it is
+  // Stage mode (ui/Stage): the frame tick turns its turntable, so it is
   // declared before the first frame can ask.
-  let present: PresentMode | null = null;
-  // The Paint workspace (enterPaint / leavePaint, below): a workspace of this page as Present is.
+  let stage: StageMode | null = null;
+  // The Paint workspace (enterPaint / leavePaint, below): a workspace of this page as Stage is.
   let paintOn = false;
-  /** Where Present goes when it ends, where it is not back to the workspace it began in (a key to another one). */
-  let presentLeavesTo: 'sculpt' | 'paint' | null = null;
+  /** Where Stage goes when it ends, where it is not back to the workspace it began in (a key to another one). */
+  let stageLeavesTo: 'sculpt' | 'paint' | null = null;
   // In Paint, an object with dynamic topology on gets a notice (once a visit to the page) offering to turn it off: set below.
   let suggestStatic: () => void = () => undefined;
   // The controller tells the shell the workspace it is in (set once the workspaces are registered).
@@ -824,10 +824,10 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
   // The shell and the gizmo are built after the first reconcile runs, so
   // the sync reads them through holders that start out saying "no".
   let highlightSources = { selecting: (): boolean => false, gizmoActive: (): boolean => false };
-  // None in Present mode either: the view is the presentation.
-  let presenting = false;
+  // None in Stage mode either: the view is the presentation.
+  let stageActive = false;
   const syncHighlights = (): void => {
-    const show = !presenting && (highlightSources.selecting() || highlightSources.gizmoActive());
+    const show = !stageActive && (highlightSources.selecting() || highlightSources.gizmoActive());
     const selected = new Set(session.getSelectedMeshes());
     const active = session.getMesh();
     viewer.highlightSculpt('primary', show && !!active && selected.has(active));
@@ -1019,8 +1019,8 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
     // undo, Set scale, a typed value); a compare of sixteen numbers per
     // object, and only while the box is up and can be seen.
     sculptPanel?.tickChannels();
-    // Present's turntable, before the controls as the coast is.
-    present?.tick();
+    // Stage's turntable, before the controls as the coast is.
+    stage?.tick();
     // A figure made, or its step undone or redone: the mannequin goes or comes back.
     syncFigure();
   };
@@ -1032,10 +1032,10 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
   // The calipers' lines and labels re-project with the camera and with
   // any object that moves under them (MeasureOverlay.tick compares).
   let measureOverlay: MeasureOverlay | null = null;
-  // Present's light markers (LightMarkers): one for each light that is on, for as long as Present is up; a press on one picks its light.
+  // Stage's light markers (LightMarkers): one for each light that is on, for as long as Stage is up; a press on one picks its light.
   let lightMarkers: LightMarkers | null = null;
-  // Which light Present's L moves: Key when Present is entered; the keys 1 to 5 and a tap on a Scene row or a lamp pick (Present only).
-  // The pick itself is kept in ui/presentLights, where the Lighting tab and the Scene tab read it.
+  // Which light Stage's L moves: Key when Stage is entered; the keys 1 to 5 and a tap on a Scene row or a lamp pick (Stage only).
+  // The pick itself is kept in ui/stageLights, where the Lighting tab and the Scene tab read it.
   // The handles of the picked light (LightHandles): arrows and an aim ring on a spot, the marker of Key, Fill and Rim.
   let lightHandles: LightHandles | null = null;
   let handleSyncAt = 0;
@@ -1060,9 +1060,9 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
     lightNote = note;
   };
   /**
-   * Pick a light for Present: what L moves, what the Lighting tab shows the rows of, what is drawn as picked (the
+   * Pick a light for Stage: what L moves, what the Lighting tab shows the rows of, what is drawn as picked (the
    * lamp and the marker) and what the Scene tab marks. The keys 1 to 5, a tap on a Scene row and a tap on a lamp all
-   * come here (PresentMode.pickLight). `say` puts the light's name on the status line.
+   * come here (StageMode.pickLight). `say` puts the light's name on the status line.
    */
   const selectLight = (id: AnyLightId, say: boolean): boolean => {
     if (!lightExists(id)) {
@@ -1401,13 +1401,13 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
       orbitUntil = performance.now() + ORBIT_SETTLE_MS;
     },
     orbitHalt: () => viewer.haltOrbit(),
-    // Present's Render has the Shadows master as the first row of Display: open, it is told at once.
+    // Stage's Render has the Shadows master as the first row of Display: open, it is told at once.
     toggleShadows: () => {
       lighting.setShadowsMaster(!lighting.getShadowsMaster());
       window.dispatchEvent(new Event(CONTROLS_REFRESH_EVENT));
     },
     // The panels re-read their controls when they open. The Wireframe switch
-    // (the Material panel's, Render's in Present), open, is told at once.
+    // (the Material panel's, Render's in Stage), open, is told at once.
     toggleArrangeReferences: () => referenceBoard.setArranging(!referenceBoard.isArranging()),
     toggleWireframe: () => {
       viewer.toggleWireframe();
@@ -1416,14 +1416,14 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
     // Sideways swings the key light around the model, up/down raises it
     // (Lighting.nudgeKey, which Armature mode's hold-L drag shares).
     moveKeyLight: (deltaAzimuth, deltaElevation) => {
-      let id: AnyLightId = presenting ? pickedLight() : 'key';
+      let id: AnyLightId = stageActive ? pickedLight() : 'key';
       // A spot that was removed after it was picked: the key moves instead.
       if (!lightExists(id)) {
         id = 'key';
         setPickedLight('key');
       }
       // A light that is off still turns (the Lighting tab shows its angles); the note says why the view does not change.
-      if (presenting && offNoted !== id && !lightOn(id)) {
+      if (stageActive && offNoted !== id && !lightOn(id)) {
         offNoted = id;
         sayLight(`${LIGHT_NAMES[id]} is off`);
       }
@@ -1439,12 +1439,12 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
     },
     pickLight: (index) => {
       const id = LIGHT_ORDER[index];
-      if (id) present?.pickLight(id);
+      if (id) stage?.pickLight(id);
     },
     // Delete or Backspace on the picked spot light: it goes, and undo brings it back.
     deletePickedSpot: () => {
       const id = pickedLight();
-      if (!presenting || !isSpotId(id) || !lighting.hasSpot(id)) return false;
+      if (!stageActive || !isSpotId(id) || !lighting.hasSpot(id)) return false;
       lighting.removeSpot(id);
       setPickedLight('key');
       announceLightsChanged();
@@ -1470,7 +1470,7 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
     toggleChrome: () => chrome.handleTab(),
     goWorkspace: (to) => void studio.go(to),
     save: () => void fileMenu?.save(),
-    togglePlay: () => present?.toggleTurning(),
+    togglePlay: () => stage?.toggleTurning(),
     extractMasked: () => session.extractMasked(modelPanel?.getExtractThickness() ?? (session.getUnits() ? 0.5 : 1)),
     toggleMaskTint: () => {
       viewer.materials.setSculptMaskTint(!viewer.materials.getSculptMaskTint());
@@ -1593,15 +1593,15 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
   const offAntialias = settings.onChange(applyAntialias);
   input.onWork = (ms, eventTime, stepMs) => viewer.noteInput(ms, eventTime, stepMs);
   /**
-   * Into Present mode: what edits is put away and locked, and what was up
+   * Into Stage mode: what edits is put away and locked, and what was up
    * is noted to come back exactly - Tab's state and
    * which side panel was open, the Select tool or the gizmo and its mode,
    * the mask tint. Nothing here changes the scene; returns the way back.
    */
-  const enterPresent = (): (() => void) => {
+  const enterStage = (): (() => void) => {
     // Reference is put away with the tools (shell.css; the switch shuts one that stood open, and it comes
     // back with its workspace). Material stays: its Surface section and its picture of the material are
-    // Present's too (0.7.37), its Display section is Render's.
+    // Stage's too (0.7.37), its Display section is Render's.
     const was = {
       chrome: chrome.isHidden(),
       select: input.isSelecting(),
@@ -1611,29 +1611,29 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
     input.exitSelect();
     input.exitMeasure();
     exitTransform();
-    input.presenting = true;
-    presenting = true;
+    input.stageActive = true;
+    stageActive = true;
     setPickedLight('key');
     pickedLamp();
     viewer.lamps.setWanted(true);
-    // Present does no sculpting, so a double-tap sets the focus here, but never on a light's handle, marker or lamp.
+    // Stage does no sculpting, so a double-tap sets the focus here, but never on a light's handle, marker or lamp.
     viewer.tapToFocus = true;
     viewer.tapFocusVeto = (x, y) => !!lightHandles?.handleAt(x, y) || !!lightMarkers?.lightAt(x, y) || !!viewer.lamps.hit(x, y, viewer.camera, viewer.captureCanvas.getBoundingClientRect(), viewer.subjectBoundsNow(), lighting);
     offNoted = null;
     cursor.hide();
     syncHighlights();
-    document.body.classList.add('presenting');
+    document.body.classList.add('stageActive');
     // The mask's darkening is a working aid, not the look; both changes are one rebuild of the colour.
     viewer.materials.batch(() => {
       viewer.materials.setSculptMaskTint(false);
-      viewer.materials.setPresenting(true);
+      viewer.materials.setStageActive(true);
     });
-    // The Display section is Render's while Present is up: lent before the panels open, so a Render that opens
+    // The Display section is Render's while Stage is up: lent before the panels open, so a Render that opens
     // with the switch builds with it.
     studio.material.setDisplayHosted(true);
-    // The panels Present had open last time (what Sculpt or Paint had is put away, and comes back).
-    studio.panels?.go('present');
-    // Reference is out of sight for as long as Present is up, and so out of reach: silenced, it does not open
+    // The panels Stage had open last time (what Sculpt or Paint had is put away, and comes back).
+    studio.panels?.go('stage');
+    // Reference is out of sight for as long as Stage is up, and so out of reach: silenced, it does not open
     // behind the view when something asks for it by name (a picture pasted or dropped asks for it), which would
     // shut Render or Output on its side with nothing to show for it.
     {
@@ -1641,13 +1641,13 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
       if (!ref.isCollapsed()) ref.setCollapsed(true);
       ref.setSuspended(true);
     }
-    scenePanel?.setPresenting(true);
-    window.dispatchEvent(new CustomEvent('bozzetto:present', { detail: { active: true } }));
+    scenePanel?.setStageActive(true);
+    window.dispatchEvent(new CustomEvent('bozzetto:stage', { detail: { active: true } }));
     return () => {
-      document.body.classList.remove('presenting');
-      scenePanel?.setPresenting(false);
+      document.body.classList.remove('stageActive');
+      scenePanel?.setStageActive(false);
       viewer.materials.batch(() => {
-        viewer.materials.setPresenting(false);
+        viewer.materials.setStageActive(false);
         viewer.materials.setSculptMaskTint(was.maskTint);
       });
       // The Display section is the Material panel's again, and Reference answers again, before either may open
@@ -1655,12 +1655,12 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
       studio.material.setDisplayHosted(false);
       studio.reference.panel.setSuspended(false);
       // The workspace it began in has its own panels back (or the one a key is going to): before the
-      // look panels hear Present end and shut themselves, which would be written down as the person's doing.
-      studio.panels?.go(presentLeavesTo ?? (paintOn ? 'paint' : 'sculpt'));
-      window.dispatchEvent(new CustomEvent('bozzetto:present', { detail: { active: false } }));
-      input.presenting = false;
-      presenting = false;
-      // The markers go with Present, now and not at the next frame.
+      // look panels hear Stage end and shut themselves, which would be written down as the person's doing.
+      studio.panels?.go(stageLeavesTo ?? (paintOn ? 'paint' : 'sculpt'));
+      window.dispatchEvent(new CustomEvent('bozzetto:stage', { detail: { active: false } }));
+      input.stageActive = false;
+      stageActive = false;
+      // The markers go with Stage, now and not at the next frame.
       lightMarkers?.tick();
       viewer.lamps.setWanted(false);
       viewer.tapToFocus = false;
@@ -1707,7 +1707,7 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
   session.measure.onPersist = () => persist.markDirty();
   // Cameras: kept with the scene; looking through one (or back) puts the panels and the pictures tied to it right.
   session.cameras.onPersist = () => persist.markDirty();
-  // A spot light made or taken out in Present is a step of the history, as a camera is; an undo tells the panels.
+  // A spot light made or taken out in Stage is a step of the history, as a camera is; an undo tells the panels.
   lighting.history = (undo, redo) => session.getStateManager().pushStateCustom(undo, redo);
   lighting.onSpotsChange = () => announceLightsChanged();
   session.cameras.onUse = () => {
@@ -1731,9 +1731,9 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
     else input.exitMeasure();
   };
   measureOverlay = new MeasureOverlay(viewer, session, input.measureTool, () => input.isMeasuring());
-  lightMarkers = new LightMarkers(viewer, { presenting: () => presenting, picked: () => pickedLight() });
+  lightMarkers = new LightMarkers(viewer, { stageActive: () => stageActive, picked: () => pickedLight() });
   lightHandles = new LightHandles(viewer, {
-    presenting: () => presenting,
+    stageActive: () => stageActive,
     moving: () => input.isMovingLight(),
     picked: () => pickedLight(),
     usable: (id) => lightExists(id) && lightOn(id),
@@ -1771,9 +1771,9 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
   }, toolbar.edgeEls);
   // How the file actions reach the viewer's look, so .bozz files carry it.
   const lookBridge: LookBridge = {
-    // A save is of one view: Present's turntable stops for it.
+    // A save is of one view: Stage's turntable stops for it.
     get: () => {
-      present?.setTurning(false);
+      stage?.setTurning(false);
       return viewer.getLook();
     },
     apply: async (look) => {
@@ -1976,9 +1976,9 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
     // The library card wants the same picture the gallery's in-progress
     // card gets, taken at the moment you press Save rather than on the way out.
     captureThumb: () => viewer.captureThumbnail(),
-    // From Present mode, Save to library writes the view and the look as
+    // From Stage mode, Save to library writes the view and the look as
     // the project's own blocks too (GallerySave.presentationPatch).
-    presentation: () => (present?.isActive() ? presentationPatch(viewer.getLook(), true, session.getUnits()) : null),
+    presentation: () => (stage?.isActive() ? presentationPatch(viewer.getLook(), true, session.getUnits()) : null),
     // A new link must reach the autosave record (it rides the same put as
     // the geometry), or a reload would forget where Save to library goes.
     // Neither is an edit: the scene is as it was (SavedScene.synced). A
@@ -2031,9 +2031,9 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
   // Where File > Close goes: set once the snapshot is defined, below.
   let leaveForGallery: () => void = () => undefined;
   // --- The Paint workspace --------------------------------------------------------
-  // A workspace of this page, as Present is (see enterPresent): the tool bar shows the
+  // A workspace of this page, as Stage is (see enterStage): the tool bar shows the
   // paint tools, the Layers tab the paint layers, and the Sculpt brushes, the transform
-  // gizmo and Negative are put away. Present can be entered from it and returns to it.
+  // gizmo and Negative are put away. Stage can be entered from it and returns to it.
   /** What Sculpt had up when Paint began, put back when it ends. */
   let paintWas: { tool: number; select: boolean; gizmo: GizmoMode | null } | null = null;
   /** The paint tool Paint last had, kept on this device: Paint comes back to it. */
@@ -2048,7 +2048,7 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
   }
   /** The tool just chosen, if Paint's own: what Paint comes back to. */
   const notePaintTool = (): void => {
-    if (!paintOn || present?.isActive()) return;
+    if (!paintOn || stage?.isActive()) return;
     const t = input.currentToolIndex();
     if (!isPaintTool(t) || t === paintToolLast) return;
     paintToolLast = t;
@@ -2070,7 +2070,7 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
     }
   };
   const enterPaint = (): boolean => {
-    if (paintOn || present?.isActive()) return false;
+    if (paintOn || stage?.isActive()) return false;
     if (input.isStroking() || gizmo.isDragging()) return false;
     paintWas = {
       tool: input.currentToolIndex(),
@@ -2138,20 +2138,20 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
     paintPath();
     window.dispatchEvent(new Event(SHELL_LAYOUT_EVENT));
   };
-  const whereNow = (): 'sculpt' | 'paint' | 'present' => (present?.isActive() ? 'present' : paintOn ? 'paint' : 'sculpt');
+  const whereNow = (): 'sculpt' | 'paint' | 'stage' => (stage?.isActive() ? 'stage' : paintOn ? 'paint' : 'sculpt');
   /**
-   * Present's way out, to the workspace asked for: the turntable stopped, a clip being
-   * saved cancelled, and the panels of the workspace it lands on back (Present's restore
-   * reads `presentLeavesTo`). The shell's switch (Studio.go) asks for it through Present's
+   * Stage's way out, to the workspace asked for: the turntable stopped, a clip being
+   * saved cancelled, and the panels of the workspace it lands on back (Stage's restore
+   * reads `stageLeavesTo`). The shell's switch (Studio.go) asks for it through Stage's
    * `leave`.
    */
-  const leavePresent = (to: 'sculpt' | 'paint'): void => {
-    if (!present?.isActive()) return;
-    presentLeavesTo = to;
+  const leaveStage = (to: 'sculpt' | 'paint'): void => {
+    if (!stage?.isActive()) return;
+    stageLeavesTo = to;
     try {
-      present.leave();
+      stage.leave();
     } finally {
-      presentLeavesTo = null;
+      stageLeavesTo = null;
     }
   };
   // File's rows are the File menu's own (the shell reads them from the workspace in front).
@@ -2166,7 +2166,7 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
   // Publish, at the right of the strip. The button stays hidden until the
   // role probe below has found a sign-in.
   publishWindow = new PublishWindow(strip.publishHost);
-  // Present mode has no button of its own: View > Present mode (ui/Present).
+  // Stage mode has no button of its own: View > Stage mode (ui/Stage).
   const turnCentre = new Vector3();
   /** The middle of the visible scene's box, which the turntable turns about; false with nothing shown. */
   const sceneCentre = (into: Vector3): boolean => {
@@ -2204,12 +2204,12 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
       failNotice(`Could not save the turntable: ${err instanceof Error ? err.message : String(err)}`);
     }
   };
-  present = new PresentMode(
+  stage = new StageMode(
     {
       canEnter: () => !input.isStroking() && !gizmo.isDragging(),
       // A locked camera does not turn: the person is told, as for any try to move it.
       turnBlocked: () => viewer.refuseMove(),
-      enter: () => enterPresent(),
+      enter: () => enterStage(),
       pickLight: (id) => selectLight(id, true),
       turn: (deg) => {
         // About the visible scene's vertical axis, as the arrow keys turn
@@ -2256,10 +2256,10 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
     refreshReadout();
   };
   scenePanel.onSolo = (on) => setSolo(on);
-  // Present's Scene tab: the lights, picked by the one function the keys 1 to 5 use.
+  // Stage's Scene tab: the lights, picked by the one function the keys 1 to 5 use.
   scenePanel.bindBackground(viewer);
   scenePanel.bindEnvironment(viewer);
-  scenePanel.bindLights({ lighting: () => lighting, pick: (id) => void present?.pickLight(id) });
+  scenePanel.bindLights({ lighting: () => lighting, pick: (id) => void stage?.pickLight(id) });
   // The Model panel's Merge (under Remesh) is the Edit menu's, and greys
   // out with it until two objects are selected.
   scenePanel.onRefresh = () => {
@@ -2274,7 +2274,7 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
       workspace: () => toolbar.workspace(),
       inHand: () => toolbar.inHand(),
       pick: (id) => toolbar.pick(id),
-      canUse: () => studio.now() !== 'present',
+      canUse: () => studio.now() !== 'stage',
       lift: (e, id, tile, menu) => toolbar.liftFromLibrary(e, id, tile, menu),
       swallowing: () => toolbar.swallowing,
       onState: (fn) => toolbar.onState(fn),
@@ -2372,8 +2372,8 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
   session.layers.onRefuse = (_mesh, why) => {
     failNotice(why.kind === 'group' ? 'Pick a layer to work on.' : `The layer "${why.name}" is hidden or at 0%. Show the layer to sculpt on it.`);
   };
-  // Lighting, Camera and Render are Present's tabs: built here, shown only while presenting (shell.css). Render
-  // starts with the Material panel's Display section, lent to it for as long as Present is up.
+  // Lighting, Camera and Render are Stage's tabs: built here, shown only while in Stage (shell.css). Render
+  // starts with the Material panel's Display section, lent to it for as long as Stage is up.
   const lookPanels = new LookPanels(viewer, {
     owner: 'sculpt',
     side: 'left',
@@ -2387,8 +2387,8 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
     displayControls: () => (studio.material.displayHosted ? studio.material.displayRoot : null),
     displayClose: () => studio.material.closeDisplayPopovers(),
   });
-  // Output, Present's own tab at the right after Render: the saves PresentMode builds.
-  const outputPanel = new PresentOutputPanel(present.outputEl);
+  // Output, Stage's own tab at the right after Render: the saves StageMode builds.
+  const outputPanel = new StageOutputPanel(stage.outputEl);
   modelPanel.onGroupColors = (on) => setGroupColors(on);
   // Symmetry decides whether a measurement can be mirrored: the Measure list follows the switch.
   {
@@ -2409,7 +2409,7 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
   };
   modelPanel.setMergeEnabled(scenePanel.canMerge());
   // Which panel was open on each side last time, open again; kept from here on.
-  // Sculpt, Paint and Present each keep their own; the page opens in Sculpt.
+  // Sculpt, Paint and Stage each keep their own; the page opens in Sculpt.
   studio.beginPanels('sculpt');
   // New, Open, a restore and Set scale can each move the scene between
   // real units and the old scale: the floor, the panels' units and the
@@ -2501,17 +2501,17 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
   // admin probe confirms a Cloudflare Access session - with accounts on,
   // any sign-in, publishing to My projects. Guests keep the device-local
   // outputs (autosave, scene file, OBJ) - nothing uploads.
-  // From Present mode a publish is of the presented view: the turntable
+  // From Stage mode a publish is of the presented view: the turntable
   // stops first, so the look and the picture are of one camera, and the
   // look goes with its grade (GallerySave.presentationPatch).
   const publishAlbedo = (mesh: SculptMesh): [number, number, number] => (viewer.materials.getColourSource() === 'paint' ? [1, 1, 1] : library.albedoLinear(mesh));
   const galleryHooks = {
     thumbnail: () => viewer.captureThumbnail(),
     look: () => {
-      present?.setTurning(false);
+      stage?.setTurning(false);
       return viewer.getLook();
     },
-    presented: () => present?.isActive() ?? false,
+    presented: () => stage?.isActive() ?? false,
     units: () => session.getUnits(),
     // Albedo and paint bake the product, Albedo only as Plain colour always did (the look then says so);
     // Paint only bakes the paint alone.
@@ -2703,9 +2703,9 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
     tablet: Tablet,
     library,
     gizmo, // transform modes, for the console and the tests
-    lightHandles: () => lightHandles, // Present's light handles, for the tests
-    lightMarkers: () => lightMarkers, // Present's light markers, for the tests
-    present, // Present mode, its turntable and Save image
+    lightHandles: () => lightHandles, // Stage's light handles, for the tests
+    lightMarkers: () => lightMarkers, // Stage's light markers, for the tests
+    stage, // Stage mode, its turntable and Save image
     /** The table of tools and the bars' order, for the console and the tests. */
     tools: { registry: TOOLS, bars: toolBars, sanitizeOrder },
     /** The Paint workspace, for the console and the tests. */
@@ -3108,7 +3108,7 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
       return true;
     };
   }
-  // Sculpt, Paint and Present are the page's three workspaces; the shell does the switching,
+  // Sculpt, Paint and Stage are the page's three workspaces; the shell does the switching,
   // the menus (the View menu's panel list is the workspace's own), the path and the readout.
   for (const ws of sculptWorkspaces({
     studio,
@@ -3116,7 +3116,7 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
     session,
     input,
     gizmo,
-    present: present!,
+    stage: stage!,
     scenePanel: scenePanel!,
     modelPanel: modelPanel!,
     layersPanel: layersPanel!,
@@ -3128,13 +3128,13 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
       hasWork: () => fileActions.hasWork(),
       state: () => sceneStateWord({ linked: !!fileActions.link, synced: syncedNow() }),
       frame: () => {
-        if (!presenting) return null;
+        if (!stageActive) return null;
         // The pixels Save image writes: the window at its still ratio, as the buffer is cut.
         const { w, h } = viewer.viewportSize();
         const ratio = stillRatio(viewer);
         return { w: Math.floor(w * ratio), h: Math.floor(h * ratio) };
       },
-      lens: () => (presenting ? (viewer.isOrthographic() ? 'orthographic' : viewer.getFocalLength()) : null),
+      lens: () => (stageActive ? (viewer.isOrthographic() ? 'orthographic' : viewer.getFocalLength()) : null),
     },
     isPaint: () => paintOn,
     frameModel,
@@ -3142,7 +3142,7 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
     setGroupColors,
     enterPaint: () => void enterPaint(),
     leavePaint: () => leavePaint(),
-    leavePresent,
+    leaveStage,
     armature: armatureSlot,
     flush: flushForLeaving,
     hideInterface: () => chrome.set(true),
@@ -3152,7 +3152,7 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
   // The controller says when it moved by itself (a test's call, an address): the shell follows.
   paintPath = () => studio.follow(whereNow());
   refreshReadout = () => studio.repaint();
-  present!.onChange = paintPath;
+  stage!.onChange = paintPath;
   studio.start('sculpt');
   // The empty scene: the sphere that stood for the display is gone, and the Scene panel is open on Create.
   if (bootEmpty) {
@@ -3191,9 +3191,9 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
     perfLog.triangles = null; // the session is going; the log keeps its entries
     window.dispatchEvent(new CustomEvent('bozzetto:sculptmode', { detail: { active: false } }));
     toast?.remove();
-    // Out of Present first, so everything it put away comes back to be disposed.
-    present?.dispose();
-    present = null;
+    // Out of Stage first, so everything it put away comes back to be disposed.
+    stage?.dispose();
+    stage = null;
     studio.materialsTab.setScene(null);
     session.onLevelChange = null;
     levelToast.dispose();

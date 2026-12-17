@@ -40,7 +40,7 @@ export interface GalleryHooks {
   /** The look to publish with, so the project opens as it was sculpted. */
   look(): LookState;
   /**
-   * Whether this publish is from Present mode, whose view is the project's
+   * Whether this publish is from Stage mode, whose view is the project's
    * presentation: then the look's tone mapping goes too (presentationPatch).
    */
   presented?(): boolean;
@@ -67,7 +67,7 @@ function lookPatch(hooks: GalleryHooks): Record<string, unknown> {
  * switch included), environment (the background with it), AO, the stage
  * (`presentation`, the Floor offset in it), the material mode
  * (`defaults.material`) and the scene's units, which the viewer applies at
- * boot. From Present mode (`presented`) the output grade goes too, as
+ * boot. From Stage mode (`presented`) the output grade goes too, as
  * `defaults.toneMapping`, so the project opens graded as it was presented;
  * outside it a publish stays as it was. The server stores
  * these blocks as sent (functions/_shared/projects.ts), `defaults` and

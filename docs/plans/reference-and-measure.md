@@ -20,7 +20,7 @@ Neither changes the geometry. Measurements are saved with the scene; references 
 
 A new tab on the right, **Reference**, after Tool and before Render in Sculpt
 and Armature. It is about what you look at while you work, which is what the
-right side already serves (the tool in hand, the light). Not in Present or the
+right side already serves (the tool in hand, the light). Not in Stage or the
 viewer at first.
 
 On a phone the one-panel rule holds: opening Reference closes the panel on the
@@ -175,7 +175,7 @@ Recommended: draw it, since the tool bar is where it will be seen most.
 
 - Along surface (geodesic) distance.
 - Angles between three points.
-- Measuring in Present and in the viewer, for published pieces.
+- Measuring in Stage and in the viewer, for published pieces.
 - A proportion guide driven by the armature's own joints in Armature.
 
 ---

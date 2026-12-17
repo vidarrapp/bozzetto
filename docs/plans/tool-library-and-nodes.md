@@ -71,7 +71,7 @@ Order of work, each step shipping on its own:
 ## 2. The dock
 
 Each workspace with tools has its own bar: **Sculpt** and **Paint**. Armature
-and Present have none.
+and Stage have none.
 
 - **Order.** `[Select q] [place 1] [place 2] … [Transform t]`. Select and
   Transform are modes, not library tools: they stay at the ends and cannot be

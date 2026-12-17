@@ -148,8 +148,8 @@ Sculpt's default is `key_only` (`tests/e2e/lookTabs.mjs:99`).
 - If the device will not keep things, the notice is "Rigs are kept on this device, and keeping things on this device is off." (`notKept`, line 331).
 
 **Where the rig list is shown.**
-- Present workspace's Lighting tab, with the full library: `src/present/workspace.ts:314`, `rigLibrary: true`.
-- Sculpt's own Present: `src/sculpt/mode.ts:2090`, `rigLibrary: true`.
+- Stage workspace's Lighting tab, with the full library: `src/stage/workspace.ts:314`, `rigLibrary: true`.
+- Sculpt's own Stage: `src/sculpt/mode.ts:2090`, `rigLibrary: true`.
 - The public viewer and review mode: `src/viewer/viewerFrame.ts:76`, tabs `['lighting']`, `rigLibrary: false` (select only, nothing saved).
 - `mountViewer.ts:88` passes it through.
 - Sculpt and Armature have no Lighting tab. Their key light is moved with L or View > Move light.
@@ -286,7 +286,7 @@ Only one is movable and non-modal.
 - `bozzetto-splash-seen`
 - `bozzetto-signed-in`
 - `bozzetto-sign-in-expiry-told`
-- `bozzetto-present-speed`
+- `bozzetto-stage-speed`
 - `bozzetto-open`
 - `bozzetto-no-sw`
 - `bozzetto-account-deleted`
@@ -483,10 +483,10 @@ Client, files naming the armature mode in project lists:
 
 E2E (`tests/e2e/run.mjs`, one suite per exported function; `node tests/e2e/run.mjs <suite>`):
 - **Rig library:** `tests/e2e/lookTabs.mjs`, suites `lookRigs` (each built-in rig applies; Rig select groups), `lookRigLibrary` (Save, rename, delete with cancel, export `.bozzrig` file name and JSON shape, import, malformed and wild files refused, `localStorage['bz.rigs']`), `lookTabs` (tab sets per workspace; the three buttons exist on Lighting; Sculpt default rig `key_only`), `lookViewer`, `lookMoveLight`.
-- **Matcap choice:** `tests/e2e/material.mjs`, suites `material` (Mode select to Matcap changes the viewer and the gallery appears, lines 164-167), `materialNoObject`, `materialArmature`, `materialPresent`. No test for the 2-9 keys or for `matcapIndex` clamping was found.
+- **Matcap choice:** `tests/e2e/material.mjs`, suites `material` (Mode select to Matcap changes the viewer and the gallery appears, lines 164-167), `materialNoObject`, `materialArmature`, `materialStage`. No test for the 2-9 keys or for `matcapIndex` clamping was found.
 - **HDRI choice:** `tests/e2e/smoke.mjs`, suite `envScale` (line 7166; the HDRI select set to `studio-neutral`, Intensity range 0..2 and default 1, the `v: 2` record, old-record rescale, plate brightness) and the Intensity checks near lines 6220-6276 (inside a suite I did not name; it is above `envScale`, inside `typedArmature`'s neighbourhood). There is no test of the list of six environments or that each file loads.
 - **Community page and sharing:** `tests/e2e/community.mjs` suite `community` (the full path: Share with the first-share note, queue, approve, listing, Report, auto-hide at two reports, owner share, search and sort, stars, views, Starred tab), `tests/e2e/accounts.mjs` suite `accounts` (My projects, share switch), `tests/e2e/pages.mjs` suite `pages`.
-- **Windows:** `tests/e2e/askWindow.mjs` (`askWindow`), `tests/e2e/help.mjs`, `tests/e2e/deviceStorage.mjs` (`deviceStorage`), and Publish window checks in `shell.mjs`, `present.mjs`, `presentEdges.mjs`, `latency.mjs`, `smoke.mjs`.
+- **Windows:** `tests/e2e/askWindow.mjs` (`askWindow`), `tests/e2e/help.mjs`, `tests/e2e/deviceStorage.mjs` (`deviceStorage`), and Publish window checks in `shell.mjs`, `stage.mjs`, `stageEdges.mjs`, `latency.mjs`, `smoke.mjs`.
 - **Armature project path:** `tests/e2e/armatureProjects.mjs`, `armatureSuspend.mjs`.
 
 Function (server) suites in `tests/functions/suites/`:
@@ -508,6 +508,6 @@ Not found: any unit test of `rigLibrary.ts` on its own (it is exercised through 
 5. **HDRIs are 1.5 to 1.7 MB each (1024x512 Radiance `.hdr`), six of them; only `studio-neutral.hdr` is precached.** The others are cached after first use (`CacheFirst`, 8 entries, 90 days). The list is a hard-coded array and ids are the only thing a look stores. A user HDRI has no loader path, no id scheme in looks, and no limit on size or dimensions (the folder README's "2k, 4 to 10 MB, EXR" is out of date). The PMREM work is done on the main thread's renderer at load, with no recorded time or memory figure.
 6. **Matcaps are ten fixed 512x512 PNGs (about 90 KB each), all precached and all fetched when `Materials` is built; looks store a numeric `matcapIndex`.** The keys cover only the first eight. Adding, removing or reordering would change saved looks, so user matcaps need ids, not indices. They are the only precached assets in the library, so they define the "offline" baseline. A matcap ignores albedo, paint, roughness, metalness and lights.
 7. **Materials are scene data, not assets.** A material is `{id m<N>, name, albedo, roughness, metalness}` with ids local to a scene; objects are bound by index in the file. There is no ready-made set, no device store, no rename or delete UI, and editing a material changes it for every object that uses it. Importing one means creating a new `m<N>` id in the target scene and assigning it.
-8. **The rig library is the one finished model.** `.bozzrig` v1 JSON, 64 KiB cap, per-field validation with clamping, 100 rigs, localStorage `bz.rigs` through `deviceStore` (so it follows keep/declined/none), `bozzetto:rigs-changed` event, shown in three places (Present's Lighting tab, Sculpt's Present, the public viewer select only). Anything new for the library should copy its shape. Rigs are not stored in looks by name.
+8. **The rig library is the one finished model.** `.bozzrig` v1 JSON, 64 KiB cap, per-field validation with clamping, 100 rigs, localStorage `bz.rigs` through `deviceStore` (so it follows keep/declined/none), `bozzetto:rigs-changed` event, shown in three places (Stage's Lighting tab, Sculpt's Stage, the public viewer select only). Anything new for the library should copy its shape. Rigs are not stored in looks by name.
 9. **`deviceStore` is all-or-nothing and small-data only.** With saving off nothing is written or read (even a rig saved this session is lost), and writes throw `DeviceStorageOff`. localStorage holds only small strings. There is no storage estimate, persist request or device meter anywhere, and IndexedDB (`bozzetto-sculpt` v4, stores `scene`, `library`, `libraryData`) is the only place for large device data. Any large binary kept on the device (an HDRI, a matcap image) must go in IndexedDB or the Cache API, and it must go through the same choice. The "storage meter" in My projects is the server quota only.
 10. **Window frame: only `float-window` (PublishWindow) is movable and non-modal.** It has a title bar drag, clamping, `touch-action: none`, z-index 20 and its position in `sessionStorage` only. It has no tabs and is hard-wired to one chip and one slot. Everything else is modal (`has-modal`, z-index 40 or 200): Preferences, Help, `askWindow`, device question. Any rename, delete or replace question asked from a library window will take over the page and stop hotkeys while it is up. The rig library already does this with `askWindow`/`askText`/`tellWindow`. Also: `docs/plans/asset-library.md`, named in `docs/HANDOFF.md:14`, does not exist yet. The CSP is Report-Only, so it would not block a user's file but also gives no protection yet. HDRI, matcap and rig credits exist only as one paragraph each in `THIRD_PARTY_NOTICES.md` and `src/help/credits.ts`, with no per-file source for the HDRIs and no licence file for the matcaps.

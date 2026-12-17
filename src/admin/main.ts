@@ -17,7 +17,7 @@ import { showDeviceNotice } from '../ui/deviceChoice';
 import { askWindow, tellWindow } from '../ui/askWindow';
 
 /**
- * Editor router. `/admin/?p=<id>` goes on to the Present workspace (present/), the frame editor,
+ * Editor router. `/admin/?p=<id>` goes on to the Stage workspace (stage/), the frame editor,
  * where the owner's project is edited; with no `p` it shows the project list + create form,
  * and with accounts on, tabs beside it for the owner's tools over accounts
  * (`?tab=invites|users|audit`). Navigation uses plain links (full reload),
@@ -305,9 +305,9 @@ async function refresh(listEl: HTMLElement): Promise<void> {
       ? '<a class="btn admin-row__open">Sculpt</a>'
       : armature
         ? '<a class="btn admin-row__open">Armature</a>'
-        : // A timelapse or a model opens in the Present workspace, which holds
+        : // A timelapse or a model opens in the Stage workspace, which holds
           // both its tabs: Project and Frames.
-          '<a class="btn admin-row__present">Present</a>';
+          '<a class="btn admin-row__stage">Stage</a>';
     const row = fromHTML(`
       <div class="admin-row">
         <div class="admin-row__thumb">
@@ -379,10 +379,10 @@ async function refresh(listEl: HTMLElement): Promise<void> {
         })();
       });
     } else {
-      // With no frames yet there is nothing to present: it opens on the Frames tab.
+      // With no frames yet there is nothing to stage: it opens on the Frames tab.
       row
-        .querySelector<HTMLAnchorElement>('.admin-row__present')!
-        .setAttribute('href', `/?tl=${encodeURIComponent(p.id)}&present=1${p.frameCount ? '' : '&tab=frames'}&from=owner`);
+        .querySelector<HTMLAnchorElement>('.admin-row__stage')!
+        .setAttribute('href', `/?tl=${encodeURIComponent(p.id)}&stage=1${p.frameCount ? '' : '&tab=frames'}&from=owner`);
     }
 
     // Who sees it, and whether it is a template (docs/accounts.md §5): a
@@ -466,8 +466,8 @@ installSliderScrub();
 // An id from the address goes into request paths: one that is not an id
 // (net/ids) opens nothing, and the list stands in.
 const projectId = new URLSearchParams(window.location.search).get('p');
-// The editor is the Present workspace now: an old link goes to its Frames tab, which asks.
-if (isProjectId(projectId)) window.location.replace(`/?tl=${encodeURIComponent(projectId)}&present=1&tab=frames`);
+// The editor is the Stage workspace now: an old link goes to its Frames tab, which asks.
+if (isProjectId(projectId)) window.location.replace(`/?tl=${encodeURIComponent(projectId)}&stage=1&tab=frames`);
 else {
   // The owner tools are a page: a small notice, and the page works behind it (ui/deviceChoice).
   showDeviceNotice();

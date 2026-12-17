@@ -85,13 +85,13 @@ export const suites = {
     const view = await openMenu(page, 'View');
     t.eq(
       view.items.join('|'),
-      'Frame selected|Frame all|Wireframe|Shadows|Details|Move light|Proportion guide|Poly group colours|References|Arrange references|Hotkeys on tools|Reset tool bar|Scene panel|Model panel|Layers panel|Tool panel|Material panel|Reference panel|Asset library|Hide interface|Armature|Sculpt|Paint|Present',
+      'Frame selected|Frame all|Wireframe|Shadows|Details|Move light|Proportion guide|Poly group colours|References|Arrange references|Hotkeys on tools|Reset tool bar|Scene panel|Model panel|Layers panel|Tool panel|Material panel|Reference panel|Asset library|Hide interface|Armature|Sculpt|Paint|Stage',
       'View: framing, the switches, the five panels, Hide interface and the three workspaces',
     );
     const keys = await page.evaluate(() =>
       Object.fromEntries([...document.querySelectorAll('.file-menu--view .file-menu__item')].map((b) => [b.querySelector('.file-menu__label')?.textContent, b.querySelector('.file-menu__key')?.textContent ?? ''])),
     );
-    t.ok(keys['Frame selected'] === 'F' && keys['Frame all'] === 'A' && /Shift/.test(keys.Wireframe) && keys['Hide interface'] === 'Tab' && /Shift/.test(keys.Present), `each item shows its hotkey (${JSON.stringify(keys)})`);
+    t.ok(keys['Frame selected'] === 'F' && keys['Frame all'] === 'A' && /Shift/.test(keys.Wireframe) && keys['Hide interface'] === 'Tab' && /Shift/.test(keys.Stage), `each item shows its hotkey (${JSON.stringify(keys)})`);
     await closeMenu(page);
 
     const help = await openMenu(page, 'Help');
@@ -127,14 +127,14 @@ export const suites = {
     // The old top row is gone, and what moved is in the strip.
     const gone = await page.evaluate(() => ({
       topbar: [...document.querySelectorAll('.topbar .topchip, .topbar .help-toggle, .topbar .theme-toggle')].filter((c) => c.getClientRects().length > 0).map((c) => c.textContent),
-      present: !!document.querySelector('.present__chip'),
+      stage: !!document.querySelector('.stage__chip'),
       right: !!document.querySelector('.sculpt-toolbar__right'),
       eyeIn: !!document.querySelector('.bz-strip .bz-strip__hide'),
       publishIn: !!document.querySelector('.bz-strip__right .publish-window__chip'),
       theme: !!document.querySelector('.bz-strip .theme-toggle'),
     }));
-    t.eq(gone.topbar.join(','), '', 'no Gallery, Help, Present or theme chip is left showing at the top');
-    t.ok(!gone.present && !gone.right && gone.eyeIn && gone.publishIn && !gone.theme, `Present is a View item, the eye button and Publish are in the strip (${JSON.stringify(gone)})`);
+    t.eq(gone.topbar.join(','), '', 'no Gallery, Help, Stage or theme chip is left showing at the top');
+    t.ok(!gone.stage && !gone.right && gone.eyeIn && gone.publishIn && !gone.theme, `Stage is a View item, the eye button and Publish are in the strip (${JSON.stringify(gone)})`);
     const pub = await page.evaluate(() => document.querySelector('.publish-window__chip').hidden);
     t.ok(pub, 'Publish stays out of sight until a sign-in is found');
 
@@ -150,7 +150,7 @@ export const suites = {
     t.ok(await shown(page, '.bz-menuname'), 'it brings them back');
   },
 
-  /** View: each switch acts and carries a check; the panels and Hide interface and Present are the old commands. */
+  /** View: each switch acts and carries a check; the panels and Hide interface and Stage are the old commands. */
   async shellView(page, base, t) {
     await openSculpt(page, base);
     const checked = (label) =>
@@ -208,14 +208,14 @@ export const suites = {
     const after = await page.evaluate(() => window.__sculpt.viewer.camera.position.length());
     t.ok(Math.abs(after - before) > 1, `Frame selected moves the view (${before.toFixed(0)} to ${after.toFixed(0)})`);
 
-    // Present, from the menu; the path's Sculpt step leaves.
+    // Stage, from the menu; the path's Sculpt step leaves.
     await openMenu(page, 'View');
-    await pick(page, 'Present');
-    await page.waitForFunction(() => document.body.classList.contains('presenting'), null, { timeout: 5000 });
-    t.ok(await shown(page, '.bz-strip'), 'Present, from View: the strip stays');
-    t.ok(await shown(page, '.present-bar'), 'and its bar is up');
+    await pick(page, 'Stage');
+    await page.waitForFunction(() => document.body.classList.contains('stageActive'), null, { timeout: 5000 });
+    t.ok(await shown(page, '.bz-strip'), 'Stage, from View: the strip stays');
+    t.ok(await shown(page, '.stage-bar'), 'and its bar is up');
     await page.click('.bz-ws__step[data-workspace="sculpt"]');
-    await page.waitForFunction(() => !document.body.classList.contains('presenting'), null, { timeout: 5000 });
+    await page.waitForFunction(() => !document.body.classList.contains('stageActive'), null, { timeout: 5000 });
 
     // Hide interface, from the menu.
     await openMenu(page, 'View');
@@ -227,7 +227,7 @@ export const suites = {
   },
 
   /**
-   * Hide the interface slides: tabs out to their sides, the strip up, the tool bar (and Present's
+   * Hide the interface slides: tabs out to their sides, the strip up, the tool bar (and Stage's
    * bar) down, the edge controls left; hidden, nothing takes a tap (the canvas is under each old
    * place); showing reverses it; reduced motion is instant. Mid-slide and hidden shots go to
    * $SLIDE_SHOTS when it is set.
@@ -258,7 +258,7 @@ export const suites = {
           left: all('.panel--left > .panel__handle'),
           right: all('.panel:not(.panel--left) > .panel__handle'),
           edge: one('.bz-edge'),
-          bar: one('.sculpt-toolbar__brushes') ?? one('.present-bar'),
+          bar: one('.sculpt-toolbar__brushes') ?? one('.stage-bar'),
         };
       });
     const hitAt = (pts) =>
@@ -278,7 +278,7 @@ export const suites = {
     const cycle = async (where) => {
       const tag = where.replace(/\W+/g, '-');
       const before = await geo();
-      t.ok(before.strip && before.bar && (before.left.length > 0 || /Present/.test(where)) && before.right.length > 0, `${where}: strip, bar and tabs are up (Present has none at the left now that Material is at the right)`);
+      t.ok(before.strip && before.bar && (before.left.length > 0 || /Stage/.test(where)) && before.right.length > 0, `${where}: strip, bar and tabs are up (Stage has none at the left now that Material is at the right)`);
       const spots = [
         ...(before.edge ? [centre(before.edge)] : []),
         centre(before.bar),
@@ -321,7 +321,7 @@ export const suites = {
       await shot(`${tag}-2-hidden`);
       const focusable = await page.evaluate(() => {
         const out = [];
-        for (const el of document.querySelectorAll('.panel__handle, .bz-edge button, .bz-edge input, .sculpt-toolbar__btn, .present-bar button, .bz-menuname')) {
+        for (const el of document.querySelectorAll('.panel__handle, .bz-edge button, .bz-edge input, .sculpt-toolbar__btn, .stage-bar button, .bz-menuname')) {
           if (getComputedStyle(el).visibility !== 'hidden') out.push(el.className);
         }
         return out;
@@ -361,13 +361,13 @@ export const suites = {
     await page.click('.bz-strip__hide');
     await page.waitForTimeout(400);
 
-    // Present, from Sculpt: its bar slides down.
-    await page.click('.bz-ws__step[data-workspace="present"]');
-    await page.waitForFunction(() => document.body.classList.contains('presenting'), null, { timeout: 5000 });
+    // Stage, from Sculpt: its bar slides down.
+    await page.click('.bz-ws__step[data-workspace="stage"]');
+    await page.waitForFunction(() => document.body.classList.contains('stageActive'), null, { timeout: 5000 });
     await page.waitForTimeout(500);
-    await cycle('Present');
+    await cycle('Stage');
     await page.click('.bz-ws__step[data-workspace="sculpt"]');
-    await page.waitForFunction(() => !document.body.classList.contains('presenting'), null, { timeout: 5000 });
+    await page.waitForFunction(() => !document.body.classList.contains('stageActive'), null, { timeout: 5000 });
 
     // Reduced motion: no slide, the hidden state at once.
     await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -430,7 +430,7 @@ export const suites = {
   },
 
   /**
-   * The workspace path (Armature > Sculpt > Paint > Present) in each workspace, Present as a
+   * The workspace path (Armature > Sculpt > Paint > Stage) in each workspace, Stage as a
    * workspace (its bar, its Output tab, Publish only there), and Armature as a step like the others.
    */
   async shellWorkspaces(page, base, t) {
@@ -441,12 +441,12 @@ export const suites = {
     // --- Sculpt -------------------------------------------------------------
     await openSculpt(page, base);
     await page.addStyleTag({ content: '.panel { transition: none !important; }' });
-    t.eq(await path(), 'Armature > Sculpt* > Paint > Present', 'Sculpt: the path reads Armature, Sculpt, Paint, Present with Sculpt current');
+    t.eq(await path(), 'Armature > Sculpt* > Paint > Stage', 'Sculpt: the path reads Armature, Sculpt, Paint, Stage with Sculpt current');
     const look = await page.evaluate(() => {
       const css = (el) => getComputedStyle(el);
       const r = (el) => el.getBoundingClientRect();
       const cur = document.querySelector('.bz-ws__step[aria-current="step"]');
-      const other = document.querySelector('.bz-ws__step[data-workspace="present"]');
+      const other = document.querySelector('.bz-ws__step[data-workspace="stage"]');
       const sep = document.querySelector('.bz-strip__sep');
       const arrow = document.querySelector('.bz-ws__sep');
       return {
@@ -459,9 +459,9 @@ export const suites = {
     t.ok(look.curBg === 'rgb(34, 34, 34)' && look.curColor === 'rgb(242, 242, 242)' && look.curWeight === '600' && look.size === '13px', `the current step: the viewport's fill, text colour, weight 600, 13px (${JSON.stringify(look)})`);
     t.ok(look.h === 24 && look.pad === '10px' && look.otherColor === 'rgb(179, 179, 179)' && look.otherWeight === '400', 'steps are 24px tall with 10px sides; the others are secondary text');
     t.ok(look.sepW === 1 && look.sepH === 12 && look.sepBg === 'rgb(68, 68, 68)' && look.arrowColor === 'rgb(125, 125, 125)' && look.arrows === 3 && look.after, 'a 1x12 separator after the menus, and a dim arrow between the steps');
-    await page.hover('.bz-ws__step[data-workspace="present"]');
+    await page.hover('.bz-ws__step[data-workspace="stage"]');
     const hov = await page.evaluate(() => {
-      const s = getComputedStyle(document.querySelector('.bz-ws__step[data-workspace="present"]'));
+      const s = getComputedStyle(document.querySelector('.bz-ws__step[data-workspace="stage"]'));
       return [s.backgroundColor, s.color];
     });
     t.eq(hov.join('|'), 'rgb(75, 75, 75)|rgb(242, 242, 242)', 'a hovered step takes the hover fill and full text');
@@ -475,11 +475,11 @@ export const suites = {
     t.ok(await page.evaluate(() => window.__sculpt.publishWindow.isOpen()), 'and File > Publish… opens the window in Sculpt');
     await page.evaluate(() => void window.__sculpt.publishWindow.close());
 
-    // --- Present: pressing the step ------------------------------------------
-    await step('present');
-    await page.waitForFunction(() => document.body.classList.contains('presenting'), null, { timeout: 5000 });
-    t.eq(await path(), 'Armature > Sculpt > Paint > Present*', 'pressing Present enters it, Present current');
-    t.ok(await chip(), 'Present: Publish shows in the strip, signed in');
+    // --- Stage: pressing the step ------------------------------------------
+    await step('stage');
+    await page.waitForFunction(() => document.body.classList.contains('stageActive'), null, { timeout: 5000 });
+    t.eq(await path(), 'Armature > Sculpt > Paint > Stage*', 'pressing Stage enters it, Stage current');
+    t.ok(await chip(), 'Stage: Publish shows in the strip, signed in');
     const pub = await page.evaluate(() => {
       const el = document.querySelector('.publish-window__chip');
       const s = getComputedStyle(el);
@@ -498,27 +498,27 @@ export const suites = {
     const ws = await page.evaluate(() => {
       const vis = (sel) => [...document.querySelectorAll(sel)].some((e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden');
       const tabs = [...document.querySelectorAll('.panel > .panel__handle')].filter((h) => h.getClientRects().length > 0).map((h) => ({ n: h.querySelector('.handle__label').textContent, l: h.getBoundingClientRect().left }));
-      return { toolbar: vis('.sculpt-toolbar__brushes'), edge: vis('.bz-edge'), tabs: tabs.sort((a, b) => a.l - b.l).map((x) => x.n).join(), done: !!document.querySelector('.present-bar__done') };
+      return { toolbar: vis('.sculpt-toolbar__brushes'), edge: vis('.bz-edge'), tabs: tabs.sort((a, b) => a.l - b.l).map((x) => x.n).join(), done: !!document.querySelector('.stage-bar__done') };
     });
     t.ok(!ws.toolbar && !ws.edge && ws.tabs === 'Scene,Camera,Light,Render,Output' && !ws.done, `no tool bar, no edge controls, no Model or Tool tabs; the tabs are Scene, Camera, Light, Render, Output, and there is no Done (${JSON.stringify(ws)})`);
 
     // The bar: bottom centre, flush, the panel's colour.
     const bar = await page.evaluate(() => {
-      const el = document.querySelector('.present-bar');
+      const el = document.querySelector('.stage-bar');
       const r = el.getBoundingClientRect();
       return {
         bottom: r.bottom, h: innerHeight, centre: r.left + r.width / 2, w: innerWidth, bg: getComputedStyle(el).backgroundColor,
-        kids: [...el.querySelectorAll('button, .compact')].map((k) => k.className.split(' ').find((c) => c.startsWith('present-bar__') && c !== 'present-bar__btn') ?? k.className),
-        play: el.querySelector('.present-bar__play .fi')?.className,
+        kids: [...el.querySelectorAll('button, .compact')].map((k) => k.className.split(' ').find((c) => c.startsWith('stage-bar__') && c !== 'stage-bar__btn') ?? k.className),
+        play: el.querySelector('.stage-bar__play .fi')?.className,
       };
     });
     t.ok(bar.bottom === bar.h && Math.abs(bar.centre - bar.w / 2) < 1 && bar.bg === 'rgb(44, 44, 44)', `the bar is at the bottom centre, flush, on the panel colour (${JSON.stringify(bar)})`);
-    t.ok(bar.kids.join() === 'present-bar__play,present-bar__speed' && /fi-ss-play/.test(bar.play), 'it holds the play button (fi-ss-play) and the Speed field, and no second Save image');
-    await page.click('.present-bar__play');
-    t.ok(await page.evaluate(() => /fi-ss-pause/.test(document.querySelector('.present-bar__play .fi').className) && window.__sculpt.present.isTurning()), 'play turns the turntable and the glyph becomes pause (fi-ss-pause)');
-    await page.click('.present-bar__play');
+    t.ok(bar.kids.join() === 'stage-bar__play,stage-bar__speed' && /fi-ss-play/.test(bar.play), 'it holds the play button (fi-ss-play) and the Speed field, and no second Save image');
+    await page.click('.stage-bar__play');
+    t.ok(await page.evaluate(() => /fi-ss-pause/.test(document.querySelector('.stage-bar__play .fi').className) && window.__sculpt.stage.isTurning()), 'play turns the turntable and the glyph becomes pause (fi-ss-pause)');
+    await page.click('.stage-bar__play');
 
-    // Render opens with Present and starts with Display; Output is its own tab again, with the saves (owner, 2026-12-04).
+    // Render opens with Stage and starts with Display; Output is its own tab again, with the saves (owner, 2026-12-04).
     const render = await page.evaluate(() => {
       const p = document.querySelector('.panel--render');
       return { open: !p.classList.contains('panel--collapsed'), heading: p.querySelector('.panel__title').textContent, sections: [...p.querySelectorAll('.section h3')].map((h) => h.textContent).join() };
@@ -537,31 +537,31 @@ export const suites = {
     });
     t.ok(out.open && out.heading === 'Output' && out.sections === 'Image,Turntable', `Output opens with the heading, and sections Image and Turntable (${JSON.stringify(out)})`);
     t.ok(out.buttons.startsWith('Save image,Save turntable') && out.selects.startsWith('MP4/GIF | Window, 1x/Window, 2x'), `with Save image, the format and size choices and Save turntable (${out.buttons}; ${out.selects})`);
-    await page.selectOption('.present-out__format', 'gif');
-    await page.selectOption('.present-out__size', '2');
-    t.ok(await page.evaluate(() => window.__sculpt.present.getClipFormat() === 'gif' && window.__sculpt.present.getClipScale() === 2), 'the format and size selects set the clip');
-    await page.selectOption('.present-out__format', 'mp4');
-    await page.selectOption('.present-out__size', '1');
-    const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 240_000 }), page.click('.present-out__save', { timeout: 240_000 })]);
+    await page.selectOption('.stage-out__format', 'gif');
+    await page.selectOption('.stage-out__size', '2');
+    t.ok(await page.evaluate(() => window.__sculpt.stage.getClipFormat() === 'gif' && window.__sculpt.stage.getClipScale() === 2), 'the format and size selects set the clip');
+    await page.selectOption('.stage-out__format', 'mp4');
+    await page.selectOption('.stage-out__size', '1');
+    const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 240_000 }), page.click('.stage-out__save', { timeout: 240_000 })]);
     t.eq(dl.suggestedFilename(), 'Sculpt.png', 'Save image in the Output panel saves the PNG');
     // Render and Output are the tabs at the right; opening one closes the other.
     t.ok((await isOpen(page, 'panel--output')) && !(await isOpen(page, 'panel--render')), 'the Output tab opened Output and closed Render');
     await tab(page, 'panel--render');
     t.ok((await isOpen(page, 'panel--render')) && !(await isOpen(page, 'panel--output')), 'and Render takes it back');
 
-    // --- Present > Sculpt, and Esc --------------------------------------------
+    // --- Stage > Sculpt, and Esc --------------------------------------------
     await step('sculpt');
-    await page.waitForFunction(() => !document.body.classList.contains('presenting'), null, { timeout: 5000 });
-    t.eq(await path(), 'Armature > Sculpt* > Paint > Present', 'the Sculpt step leaves Present');
+    await page.waitForFunction(() => !document.body.classList.contains('stageActive'), null, { timeout: 5000 });
+    t.eq(await path(), 'Armature > Sculpt* > Paint > Stage', 'the Sculpt step leaves Stage');
     t.ok(!(await chip()) && !(await shown(page, '.panel--render .panel__handle')), 'Publish and the Render tab are gone with it');
     await page.keyboard.press('Shift+4');
-    await page.waitForFunction(() => document.body.classList.contains('presenting'), null, { timeout: 5000 });
+    await page.waitForFunction(() => document.body.classList.contains('stageActive'), null, { timeout: 5000 });
     await page.keyboard.press('Escape');
     await page.waitForTimeout(300);
-    t.ok(await page.evaluate(() => document.body.classList.contains('presenting')), 'Esc does not leave Present');
+    t.ok(await page.evaluate(() => document.body.classList.contains('stageActive')), 'Esc does not leave Stage');
     await page.keyboard.press('Shift+2');
-    await page.waitForFunction(() => !document.body.classList.contains('presenting'), null, { timeout: 5000 });
-    t.eq(await path(), 'Armature > Sculpt* > Paint > Present', 'Shift+2 leaves too');
+    await page.waitForFunction(() => !document.body.classList.contains('stageActive'), null, { timeout: 5000 });
+    t.eq(await path(), 'Armature > Sculpt* > Paint > Stage', 'Shift+2 leaves too');
 
     // --- Armature is a step like the others: nothing asked, no page change, no figure made ------
     const namesNow = () => page.evaluate(() => window.__sculpt.session.getMeshes().map((m) => window.__sculpt.session.getMeshName(m)).join());
@@ -573,15 +573,15 @@ export const suites = {
     await page.waitForFunction(() => !!window.__armature, null, { timeout: 90_000 });
     await page.waitForTimeout(300);
     t.ok(!(await page.evaluate(() => !!document.querySelector('.bz-ask'))), "the path's Armature step asks nothing");
-    t.eq(await path(), 'Armature* > Sculpt > Paint > Present', 'Armature: the path has Armature current and no step dim');
+    t.eq(await path(), 'Armature* > Sculpt > Paint > Stage', 'Armature: the path has Armature current and no step dim');
     t.ok((await page.evaluate(() => window.__marker)) === 'same page' && new URL(page.url()).searchParams.get('armature') === '1', 'on the same page, whose address now says armature=1');
     t.eq(await chip(), false, 'Armature: no Publish button in the strip');
-    // Present and Paint are one press away from Armature, as from any workspace.
-    await step('present');
-    await page.waitForFunction(() => document.body.classList.contains('presenting'), null, { timeout: 5000 });
-    t.eq(await path(), 'Armature > Sculpt > Paint > Present*', 'Present is one press from Armature');
+    // Stage and Paint are one press away from Armature, as from any workspace.
+    await step('stage');
+    await page.waitForFunction(() => document.body.classList.contains('stageActive'), null, { timeout: 5000 });
+    t.eq(await path(), 'Armature > Sculpt > Paint > Stage*', 'Stage is one press from Armature');
     await step('armature');
-    await page.waitForFunction(() => !document.body.classList.contains('presenting') && document.body.classList.contains('armature-ws'), null, { timeout: 5000 });
+    await page.waitForFunction(() => !document.body.classList.contains('stageActive') && document.body.classList.contains('armature-ws'), null, { timeout: 5000 });
     await step('paint');
     await page.waitForFunction(() => document.body.classList.contains('paint-ws') && !document.body.classList.contains('armature-ws'), null, { timeout: 5000 });
     await step('armature');
@@ -589,7 +589,7 @@ export const suites = {
     // Sculpt is a switch, not a send: the scene is as it was and no figure is made.
     await step('sculpt');
     await page.waitForFunction(() => !document.body.classList.contains('armature-ws'), null, { timeout: 5000 });
-    t.eq(await path(), 'Armature > Sculpt* > Paint > Present', 'the Sculpt step comes back to Sculpt');
+    t.eq(await path(), 'Armature > Sculpt* > Paint > Stage', 'the Sculpt step comes back to Sculpt');
     t.ok((await namesNow()) === meshes0 && (await page.evaluate(() => window.__marker)) === 'same page', 'with the scene as it was, no figure made, on the same page');
   },
 
@@ -856,7 +856,7 @@ export const suites = {
     const names = await page.evaluate(() => [...document.querySelectorAll('.bz-strip__menus .bz-menuname')].map((b) => b.textContent));
     t.eq(names.join(','), 'File,Edit,View,Help', 'Armature has the four menus');
     const view = await openMenu(page, 'View');
-    t.eq(view.items.join('|'), 'Frame all|Wireframe|Shadows|Details|Move light|Proportion guide|References|Arrange references|Armature panel|Material panel|Reference panel|Hide interface|Armature|Sculpt|Paint|Present', 'its View menu has what applies');
+    t.eq(view.items.join('|'), 'Frame all|Wireframe|Shadows|Details|Move light|Proportion guide|References|Arrange references|Armature panel|Material panel|Reference panel|Hide interface|Armature|Sculpt|Paint|Stage', 'its View menu has what applies');
     await closeMenu(page);
     t.ok(await shown(page, '.bz-strip__hide'), 'the eye button is in the strip');
     const tabs = await page.evaluate(() => ['armature', 'reference'].map((c) => document.querySelector(`.panel--${c} .panel__handle`).getBoundingClientRect()).map((r) => [r.left, r.right, r.top, r.height]));

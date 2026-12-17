@@ -5,7 +5,7 @@ import { createGifSink } from './gif';
 import type { ReelFormat, VideoSink } from './types';
 
 /**
- * Present mode's Save turntable: one full turn of the camera about the
+ * Stage mode's Save turntable: one full turn of the camera about the
  * subject's vertical axis, from the view as it stands, at the turntable's
  * own speed (so 36°/s is a ten-second clip), rendered offline frame by
  * frame - never grabbed from the live loop. Each frame sets the camera's

@@ -490,11 +490,11 @@ export interface LookHost {
 }
 
 /**
- * Whether a change of the lights or of the environment can be seen in the view now: Present always shows them; the
+ * Whether a change of the lights or of the environment can be seen in the view now: Stage always shows them; the
  * working views draw them only in Lit (Matcap ignores the scene's lights).
  */
 export function lightShows(host: LookHost): boolean {
-  return host.workspace() === 'present' || document.body.classList.contains('presenting') || host.viewer.getMaterial() === 'lit';
+  return host.workspace() === 'stage' || document.body.classList.contains('stageActive') || host.viewer.getMaterial() === 'lit';
 }
 
 const refreshControls = (): void => void window.dispatchEvent(new Event(CONTROLS_REFRESH_EVENT));
@@ -685,7 +685,7 @@ export class LightingView extends TileView {
     } else lights.applyPreset(item.id);
     refreshControls();
     this.repaint();
-    if (!lightShows(this.host)) this.ctx.say('Shows in Present.');
+    if (!lightShows(this.host)) this.ctx.say('Shows in Stage.');
   }
 }
 
@@ -748,7 +748,7 @@ export class HdrisView extends TileView {
         return;
       }
       refreshControls();
-      if (!lightShows(this.host)) this.ctx.say('Shows in Present.');
+      if (!lightShows(this.host)) this.ctx.say('Shows in Stage.');
     });
   }
 }

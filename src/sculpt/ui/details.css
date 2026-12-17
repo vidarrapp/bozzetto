@@ -84,8 +84,8 @@ body.bz-shell.chrome-hidden .bz-details {
     visibility 0s linear 0.2s;
 }
 
-/* Present has no edit tools to speak of. */
-body.presenting .bz-details {
+/* Stage has no edit tools to speak of. */
+body.stageActive .bz-details {
   display: none;
 }
 

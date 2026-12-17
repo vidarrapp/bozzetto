@@ -1,4 +1,4 @@
-// Present mode in Sculpt (sculpt/ui/Present.ts): in and out by the hotkey,
+// Stage mode in Sculpt (sculpt/ui/Stage.ts): in and out by the hotkey,
 // the chip and Esc with the interface put back as it was; the brushes, the
 // gizmo and the keys that edit locked while orbit still turns the view;
 // the Render panel reachable, and Tab's interplay with it (Tab and the
@@ -9,7 +9,7 @@
 // turntable's MP4 and GIF, one turn at the slider's speed, at the size and
 // frame rate asked, Cancel leaving no file and the view as it was, the
 // live turntable carrying on and no edit made; a publish and a
-// Save to library from Present storing the camera and the look, the viewer
+// Save to library from Stage storing the camera and the look, the viewer
 // opening the published model at them, and the thumbnail of the presented
 // view; and the iPad's portrait screen, fingers navigating.
 import { readFileSync } from 'node:fs';
@@ -37,11 +37,11 @@ const ui = (page) =>
       const cs = getComputedStyle(el);
       return el.getClientRects().length > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' && Number(cs.opacity) > 0;
     };
-    const { scenePanel, modelPanel, sculptPanel, input, gizmo, present } = window.__sculpt;
+    const { scenePanel, modelPanel, sculptPanel, input, gizmo, stage } = window.__sculpt;
     const render = document.querySelector('.panel--render');
     const output = document.querySelector('.panel--output');
     return {
-      presenting: document.body.classList.contains('presenting') && present.isActive(),
+      stageActive: document.body.classList.contains('stageActive') && stage.isActive(),
       chrome: document.body.classList.contains('chrome-hidden'),
       open: {
         scene: !scenePanel.isCollapsed(),
@@ -65,7 +65,7 @@ const ui = (page) =>
         output: shown('.panel--output .panel__handle'),
         reference: shown('.panel--reference .panel__handle'),
         publish: shown('.publish-window__chip'),
-        bar: shown('.present-bar'),
+        bar: shown('.stage-bar'),
         menus: shown('.bz-menuname'),
         hide: shown('.bz-strip__hide'),
       },
@@ -234,7 +234,7 @@ function publishFake() {
 }
 
 export const suites = {
-  async present(page, base, t) {
+  async stage(page, base, t) {
     await openForInput(page, base);
     await page.addStyleTag({ content: '.panel { transition: none !important; }' });
 
@@ -247,22 +247,22 @@ export const suites = {
     });
     await press(page, 'q');
     const before = await ui(page);
-    t.ok(before.open.scene && before.open.tool && before.selecting && !before.presenting && before.shown.menus, `set up: Scene and Tool open, the Select tool up, the strip's menus showing (${show(before)})`);
-    // Present is a View item now, with its hotkey beside it.
+    t.ok(before.open.scene && before.open.tool && before.selecting && !before.stageActive && before.shown.menus, `set up: Scene and Tool open, the Select tool up, the strip's menus showing (${show(before)})`);
+    // Stage is a View item now, with its hotkey beside it.
     await page.click('.bz-menuname:text-is("View")');
-    const presentItem = await page.evaluate(() => {
-      const item = [...document.querySelectorAll('.file-menu--view .file-menu__item')].find((b) => b.querySelector('.file-menu__label')?.textContent === 'Present');
+    const stageItem = await page.evaluate(() => {
+      const item = [...document.querySelectorAll('.file-menu--view .file-menu__item')].find((b) => b.querySelector('.file-menu__label')?.textContent === 'Stage');
       return item ? item.querySelector('.file-menu__key')?.textContent : null;
     });
-    t.ok(presentItem && /Shift \+ 4|Shift\+4/.test(presentItem), `View has Present, and shows the hotkey ("${presentItem}")`);
+    t.ok(stageItem && /Shift \+ 4|Shift\+4/.test(stageItem), `View has Stage, and shows the hotkey ("${stageItem}")`);
     await press(page, 'Escape');
 
     await press(page, 'Shift+4');
     let now = await ui(page);
-    t.ok(now.presenting && now.shown.bar && now.shown.render && now.shown.output && now.shown.menus, `Shift+4 presents: the bar and the Render and Output tabs up (${show(now.shown)})`);
-    t.ok(!now.shown.material && !now.shown.reference, `the Material tab is dropped from Present and the Reference tab is put away (${show(now.shown)})`);
+    t.ok(now.stageActive && now.shown.bar && now.shown.render && now.shown.output && now.shown.menus, `Shift+4 presents: the bar and the Render and Output tabs up (${show(now.shown)})`);
+    t.ok(!now.shown.material && !now.shown.reference, `the Material tab is dropped from Stage and the Reference tab is put away (${show(now.shown)})`);
     t.ok(now.open.render && !now.open.output, `the Render panel opens with it, and Output waits to be asked (${show(now.open)})`);
-    t.eq(now.path, 'Armature > Sculpt > Paint > Present*', 'the path shows Present as the current step');
+    t.eq(now.path, 'Armature > Sculpt > Paint > Stage*', 'the path shows Stage as the current step');
     t.ok(
       !now.shown.toolbar && !now.shown.rail && !now.shown.model && !now.shown.tool,
       `the toolbar, the brush rail and the Model and Tool panels are hidden (the Scene tab stays, for lights and cameras), the strip stays (${show(now.shown)})`,
@@ -270,13 +270,13 @@ export const suites = {
     t.ok(!now.selecting && now.gizmo === null && !now.open.scene && !now.open.tool, `the Select tool and the side panels are put away (${show(now)})`);
     const highlighted = await page.evaluate(() => window.__sculpt.viewer.isSculptHighlighted('primary'));
     t.ok(!highlighted, 'and no selection outline is drawn');
-    // Esc with nothing open and the interface showing changes nothing: Present is left by a workspace key.
-    const inPresent = await ui(page);
+    // Esc with nothing open and the interface showing changes nothing: Stage is left by a workspace key.
+    const inStage = await ui(page);
     await press(page, 'Escape');
     await page.waitForTimeout(300);
-    t.ok(same(await ui(page), inPresent), 'Esc in Present with nothing open changes nothing');
+    t.ok(same(await ui(page), inStage), 'Esc in Stage with nothing open changes nothing');
     await press(page, 'Shift+2');
-    let after = await uiOnce(page, (u) => !u.presenting && u.shown.toolbar && u.shown.rail);
+    let after = await uiOnce(page, (u) => !u.stageActive && u.shown.toolbar && u.shown.rail);
     t.ok(same(after, before), `Shift+2 puts everything back as it was (${show(after)})`);
 
     // The chip in, Esc out; then the gizmo, in its mode, comes back too.
@@ -284,15 +284,15 @@ export const suites = {
     await press(page, 'e'); // the rotate gizmo
     const gizmoBefore = await ui(page);
     await page.click('.bz-menuname:text-is("View")');
-    await page.click('.file-menu--view .file-menu__item:has(.file-menu__label:text-is("Present"))');
+    await page.click('.file-menu--view .file-menu__item:has(.file-menu__label:text-is("Stage"))');
     now = await ui(page);
-    t.ok(now.presenting && now.gizmo === null, `View > Present presents too, the gizmo put away (${show(now)})`);
-    // The menu shuts as its item runs; Esc must reach Present, not a menu still closing.
+    t.ok(now.stageActive && now.gizmo === null, `View > Stage presents too, the gizmo put away (${show(now)})`);
+    // The menu shuts as its item runs; Esc must reach Stage, not a menu still closing.
     await page.waitForFunction(() => !document.querySelector('.bz-menuname.is-open, .file-menu:not([hidden]) .file-menu__item:focus'), null, { timeout: 5000 }).catch(() => {});
     await page.waitForTimeout(150);
     await press(page, 'Shift+2');
     // Leaving takes a few frames on a busy machine (the slide back, the panels coming up).
-    await page.waitForFunction(() => !document.body.classList.contains('presenting'), null, { timeout: 5000 }).catch(() => {});
+    await page.waitForFunction(() => !document.body.classList.contains('stageActive'), null, { timeout: 5000 }).catch(() => {});
     await page.waitForTimeout(300);
     after = await uiOnce(page, (u) => same(u, gizmoBefore));
     t.ok(same(after, gizmoBefore) && after.gizmo === 'rotate' && !after.shown.output, `Shift+2 leaves, the rotate gizmo back (${show(after)})`);
@@ -313,12 +313,12 @@ export const suites = {
     for (const p of path.slice(1)) await page.mouse.move(...p, { steps: 2 });
     await page.mouse.up();
     await settle(page);
-    t.eq(await meshSum(page), sum, 'presenting, a drag across the model leaves every vertex where it was');
+    t.eq(await meshSum(page), sum, 'In Stage, a drag across the model leaves every vertex where it was');
     t.eq(await strokeCount(page), strokes, 'and starts no stroke');
     t.ok(camMoved(home, await camera(page)) > 3e-4, `while it orbits the view (moved ${camMoved(home, await camera(page)).toExponential(1)} of its distance)`);
     for (const k of ['2', 't', 'w', 'q', 'x', 'Control+z', 'Control+d', 'Delete', 'ArrowDown']) await press(page, k);
     now = await ui(page);
-    t.ok(now.tool === tool && now.gizmo === null && !now.selecting && now.presenting, `the brush, gizmo, select and edit keys do nothing (${show(now)})`);
+    t.ok(now.tool === tool && now.gizmo === null && !now.selecting && now.stageActive, `the brush, gizmo, select and edit keys do nothing (${show(now)})`);
     t.eq(await meshSum(page), sum, 'nor does undo, subdivide or delete touch the scene');
     t.eq(await page.evaluate(() => window.__sculpt.session.getMeshes().length), 1, 'the object is still there');
     const zoomFrom = await camera(page);
@@ -331,15 +331,15 @@ export const suites = {
     // --- the Render panel, and Tab -----------------------------------------
     await setRender(page, true);
     now = await ui(page);
-    t.ok(now.open.render && now.shown.render, 'the Render panel opens in Present');
-    // The Display section is Render's in Present (owner, 2026-12-04), at its top, with the Colour choice it has in Sculpt and Paint.
+    t.ok(now.open.render && now.shown.render, 'the Render panel opens in Stage');
+    // The Display section is Render's in Stage (owner, 2026-12-04), at its top, with the Colour choice it has in Sculpt and Paint.
     t.eq(
       await page.evaluate(() => document.querySelector('.panel--render .panel__body .section h3').textContent),
       'Display',
-      'Render starts with the Display section in Present',
+      'Render starts with the Display section in Stage',
     );
-    // Material is dropped from Present (owner, 2026-12-13): the panel is gone; its Display section is Render's.
-    t.ok(await page.evaluate(() => ![...document.querySelectorAll('.panel--material > .panel__handle')].some((h) => h.getClientRects().length > 0)), 'Present drops the Material panel (it has no tab)');
+    // Material is dropped from Stage (owner, 2026-12-13): the panel is gone; its Display section is Render's.
+    t.ok(await page.evaluate(() => ![...document.querySelectorAll('.panel--material > .panel__handle')].some((h) => h.getClientRects().length > 0)), 'Stage drops the Material panel (it has no tab)');
     const plain = await page.evaluate(async () => {
       const mats = window.__sculpt.viewer.materials;
       const sel = [...document.querySelectorAll('.panel--render select')].find((x) => [...x.options].some((o) => o.textContent === 'Albedo only'));
@@ -358,46 +358,46 @@ export const suites = {
     await page.waitForFunction(() => !document.querySelector('.panel--lighting').classList.contains('panel--collapsed'), null, { timeout: 5000 });
     await press(page, 'Tab');
     now = await ui(page);
-    t.ok(!(await page.evaluate(() => !document.querySelector('.panel--lighting').classList.contains('panel--collapsed'))) && !now.chrome && now.presenting, `Tab first closes the open panel (${show(now)})`);
+    t.ok(!(await page.evaluate(() => !document.querySelector('.panel--lighting').classList.contains('panel--collapsed'))) && !now.chrome && now.stageActive, `Tab first closes the open panel (${show(now)})`);
     await press(page, 'Tab');
-    const allHidden = (u) => u.chrome && !u.shown.render && !u.shown.bar && !u.shown.menus && u.presenting;
+    const allHidden = (u) => u.chrome && !u.shown.render && !u.shown.bar && !u.shown.menus && u.stageActive;
     now = await uiOnce(page, allHidden);
     t.ok(allHidden(now), `Tab again hides everything, the bar included (${show(now.shown)})`);
     t.ok(now.shown.hide, "but the strip's hide button, in its corner");
-    t.eq(await page.evaluate(() => document.querySelector('.present-bar__chrome')), null, 'the bar has no hide switch of its own');
-    const allBack = (u) => !u.chrome && u.shown.render && u.shown.bar && u.shown.menus && u.presenting;
+    t.eq(await page.evaluate(() => document.querySelector('.stage-bar__chrome')), null, 'the bar has no hide switch of its own');
+    const allBack = (u) => !u.chrome && u.shown.render && u.shown.bar && u.shown.menus && u.stageActive;
     await page.click('.bz-strip__hide');
     now = await uiOnce(page, allBack);
-    t.ok(allBack(now), `the hide button brings it all back, still presenting (${show(now.shown)})`);
+    t.ok(allBack(now), `the hide button brings it all back, still in Stage (${show(now.shown)})`);
     await page.click('.bz-strip__hide');
     now = await uiOnce(page, allHidden);
     t.ok(allHidden(now), `and hides it all again (${show(now.shown)})`);
     await press(page, 'Tab');
     now = await uiOnce(page, allBack);
     t.ok(allBack(now), `as Tab brings it back (${show(now.shown)})`);
-    t.ok(now.shown.hide, `the hide button shows in Present (${show(now.shown)})`);
+    t.ok(now.shown.hide, `the hide button shows in Stage (${show(now.shown)})`);
     // Tab closes what is open, then hides the interface: up to two presses.
     for (let i = 0; i < 3 && !(await ui(page)).chrome; i++) {
       await press(page, 'Tab');
       await page.waitForTimeout(500);
     }
-    now = await uiOnce(page, (u) => u.chrome && u.presenting);
-    t.ok(now.chrome && now.presenting, 'hidden again');
+    now = await uiOnce(page, (u) => u.chrome && u.stageActive);
+    t.ok(now.chrome && now.stageActive, 'hidden again');
     await press(page, 'Escape');
     now = await uiOnce(page, allBack);
-    t.ok(allBack(now), `Esc brings the hidden interface back and does not leave Present (${show(now.shown)})`);
+    t.ok(allBack(now), `Esc brings the hidden interface back and does not leave Stage (${show(now.shown)})`);
     await press(page, 'Shift+2');
     // The interface slides back in: wait for its end.
-    now = await uiOnce(page, (u) => !u.presenting && !u.chrome && u.shown.toolbar && u.shown.rail);
-    t.ok(!now.presenting && !now.chrome && now.shown.toolbar && now.shown.rail, `Shift+2 leaves Present with the interface as it was (${show(now)})`);
-    // Hidden before Present, hidden after.
+    now = await uiOnce(page, (u) => !u.stageActive && !u.chrome && u.shown.toolbar && u.shown.rail);
+    t.ok(!now.stageActive && !now.chrome && now.shown.toolbar && now.shown.rail, `Shift+2 leaves Stage with the interface as it was (${show(now)})`);
+    // Hidden before Stage, hidden after.
     await press(page, 'Tab');
     await press(page, 'Tab');
     const hiddenBefore = await ui(page);
     await press(page, 'Shift+4');
     await press(page, 'Shift+2');
     after = await ui(page);
-    t.ok(hiddenBefore.chrome && after.chrome && !after.presenting, 'Tab-hidden going in, Tab-hidden coming out');
+    t.ok(hiddenBefore.chrome && after.chrome && !after.stageActive, 'Tab-hidden going in, Tab-hidden coming out');
     await press(page, 'Tab');
 
     // --- the turntable -----------------------------------------------------
@@ -405,22 +405,22 @@ export const suites = {
     // The turntable moves the camera only: the autosave counts no edit for it.
     const edits0 = await page.evaluate(() => window.__sculpt.persist.editCount());
     home = await camera(page);
-    await page.click('.present-bar__play');
-    t.ok(await page.evaluate(() => window.__sculpt.present.isTurning()), 'the play button starts the turntable');
+    await page.click('.stage-bar__play');
+    t.ok(await page.evaluate(() => window.__sculpt.stage.isTurning()), 'the play button starts the turntable');
     await page.waitForTimeout(1500);
     const turned = await camera(page);
     const yOf = (c) => c.position[1] - c.target[1];
     t.ok(camMoved(home, turned) > 1e-4 && Math.abs(turned.distance - home.distance) < 1e-3 * home.distance && Math.abs(yOf(turned) - yOf(home)) < 1e-3, `it turns the view about the vertical axis, at the same distance and height (moved ${camMoved(home, turned).toExponential(1)} of its distance)`);
-    await page.evaluate(() => window.__sculpt.present.setSpeed(40));
-    t.eq(await page.evaluate(() => document.querySelector('.present-bar__val').textContent), '40°/s', 'the speed slider reads in degrees a second');
+    await page.evaluate(() => window.__sculpt.stage.setSpeed(40));
+    t.eq(await page.evaluate(() => document.querySelector('.stage-bar__val').textContent), '40°/s', 'the speed slider reads in degrees a second');
     await page.mouse.click(cx + 200, cy + 150);
-    t.ok(!(await page.evaluate(() => window.__sculpt.present.isTurning())), 'a press on the view stops it');
-    await page.click('.present-bar__play');
+    t.ok(!(await page.evaluate(() => window.__sculpt.stage.isTurning())), 'a press on the view stops it');
+    await page.click('.stage-bar__play');
     await page.mouse.move(cx, cy);
     await page.mouse.wheel(0, 100);
     await page.waitForTimeout(100);
-    t.ok(!(await page.evaluate(() => window.__sculpt.present.isTurning())), 'and so does the wheel');
-    const turning = () => page.evaluate(() => window.__sculpt.present.isTurning());
+    t.ok(!(await page.evaluate(() => window.__sculpt.stage.isTurning())), 'and so does the wheel');
+    const turning = () => page.evaluate(() => window.__sculpt.stage.isTurning());
     await press(page, 'Space');
     t.ok(await turning(), 'Space starts the turntable');
     await press(page, 'Space');
@@ -444,10 +444,10 @@ export const suites = {
     t.eq(edits1, edits0, 'the turntable is no edit to the scene');
 
     // --- Save image ----------------------------------------------------------
-    await page.evaluate(() => window.__sculpt.present.setSpeed(12));
-    // Present opens as it was left (the Tab presses above shut its panels): Output is opened for the save.
+    await page.evaluate(() => window.__sculpt.stage.setSpeed(12));
+    // Stage opens as it was left (the Tab presses above shut its panels): Output is opened for the save.
     await page.evaluate(() => window.dispatchEvent(new CustomEvent('bozzetto:panel-set', { detail: { id: 'output', open: true } })));
-    const [download] = await Promise.all([page.waitForEvent('download', { timeout: 180_000 }), page.click('.present-out__save')]);
+    const [download] = await Promise.all([page.waitForEvent('download', { timeout: 180_000 }), page.click('.stage-out__save')]);
     const saved = await page.waitForFunction(() => [...document.querySelectorAll('.file-menu__progress')].some((n) => n.dataset.state === 'done' && /^Saved Sculpt\.png$/.test(n.textContent)), null, { timeout: 10_000 }).then(() => true).catch(() => false);
     t.ok(saved, 'Save image says it saved the file');
     const name = download.suggestedFilename();
@@ -484,7 +484,7 @@ export const suites = {
     // --- Save turntable --------------------------------------------------------
     await clipChecks(page, base, t);
 
-    // --- publishing from Present -------------------------------------------
+    // --- publishing from Stage -------------------------------------------
     await publishChecks(page, base, t);
 
     // --- the iPad, upright --------------------------------------------------
@@ -573,9 +573,9 @@ async function clipChecks(page, base, t) {
     await p.addStyleTag({ content: '.panel { transition: none !important; }' });
     await p.keyboard.press('Shift+4');
     await p.waitForTimeout(100);
-    // The saves are in the Output tab, which opens when asked (Render is the one that opens with Present).
+    // The saves are in the Output tab, which opens when asked (Render is the one that opens with Stage).
     await p.evaluate(() => window.dispatchEvent(new CustomEvent('bozzetto:panel-set', { detail: { id: 'output', open: true } })));
-    const turning = () => p.evaluate(() => window.__sculpt.present.isTurning());
+    const turning = () => p.evaluate(() => window.__sculpt.stage.isTurning());
     await press(p, 'Space');
     const bySpace = await turning();
     await press(p, 'k');
@@ -589,26 +589,26 @@ async function clipChecks(page, base, t) {
       const label = (c) => sel(c).selectedOptions[0].textContent;
       return {
         open: !sel('.panel--output').classList.contains('panel--collapsed'),
-        format: label('.present-out__format'),
-        size: label('.present-out__size'),
-        clip: sel('.present-out__clip').textContent,
-        progress: !sel('.present-out__progress').closest('[hidden]'),
+        format: label('.stage-out__format'),
+        size: label('.stage-out__size'),
+        clip: sel('.stage-out__clip').textContent,
+        progress: !sel('.stage-out__progress').closest('[hidden]'),
       };
     });
     t.ok(row.open && row.format === 'MP4' && row.size === 'Window, 1x' && row.clip === 'Save turntable' && !row.progress, `the Output panel's Turntable section: MP4, Window 1x, Save turntable, no progress bar yet (${show(row)})`);
 
     // MP4, 1x, at 60°/s: six seconds, 30 fps, the window's size.
-    await p.evaluate(() => window.__sculpt.present.setSpeed(60));
+    await p.evaluate(() => window.__sculpt.stage.setSpeed(60));
     const home = await camera(p);
     const t0 = Date.now();
     const [mp4dl] = await Promise.all([
       p.waitForEvent('download', { timeout: 900_000 }),
       (async () => {
-        await p.click('.present-out__clip');
+        await p.click('.stage-out__clip');
         const shown = await p.evaluate(() => ({
-          saving: window.__sculpt.present.isSavingClip(),
-          progress: !document.querySelector('.present-out__progress').closest('[hidden]'),
-          row: !document.querySelector('.present-out__clip').closest('[hidden]'),
+          saving: window.__sculpt.stage.isSavingClip(),
+          progress: !document.querySelector('.stage-out__progress').closest('[hidden]'),
+          row: !document.querySelector('.stage-out__clip').closest('[hidden]'),
         }));
         t.ok(shown.saving && shown.progress && !shown.row, `while it renders the row is a progress bar with Cancel (${show(shown)})`);
       })(),
@@ -628,11 +628,11 @@ async function clipChecks(page, base, t) {
     t.ok(said, 'and it says it saved the file');
 
     // GIF, 2x: 15 fps, twice the window (under the GIF's 1080 cap).
-    await p.selectOption('.present-out__format', 'gif');
-    await p.selectOption('.present-out__size', '2');
-    t.ok(await p.evaluate(() => window.__sculpt.present.getClipFormat() === 'gif' && window.__sculpt.present.getClipScale() === 2), 'the format and size selects set the clip: GIF, 2x');
+    await p.selectOption('.stage-out__format', 'gif');
+    await p.selectOption('.stage-out__size', '2');
+    t.ok(await p.evaluate(() => window.__sculpt.stage.getClipFormat() === 'gif' && window.__sculpt.stage.getClipScale() === 2), 'the format and size selects set the clip: GIF, 2x');
     const g0 = Date.now();
-    const [gifdl] = await Promise.all([p.waitForEvent('download', { timeout: 900_000 }), p.click('.present-out__clip')]);
+    const [gifdl] = await Promise.all([p.waitForEvent('download', { timeout: 900_000 }), p.click('.stage-out__clip')]);
     const gif = readFileSync(await gifdl.path());
     const ginfo = gifInfo(gif);
     t.eq(gifdl.suggestedFilename(), 'Sculpt-turntable.gif', 'as GIF, <title>-turntable.gif');
@@ -642,27 +642,27 @@ async function clipChecks(page, base, t) {
     );
 
     // Cancel: no file, and the view as it was.
-    await p.evaluate(() => window.__sculpt.present.setClipFormat('mp4'));
-    await p.evaluate(() => window.__sculpt.present.setClipScale(1));
+    await p.evaluate(() => window.__sculpt.stage.setClipFormat('mp4'));
+    await p.evaluate(() => window.__sculpt.stage.setClipScale(1));
     const before = await camera(p);
     const downloads = [];
     p.on('download', (d) => downloads.push(d.suggestedFilename()));
-    await p.click('.present-out__clip');
-    await p.waitForFunction(() => document.querySelector('.present-out__progress').value > 0.03, null, { timeout: 120_000 });
+    await p.click('.stage-out__clip');
+    await p.waitForFunction(() => document.querySelector('.stage-out__progress').value > 0.03, null, { timeout: 120_000 });
     const mid = await camera(p);
-    await p.click('.present-out__cancel');
-    await p.waitForFunction(() => !window.__sculpt.present.isSavingClip(), null, { timeout: 30_000 });
+    await p.click('.stage-out__cancel');
+    await p.waitForFunction(() => !window.__sculpt.stage.isSavingClip(), null, { timeout: 30_000 });
     await p.waitForTimeout(1500);
     back = await camera(p);
-    const rowBack = await p.evaluate(() => !document.querySelector('.present-out__clip').closest('[hidden]') && !!document.querySelector('.present-out__progress').closest('[hidden]'));
+    const rowBack = await p.evaluate(() => !document.querySelector('.stage-out__clip').closest('[hidden]') && !!document.querySelector('.stage-out__progress').closest('[hidden]'));
     t.ok(camMoved(before, mid) > 5e-5 && camMoved(before, back) < 1e-4, `Cancel puts the view back where it was (moved ${camMoved(before, mid).toExponential(1)} mid-turn, then off by ${camMoved(before, back).toExponential(1)})`);
     t.ok(downloads.length === 0 && rowBack, `and leaves no download, the row back (${show(downloads)})`);
 
     // The live loop runs on: the turntable turns the view.
-    await p.click('.present-bar__play');
+    await p.click('.stage-bar__play');
     await p.waitForTimeout(1500);
     const live = await camera(p);
-    await p.click('.present-bar__play');
+    await p.click('.stage-bar__play');
     t.ok(camMoved(back, live) > 1e-4, `afterwards the live turntable turns the view as before (moved ${camMoved(back, live).toExponential(1)})`);
     const edits1 = await p.evaluate(async () => {
       await new Promise((ok) => setTimeout(ok, 800));
@@ -687,14 +687,14 @@ async function publishChecks(page, base, t) {
     await openForInput(owner, base);
     await owner.waitForFunction(() => [...document.querySelectorAll('.gallery-form__fields')].some((f) => !f.hidden), null, { timeout: 30_000 });
 
-    // Outside Present a Save to library is as it was: the file, no look blocks.
+    // Outside Stage a Save to library is as it was: the file, no look blocks.
     await chooseFile(owner, 'Save to library');
     let end = await savedToast(owner);
     const sceneId = 'scene-test1';
     const plainPut = fake.calls.filter((c) => c.method === 'PUT' && c.path === `/admin/api/projects/${sceneId}`);
-    t.ok(end.state === 'done' && plainPut.length === 0, `outside Present, Save to library writes no look blocks (${end.text}; ${plainPut.length} updates)`);
+    t.ok(end.state === 'done' && plainPut.length === 0, `outside Stage, Save to library writes no look blocks (${end.text}; ${plainPut.length} updates)`);
 
-    // Present, a view of its own and a look: the lens, the grade, the backdrop.
+    // Stage, a view of its own and a look: the lens, the grade, the backdrop.
     await owner.keyboard.press('Shift+4');
     await owner.evaluate(() => {
       const v = window.__sculpt.viewer;
@@ -710,7 +710,7 @@ async function publishChecks(page, base, t) {
     await settle(owner);
     const look = await owner.evaluate(() => window.__sculpt.viewer.getLook());
 
-    // Save to library from Present: the file, then the blocks beside it.
+    // Save to library from Stage: the file, then the blocks beside it.
     let mark = fake.calls.length;
     await chooseFile(owner, 'Save to library');
     end = await savedToast(owner);
@@ -718,7 +718,7 @@ async function publishChecks(page, base, t) {
     const sent = put ? fake.body(put.body) : null;
     t.ok(
       end.state === 'done' && !!sent && close3(sent.camera?.position ?? [], look.camera.position) && close3(sent.camera?.target ?? [], look.camera.target) && sent.camera.focalLength === 85,
-      `from Present, Save to library stores the camera: position, target and lens (${show(sent?.camera)})`,
+      `from Stage, Save to library stores the camera: position, target and lens (${show(sent?.camera)})`,
     );
     t.ok(
       !!sent && sent.defaults?.toneMapping === 'agx' && sent.defaults.material === look.materialMode && same(sent.lighting, look.lighting) && same(sent.environment, look.environment) && same(sent.material, look.material) && same(sent.presentation, look.presentation) && !!sent.ao,
@@ -726,23 +726,23 @@ async function publishChecks(page, base, t) {
     );
     t.eq(sent?.environment?.bgColor ?? sent?.environment?.backgroundColor ?? null, look.environment.bgColor ?? look.environment.backgroundColor ?? null, 'the backdrop among it');
 
-    // Publish model from Present: the camera and the look, and the picture of this view.
+    // Publish model from Stage: the camera and the look, and the picture of this view.
     mark = fake.calls.length;
     await owner.evaluate(() => {
       const form = document.querySelector('.sculpt-panel__slot[data-slot="model"] .gallery-form');
-      form.querySelector('.gallery-form__input[placeholder="project-id"]').value = 'present-model';
+      form.querySelector('.gallery-form__input[placeholder="project-id"]').value = 'stage-model';
       [...form.querySelectorAll('button')].find((b) => b.textContent === 'Publish model').click();
     });
     await owner
       .waitForFunction(() => /^Saved/.test(document.querySelector('.sculpt-panel__slot[data-slot="model"] .gallery-form__status')?.textContent ?? ''), null, { timeout: 120_000 })
       .catch(() => {});
-    const stored = data.get('present-model');
-    t.ok(!!frames.get('present-model') && !!stored, 'Publish model from Present uploads the model and its look');
+    const stored = data.get('stage-model');
+    t.ok(!!frames.get('stage-model') && !!stored, 'Publish model from Stage uploads the model and its look');
     t.ok(
       !!stored && close3(stored.camera.position, look.camera.position) && close3(stored.camera.target, look.camera.target) && stored.camera.focalLength === 85 && stored.defaults.toneMapping === 'agx',
       `its manifest holds the presented camera and grade (${show(stored?.camera)}; ${stored?.defaults?.toneMapping})`,
     );
-    const thumbCall = fake.calls.slice(mark).find((c) => c.method === 'POST' && c.path === '/admin/api/projects/present-model/thumb');
+    const thumbCall = fake.calls.slice(mark).find((c) => c.method === 'POST' && c.path === '/admin/api/projects/stage-model/thumb');
     t.ok(thumbCall?.type === 'image/jpeg' && thumbCall.body.length > 0, `a thumbnail goes up (${thumbCall?.body.length ?? 0} bytes)`);
     if (thumbCall) {
       const dims = await imageSize(owner, thumbCall.body);
@@ -775,7 +775,7 @@ async function publishChecks(page, base, t) {
     // The viewer opens the published model at the camera and the look.
     const viewer = await ctx.newPage();
     viewer.on('pageerror', (e) => errors.push(`viewer: ${e}`));
-    await viewer.goto(`${base}/?tl=present-model`, { waitUntil: 'domcontentloaded' });
+    await viewer.goto(`${base}/?tl=stage-model`, { waitUntil: 'domcontentloaded' });
     await viewer.waitForFunction(() => !!window.__bozzetto && !document.getElementById('overlay'), null, { timeout: 90_000 });
     const opened = await viewer.evaluate(() => {
       const v = window.__bozzetto;
@@ -791,10 +791,10 @@ async function publishChecks(page, base, t) {
     // The gallery: every card's picture frame is 4:5, the shape the pictures are captured at, and the pictures sit in it.
     await owner.evaluate(() => window.__sculpt.persist.flush());
     await owner.goto(`${base}/`, { waitUntil: 'domcontentloaded' });
-    await owner.waitForSelector('.card[data-project="present-model"] .card__img', { timeout: 30_000 }).catch(() => {});
-    await owner.waitForFunction(() => document.querySelector('.card[data-project="present-model"] .card__img')?.naturalWidth > 0, null, { timeout: 15_000 }).catch(() => {});
+    await owner.waitForSelector('.card[data-project="stage-model"] .card__img', { timeout: 30_000 }).catch(() => {});
+    await owner.waitForFunction(() => document.querySelector('.card[data-project="stage-model"] .card__img')?.naturalWidth > 0, null, { timeout: 15_000 }).catch(() => {});
     const cards = await cardShapes(owner);
-    const published = cards.find((c) => c.project === 'present-model');
+    const published = cards.find((c) => c.project === 'stage-model');
     t.ok(cards.length > 1 && cards.every((c) => Math.abs(c.ratio - 0.8) < 0.01), `on the desktop every gallery card's picture frame is 4:5 (${cards.map((c) => c.ratio.toFixed(3)).join(', ')})`);
     t.ok(published?.img?.w === 800 && published.img.h === 1000, `and the presented model's card shows its 800x1000 picture (${show(published?.img)})`);
     t.ok(!errors.length, `no page errors publishing${errors.length ? `: ${errors.join(' | ')}` : ''}`);
@@ -819,11 +819,11 @@ async function ipadChecks(page, base, t) {
       }, sel);
     await dev.tap(await centre('.bz-menuname:nth-child(3)'));
     await dev.tap(await ipad.evaluate(() => {
-      const r = [...document.querySelectorAll('.file-menu--view .file-menu__item')].find((b) => b.querySelector('.file-menu__label')?.textContent === 'Present').getBoundingClientRect();
+      const r = [...document.querySelectorAll('.file-menu--view .file-menu__item')].find((b) => b.querySelector('.file-menu__label')?.textContent === 'Stage').getBoundingClientRect();
       return [r.left + r.width / 2, r.top + r.height / 2];
     }));
     await ipad.waitForTimeout(100);
-    t.ok((await ui(ipad)).presenting, 'on an upright iPad a tap on View, then Present, presents');
+    t.ok((await ui(ipad)).stageActive, 'on an upright iPad a tap on View, then Stage, presents');
     const outputOpen = await ipad.evaluate(() => !document.querySelector('.panel--render').classList.contains('panel--collapsed'));
     t.ok(outputOpen, 'the Render panel is open on entering');
     const layout = await ipad.evaluate(() => {
@@ -832,7 +832,7 @@ async function ipadChecks(page, base, t) {
         return { l: r.left, t: r.top, r: r.right, b: r.bottom };
       };
       return {
-        bar: box(document.querySelector('.present-bar')),
+        bar: box(document.querySelector('.stage-bar')),
         render: box(document.querySelector('.panel--render')),
         hide: box(document.querySelector('.bz-strip__hide')),
         chips: [...document.querySelectorAll('.bz-menuname, .bz-strip__hide')].map(box),
@@ -857,20 +857,20 @@ async function ipadChecks(page, base, t) {
     home = await camera(ipad);
     await dev.penDrag(path);
     await settle(ipad);
-    t.ok(camMoved(home, await camera(ipad)) > 3e-4 && (await meshSum(ipad)) === sum && (await strokeCount(ipad)) === strokes, 'and so does the pen: no stroke in Present');
+    t.ok(camMoved(home, await camera(ipad)) > 3e-4 && (await meshSum(ipad)) === sum && (await strokeCount(ipad)) === strokes, 'and so does the pen: no stroke in Stage');
     home = await camera(ipad);
     await dev.pair(line([cx - 30, cy + 60], [cx - 150, cy + 60], 3), line([cx + 30, cy + 60], [cx + 150, cy + 60], 3));
     await settle(ipad);
     t.ok((await camera(ipad)).distance < home.distance, 'two fingers still zoom');
-    await dev.tap(await centre('.present-bar__play'));
-    t.ok(await ipad.evaluate(() => window.__sculpt.present.isTurning()), 'a tap on play turns the model');
+    await dev.tap(await centre('.stage-bar__play'));
+    t.ok(await ipad.evaluate(() => window.__sculpt.stage.isTurning()), 'a tap on play turns the model');
     // At the left of the model: the open Render panel is taller now (it starts with Display) and reaches further down the right side.
     await dev.tap([cx - 150, cy + 250]);
-    t.ok(!(await ipad.evaluate(() => window.__sculpt.present.isTurning())), 'and a touch on the view stops it');
+    t.ok(!(await ipad.evaluate(() => window.__sculpt.stage.isTurning())), 'and a touch on the view stops it');
     await dev.tap(await centre('.bz-ws__step[data-workspace="sculpt"]'));
     await ipad.waitForTimeout(100);
-    const back = await uiOnce(ipad, (u) => !u.presenting && u.shown.toolbar);
-    t.ok(!back.presenting && back.shown.toolbar && back.path === 'Armature > Sculpt* > Paint > Present', 'the path\'s Sculpt step leaves Present, the toolbar back');
+    const back = await uiOnce(ipad, (u) => !u.stageActive && u.shown.toolbar);
+    t.ok(!back.stageActive && back.shown.toolbar && back.path === 'Armature > Sculpt* > Paint > Stage', 'the path\'s Sculpt step leaves Stage, the toolbar back');
 
     // The gallery on the iPad: the In progress card's picture, 4:5 too.
     // Some work to come back to, so the gallery has an In progress card.

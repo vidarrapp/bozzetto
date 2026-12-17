@@ -4,7 +4,7 @@
 // the one folder tab with the viewer's own panel under it, the transport as the
 // bar at the foot with the white play button, and none of the old top row,
 // sideways tab or transport. The same at 390px, where nothing overlaps. Then
-// a model, the owner's Edit in Present (File), a member's work (by @handle in the
+// a model, the owner's Edit in Stage (File), a member's work (by @handle in the
 // readout, Star at the right, Report in Moderation) and review mode (File > Close back to
 // Review, the state in the readout, the actions in Moderation), the last two over
 // answers the page is given for the account routes (the real ones run in the
@@ -316,26 +316,26 @@ export const suites = {
   async viewerOwner(runnerPage, base, t) {
     const { ctx, page } = await freshPage(runnerPage, t);
     await page.setViewportSize({ width: 1180, height: 820 });
-    // Edit in Present: in File, for an owner already signed in on this device; nothing else in the strip.
+    // Edit in Stage: in File, for an owner already signed in on this device; nothing else in the strip.
     await page.addInitScript(() => localStorage.setItem('bozzetto-signed-in', JSON.stringify({ at: Date.now() })));
     await answer(page, { '/api/config': { accounts: false }, '/admin/api/whoami': { email: 'owner@example.com' } });
     await page.goto(`${base}/?tl=demo`, { waitUntil: 'domcontentloaded' });
     await ready(page);
-    await page.waitForFunction(() => !!document.querySelector('.bz-menuname') && document.querySelector('.file-menu--file')?.textContent.includes('Edit in Present'), null, { timeout: 30_000 });
+    await page.waitForFunction(() => !!document.querySelector('.bz-menuname') && document.querySelector('.file-menu--file')?.textContent.includes('Edit in Stage'), null, { timeout: 30_000 });
     const s = await stripState(page);
     t.eq(s.buttons.map((b) => b.text).join(), 'Hide the interface', 'the owner has no Edit at the right of the strip any more');
     t.eq(s.menus.join(), 'File,Edit,View,Help', 'and the same four menus');
     await openStripMenu(page, 'File');
-    t.eq((await rowsWithHints(page)).join(' | '), 'New sculpt from this (Starts a new sculpt from the frame on screen) | Edit in Present | Close (Back to the gallery)', 'File holds New sculpt from this, Edit in Present, then Close');
+    t.eq((await rowsWithHints(page)).join(' | '), 'New sculpt from this (Starts a new sculpt from the frame on screen) | Edit in Stage | Close (Back to the gallery)', 'File holds New sculpt from this, Edit in Stage, then Close');
     await page.screenshot({ path: `${SHOTS}/viewer-owner-file.png` });
-    await Promise.all([page.waitForURL((u) => u.search === '?tl=demo&present=1', { timeout: 30_000, waitUntil: 'commit' }), pickRow(page, 'Edit in Present')]);
-    t.ok(true, 'Edit in Present goes to Present (/?tl=demo&present=1)');
+    await Promise.all([page.waitForURL((u) => u.search === '?tl=demo&stage=1', { timeout: 30_000, waitUntil: 'commit' }), pickRow(page, 'Edit in Stage')]);
+    t.ok(true, 'Edit in Stage goes to Stage (/?tl=demo&stage=1)');
     await page.goto(`${base}/?tl=demo&from=me`, { waitUntil: 'domcontentloaded' });
     await ready(page);
-    await page.waitForFunction(() => document.querySelector('.file-menu--file')?.textContent.includes('Edit in Present'), null, { timeout: 30_000 });
+    await page.waitForFunction(() => document.querySelector('.file-menu--file')?.textContent.includes('Edit in Stage'), null, { timeout: 30_000 });
     await openStripMenu(page, 'File');
-    await Promise.all([page.waitForURL((u) => u.search === '?tl=demo&present=1&from=me', { timeout: 30_000, waitUntil: 'commit' }), pickRow(page, 'Edit in Present')]);
-    t.ok(true, 'and carries where the viewer was opened from, so Present closes back there');
+    await Promise.all([page.waitForURL((u) => u.search === '?tl=demo&stage=1&from=me', { timeout: 30_000, waitUntil: 'commit' }), pickRow(page, 'Edit in Stage')]);
+    t.ok(true, 'and carries where the viewer was opened from, so Stage closes back there');
     await page.goto(`${base}/?tl=demo`, { waitUntil: 'domcontentloaded' });
     await ready(page);
     await page.setViewportSize({ width: 390, height: 844 });
@@ -346,13 +346,13 @@ export const suites = {
   },
 
   async viewerGuestOnly(page, base, t) {
-    // Edit in Present is the owner's: a guest, and a member, are not offered it.
+    // Edit in Stage is the owner's: a guest, and a member, are not offered it.
     await answer(page, { '/api/config': { accounts: false } });
     await page.goto(`${base}/?tl=demo`, { waitUntil: 'domcontentloaded' });
     await ready(page);
     await page.waitForTimeout(800);
     await openStripMenu(page, 'File');
-    t.ok(!(await rowsWithHints(page)).some((r) => /Edit in Present/.test(r)), 'a guest is not offered Edit in Present');
+    t.ok(!(await rowsWithHints(page)).some((r) => /Edit in Stage/.test(r)), 'a guest is not offered Edit in Stage');
   },
 
   async viewerOrigin(page, base, t) {

@@ -6,11 +6,11 @@ import { layoutShell, startShellLayout } from './shellLayout';
 import { TIP_HOLD_MS, TIP_LINGER_MS } from './edgeTip';
 
 /**
- * The title strip of Sculpt, Armature and Present: one 24px band across the
+ * The title strip of Sculpt, Armature and Stage: one 24px band across the
  * top. The menus are at its left (their names are TopMenu's, hosted here),
- * then the workspace path (Armature, Sculpt, Present: the order the work
+ * then the workspace path (Armature, Sculpt, Stage: the order the work
  * goes, the step you are in lit), the readout of the project and the object
- * in the middle, and at the right Publish (Present only) and the
+ * in the middle, and at the right Publish (Stage only) and the
  * hide-interface button (docs/ui-spec.md section 6).
  *
  * Making it also marks the page as the app shell (`body.bz-shell`), which
@@ -41,12 +41,12 @@ export interface Readout {
   tris?: number | null;
   /** The object's subdivision level (1-based) of the levels it has, when it has them. */
   level?: { at: number; of: number } | null;
-  /** Present: the size in pixels of the image Save image writes. */
+  /** Stage: the size in pixels of the image Save image writes. */
   frame?: { w: number; h: number } | null;
-  /** Present: the lens, in mm (35mm equivalent), shown after the image size; 'orthographic' where the view has no lens. */
+  /** Stage: the lens, in mm (35mm equivalent), shown after the image size; 'orthographic' where the view has no lens. */
   lens?: number | 'orthographic' | null;
   /**
-   * Other pairs for a workspace of its own (the owner's Present of a
+   * Other pairs for a workspace of its own (the owner's Stage of a
    * published project: Timelapse 240 frames, Stage Forms), after the name:
    * a dim word and its bold value each. A null value leaves the pair out; an empty one shows the word alone.
    */
@@ -62,12 +62,12 @@ const EYE_ICON =
   '</svg>';
 
 /** The four workspaces, in the order the work goes. */
-export type Workspace = 'armature' | 'sculpt' | 'paint' | 'present';
+export type Workspace = 'armature' | 'sculpt' | 'paint' | 'stage';
 const WORKSPACES: Array<[Workspace, string]> = [
   ['armature', 'Armature'],
   ['sculpt', 'Sculpt'],
   ['paint', 'Paint'],
-  ['present', 'Present'],
+  ['stage', 'Stage'],
 ];
 
 /**
@@ -86,7 +86,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: s
 
 /** What a strip may leave out: the public viewer is a place to look, and has no workspaces to walk between. */
 export interface TitleStripOptions {
-  /** The workspace path (Armature, Sculpt, Paint, Present) after the menus; on by default. */
+  /** The workspace path (Armature, Sculpt, Paint, Stage) after the menus; on by default. */
   path?: boolean;
   /**
    * Say "Not saved" at the right while the person has turned saving off
@@ -265,7 +265,7 @@ export class TitleStrip {
   /**
    * Light the workspace the person is in and say what the other steps do.
    * Called by the mode on boot and whenever the workspace changes (Sculpt
-   * to Present and back). `steps` is read for every step but the current.
+   * to Stage and back). `steps` is read for every step but the current.
    */
   setWorkspace(current: Workspace, steps: Partial<Record<Workspace, PathStep>>): void {
     for (const [id, label] of WORKSPACES) {

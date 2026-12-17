@@ -292,7 +292,7 @@ declare module '@sculpt-vendor/editing/tools/SculptBase' {
   export interface SculptTool {
     _radius: number;
     _intensity: number;
-    /** Present on tools that support inverted strokes (Brush, Crease, ...). */
+    /** Stage on tools that support inverted strokes (Brush, Crease, ...). */
     _negative?: boolean;
     /** Brush only: clay mode (flatten-toward-plane deformation). */
     _clay?: boolean;

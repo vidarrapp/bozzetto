@@ -245,8 +245,8 @@ export const suites = {
     t.ok(!(await rows(page)).cameras[1].locked, 'a second tap on the padlock unlocks it');
 
     // --- The Camera tab edits the camera in use; each camera keeps its own lens and projection ---
-    await page.evaluate(() => window.__sculpt.present.enter());
-    await page.waitForFunction(() => document.body.classList.contains('presenting'), null, { timeout: 8000 });
+    await page.evaluate(() => window.__sculpt.stage.enter());
+    await page.waitForFunction(() => document.body.classList.contains('stageActive'), null, { timeout: 8000 });
     await openPanel(page, 'Camera');
     const tab = () =>
       page.evaluate(() => {
@@ -277,7 +277,7 @@ export const suites = {
     await page.screenshot({ path: `${SHOTS}/camera-tab-locked.png` });
     await page.evaluate((id) => window.__sculpt.session.cameras.setLocked(id, false), c2);
     await page.evaluate(() => window.__sculpt.studio.go('sculpt'));
-    await page.waitForFunction(() => !document.body.classList.contains('presenting'), null, { timeout: 15_000 });
+    await page.waitForFunction(() => !document.body.classList.contains('stageActive'), null, { timeout: 15_000 });
     await page.evaluate(() => window.__sculpt.session.cameras.look(null));
     await openPanel(page, 'Scene');
     await frames(page);
@@ -424,18 +424,18 @@ export const suites = {
     t.ok((await strokeCount(page)) > strokes, 'a stroke on the model still lands');
     await stays('and the stroke');
 
-    // Present's turntable is refused the same way.
-    await page.evaluate(() => window.__sculpt.present.enter());
-    await page.waitForFunction(() => document.body.classList.contains('presenting'), null, { timeout: 8000 });
+    // Stage's turntable is refused the same way.
+    await page.evaluate(() => window.__sculpt.stage.enter());
+    await page.waitForFunction(() => document.body.classList.contains('stageActive'), null, { timeout: 8000 });
     await sleep(4200);
     await clearToasts(page);
-    await page.evaluate(() => window.__sculpt.present.setTurning(true));
+    await page.evaluate(() => window.__sculpt.stage.setTurning(true));
     await frames(page, 3);
-    t.ok(!(await page.evaluate(() => window.__sculpt.present.isTurning())), 'the turntable does not start while a locked camera is in use');
+    t.ok(!(await page.evaluate(() => window.__sculpt.stage.isTurning())), 'the turntable does not start while a locked camera is in use');
     t.eq(await hints(page), 1, 'and says why');
     await stays('the turntable');
     await page.evaluate(() => window.__sculpt.studio.go('sculpt'));
-    await page.waitForFunction(() => !document.body.classList.contains('presenting'), null, { timeout: 15_000 });
+    await page.waitForFunction(() => !document.body.classList.contains('stageActive'), null, { timeout: 15_000 });
 
     // Working view frees it.
     await page.screenshot({ path: `${SHOTS}/scene-locked-in-use.png` });

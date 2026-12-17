@@ -3,7 +3,7 @@ import type { EditorProject } from '../admin/projectEdit';
 import { mountWorkspace } from './workspace';
 
 /**
- * The route `/?tl=<id>&present=1` (main.ts): Present for a published frame
+ * The route `/?tl=<id>&stage=1` (main.ts): Stage for a published frame
  * project, for the owner only. Loaded by a dynamic import, so the public
  * viewer's bundle does not carry it.
  *
@@ -15,7 +15,7 @@ import { mountWorkspace } from './workspace';
  * sign-in and never shows an error page for want of one. Once the gate is
  * passed a failure is a real one, and throws.
  */
-export async function openPresent(
+export async function openStage(
   id: string,
   viewport: HTMLElement,
   onStatus?: (msg: string) => void,

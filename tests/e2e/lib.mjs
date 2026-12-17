@@ -290,7 +290,7 @@ export async function chromeChecks(page, t, where, { panels, transport = false, 
 
   // No fades: a headless page that draws nothing new runs no transitions,
   // and the hidden state is what is being checked, not its fade.
-  await page.addStyleTag({ content: '.panel, .panel *, .topbar, .topbar *, .bz-strip, .bz-strip *, .transport, .bz-edge, .sculpt-toolbar__brushes, .present-bar, .fps-meter { transition: none !important; }' });
+  await page.addStyleTag({ content: '.panel, .panel *, .topbar, .topbar *, .bz-strip, .bz-strip *, .transport, .bz-edge, .sculpt-toolbar__brushes, .stage-bar, .fps-meter { transition: none !important; }' });
   await openAll();
   let s = await state();
   t.ok(s.open.every(Boolean) && !s.hidden, `${where}: the panels open (${s.open})`);

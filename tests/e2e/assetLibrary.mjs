@@ -310,7 +310,7 @@ export const suites = {
     t.ok(await viewItem(page, 'Asset library'), 'Paint has View, Asset library');
     await page.keyboard.press('Shift+4');
     await wait(page, 800);
-    t.ok(await viewItem(page, 'Asset library'), 'and Present has it');
+    t.ok(await viewItem(page, 'Asset library'), 'and Stage has it');
     await page.keyboard.press('Shift+2');
     await wait(page, 800);
 
@@ -739,12 +739,12 @@ export const suites = {
     await wait(page, 150);
     t.eq(await inHand(page), 'bz.blur', 'a Paint tool is taken in hand in Paint');
     t.eq(await page.evaluate(() => document.querySelector('.lib-tile.is-hand').dataset.tool), 'bz.blur', 'with the orange tile');
-    // Present has no tools to use.
+    // Stage has no tools to use.
     await page.keyboard.press('Shift+4');
     await wait(page, 900);
     await page.click('.lib-tile[data-tool="bz.fill"]');
     await wait(page, 100);
-    t.eq(await foot(page), 'Tools are not used in Present.', 'in Present a tap says tools are not used there');
+    t.eq(await foot(page), 'Tools are not used in Stage.', 'in Stage a tap says tools are not used there');
     await page.keyboard.press('Shift+3');
     await wait(page, 900);
 
@@ -1429,14 +1429,14 @@ export const suites = {
       if (/\.hdr(\?|$)/.test(r.url())) hdrs.push(r.url().replace(/^.*\//, '').replace(/\?.*$/, ''));
     });
     await boot(page, base);
-    await page.evaluate(() => window.__sculpt.present.enter());
-    await page.waitForFunction(() => document.body.classList.contains('presenting'), null, { timeout: 5000 });
+    await page.evaluate(() => window.__sculpt.stage.enter());
+    await page.waitForFunction(() => document.body.classList.contains('stageActive'), null, { timeout: 5000 });
     await page.evaluate(() => document.querySelector('.panel--lighting > .panel__handle').click());
     await wait(page, 500);
     await page.evaluate(() => window.__sculpt.studio.library.open('lighting'));
     await page.waitForSelector('.lib-window:not([hidden])');
     await wait(page, 300);
-    // Present: the Rig select is the Lighting tab's, and the HDRI select (Environment light) is the Scene tab's.
+    // Stage: the Rig select is the Lighting tab's, and the HDRI select (Environment light) is the Scene tab's.
     const ENV_SELECT = '.panel--scene [data-role="environment-light"] select:has(option[value="plaza"])';
 
     // --- Lighting: the Rig select's built-in rigs ---
@@ -1449,7 +1449,7 @@ export const suites = {
     await wait(page, 400);
     t.eq(await page.evaluate(() => window.__bozzetto.lighting.activePreset()), 'rembrandt', 'a rig tile applies the rig');
     t.eq((await tabTiles(page, 'lighting')).filter((c) => c.state === 'use').map((c) => c.id).join(), 'rembrandt', 'the rig in use is marked');
-    t.eq(await foot(page), '', 'in Present nothing is said about where it shows');
+    t.eq(await foot(page), '', 'in Stage nothing is said about where it shows');
     await page.evaluate(() => window.__bozzetto.lighting.applyPreset('split'));
     await page.waitForFunction(() => document.querySelector('.lib-body[data-tab="lighting"] .lib-tile[data-asset="split"]')?.dataset.state === 'use', null, { timeout: 5000 });
     t.ok(true, 'applying a rig moves the mark in the window');
@@ -1553,8 +1553,8 @@ export const suites = {
     await page.click('.lib-where:text-is("Library")');
 
     // --- Where it shows ---
-    await page.evaluate(() => window.__sculpt.present.leave());
-    await page.waitForFunction(() => !document.body.classList.contains('presenting'), null, { timeout: 5000 });
+    await page.evaluate(() => window.__sculpt.stage.leave());
+    await page.waitForFunction(() => !document.body.classList.contains('stageActive'), null, { timeout: 5000 });
     await page.evaluate(() => window.__sculpt.studio.library.open('lighting'));
     await page.evaluate(() => window.__sculpt.viewer.setMaterial('lit'));
     await page.evaluate(() => (document.querySelector('.lib-foot').textContent = ''));
@@ -1564,12 +1564,12 @@ export const suites = {
     await page.evaluate(() => window.__sculpt.viewer.setMaterial('matcap'));
     await tapAsset(page, 'lighting', 'split');
     await wait(page, 300);
-    t.eq(await foot(page), 'Shows in Present.', 'a rig applied under a matcap, where the lights are not seen, says Shows in Present.');
+    t.eq(await foot(page), 'Shows in Stage.', 'a rig applied under a matcap, where the lights are not seen, says Shows in Stage.');
     await page.evaluate(() => (document.querySelector('.lib-foot').textContent = ''));
     await showTab(page, 'HDRIs');
     await tapAsset(page, 'hdris', 'plaza');
     await waitMark(page, 'hdris', 'plaza', 'use');
-    t.eq(await foot(page), 'Shows in Present.', 'and so does an HDRI');
+    t.eq(await foot(page), 'Shows in Stage.', 'and so does an HDRI');
     await page.evaluate(() => window.__sculpt.viewer.setMaterial('lit'));
     await page.evaluate(() => (document.querySelector('.lib-foot').textContent = ''));
     await tapAsset(page, 'hdris', 'garage');

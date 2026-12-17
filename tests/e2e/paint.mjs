@@ -1,12 +1,12 @@
 // The Paint workspace (owner request, 2026-11-17): a workspace of the Sculpt
-// page after Sculpt and before Present, with its own tools, paint layers on
+// page after Sculpt and before Stage, with its own tools, paint layers on
 // the object's highest level and Photoshop's blend modes.
 //
-// paintWorkspace: the path Armature > Sculpt > Paint > Present and the View
+// paintWorkspace: the path Armature > Sculpt > Paint > Stage and the View
 //   menu; Shift+3 in and Shift+2 out, the address that reopens it; the bar (Select on
 //   q, six tools on 1 to 6, no brushes, no Calipers, no Transform, no Negative)
 //   and Sculpt's bar with no paint tool and a free 0; the tabs (Scene, Layers;
-//   no Model, no Render); Present from Paint and back to it; leaving Paint puts
+//   no Model, no Render); Stage from Paint and back to it; leaving Paint puts
 //   Sculpt back as it was; entering Paint changes no Colour setting and says nothing.
 // paintBlend: the module's known values for every mode, and each mode on real
 //   vertices of a stroke, against an independent statement of Photoshop's
@@ -206,7 +206,7 @@ const shell = (page) =>
     return {
       path: [...document.querySelectorAll('.bz-ws__step')].map((b) => `${b.textContent}${b.getAttribute('aria-current') === 'step' ? '*' : ''}`).join(' > '),
       paint: document.body.classList.contains('paint-ws'),
-      presenting: document.body.classList.contains('presenting'),
+      stageActive: document.body.classList.contains('stageActive'),
       bar: bar.map((b) => `${b.querySelector('.sculpt-toolbar__key')?.textContent ?? ''}:${b.querySelector('.bz-tip__name')?.textContent ?? b.getAttribute('aria-label')}`),
       active: bar.filter((b) => b.classList.contains('sculpt-toolbar__btn--active')).map((b) => b.querySelector('.bz-tip__name')?.textContent),
       negative: shown(document.querySelector('.sculpt-toolbar__neg')),
@@ -230,7 +230,7 @@ export const suites = {
 
     // --- Sculpt first: the path, the bar, the View menu ---------------------
     const s0 = await shell(page);
-    t.eq(s0.path, 'Armature > Sculpt* > Paint > Present', 'the path in the strip is Armature > Sculpt > Paint > Present, Sculpt lit');
+    t.eq(s0.path, 'Armature > Sculpt* > Paint > Stage', 'the path in the strip is Armature > Sculpt > Paint > Stage, Sculpt lit');
     t.ok(!s0.paint && !s0.bar.some((b) => /Paint|Erase|Blur|Fill|Pick|Project/.test(b)), `Sculpt's bar has no paint tool (${s0.bar.join(' ')})`);
     t.ok(s0.bar.length > 0 && s0.negative, 'it keeps the brushes and Negative');
     const clay = s0.tool;
@@ -243,7 +243,7 @@ export const suites = {
       return page.evaluate(() => [...document.querySelectorAll('.file-menu:not([hidden]) .file-menu__item')].map((b) => b.textContent.replace(/\s+/g, ' ').trim()));
     };
     const view0 = await menu();
-    t.ok(view0.some((x) => /^Paint/.test(x) && /Shift \+ 3/.test(x)), `View has a Paint item with its key (${view0.filter((x) => /Paint|Present|Sculpt/.test(x)).join(' | ')})`);
+    t.ok(view0.some((x) => /^Paint/.test(x) && /Shift \+ 3/.test(x)), `View has a Paint item with its key (${view0.filter((x) => /Paint|Stage|Sculpt/.test(x)).join(' | ')})`);
     t.ok(view0.some((x) => /^Model panel/.test(x)) && !view0.some((x) => /^Render panel/.test(x)), 'and, in Sculpt, the Model panel and no Render panel');
     await page.keyboard.press('Escape');
 
@@ -252,7 +252,7 @@ export const suites = {
     const had = await page.evaluate(() => ({ tool: !window.__sculpt.sculptPanel.isCollapsed(), model: !window.__sculpt.modelPanel.isCollapsed() }));
     await press(page, 'Shift+3');
     const p1 = await shell(page);
-    t.ok(p1.paint && p1.path === 'Armature > Sculpt > Paint* > Present', `Shift+3 enters Paint and the path lights Paint (${p1.path})`);
+    t.ok(p1.paint && p1.path === 'Armature > Sculpt > Paint* > Stage', `Shift+3 enters Paint and the path lights Paint (${p1.path})`);
     t.ok(await page.evaluate(() => window.__sculpt.paintWorkspace.isOn()), 'the workspace says it is on');
     t.eq(p1.bar.join(' '), 'q:Select 1:Paint 2:Erase 3:Blur 4:Fill 5:Pick 6:Project', "Paint's bar: Select on q, then the six tools on 1 to 6");
     t.eq(p1.active.join(), 'Paint', 'Paint is the tool in hand');
@@ -304,28 +304,28 @@ export const suites = {
     t.ok(!lay.sculpt && lay.paint && lay.rows.join() === 'base', `the Layers tab shows the paint layers, Base alone (${JSON.stringify(lay)})`);
     await page.screenshot({ path: `${SHOTS}/paint-empty-1180.png` });
 
-    // --- Present from Paint, and back ---------------------------------------
+    // --- Stage from Paint, and back ---------------------------------------
     await press(page, 'Shift+4');
     const pr = await shell(page);
-    t.ok(pr.presenting && pr.path === 'Armature > Sculpt > Paint > Present*', `Shift+4 presents from Paint (${pr.path})`);
-    t.ok(pr.tabs.render, 'the Render tab is there in Present, entered from Paint');
+    t.ok(pr.stageActive && pr.path === 'Armature > Sculpt > Paint > Stage*', `Shift+4 presents from Paint (${pr.path})`);
+    t.ok(pr.tabs.render, 'the Render tab is there in Stage, entered from Paint');
     await press(page, 'Shift+3');
     const back = await shell(page);
-    t.ok(!back.presenting && back.paint && back.path === 'Armature > Sculpt > Paint* > Present', `leaving Present returns to Paint (${back.path})`);
+    t.ok(!back.stageActive && back.paint && back.path === 'Armature > Sculpt > Paint* > Stage', `leaving Stage returns to Paint (${back.path})`);
     t.eq(back.bar.join(' '), p1.bar.join(' '), "and Paint's bar is as it was");
     t.ok(!back.tabs.render && !back.tabs.model, 'Render and Model are put away again');
-    // The path from Present to Sculpt.
+    // The path from Stage to Sculpt.
     await press(page, 'Shift+4');
     await page.evaluate(() => [...document.querySelectorAll('.bz-ws__step')].find((b) => b.textContent === 'Sculpt').click());
     await page.waitForTimeout(150);
     const toSculpt = await shell(page);
-    t.ok(!toSculpt.presenting && !toSculpt.paint && toSculpt.path.startsWith('Armature > Sculpt*'), `the path's Sculpt step leaves Present and Paint at once (${toSculpt.path})`);
-    // Present from Sculpt returns to Sculpt, and its path reaches Paint.
+    t.ok(!toSculpt.stageActive && !toSculpt.paint && toSculpt.path.startsWith('Armature > Sculpt*'), `the path's Sculpt step leaves Stage and Paint at once (${toSculpt.path})`);
+    // Stage from Sculpt returns to Sculpt, and its path reaches Paint.
     await press(page, 'Shift+4');
     await page.evaluate(() => [...document.querySelectorAll('.bz-ws__step')].find((b) => b.textContent === 'Paint').click());
     await page.waitForTimeout(150);
     const toPaint = await shell(page);
-    t.ok(!toPaint.presenting && toPaint.paint, `the path's Paint step goes from Present to Paint (${toPaint.path})`);
+    t.ok(!toPaint.stageActive && toPaint.paint, `the path's Paint step goes from Stage to Paint (${toPaint.path})`);
 
     // --- Out of Paint: Sculpt as it was --------------------------------------
     await press(page, 'Shift+2');
@@ -356,7 +356,7 @@ export const suites = {
     await page.waitForFunction(() => !document.getElementById('overlay') && !!window.__sculpt, null, { timeout: 60_000 });
     await page.waitForTimeout(400);
     const reopened = await shell(page);
-    t.ok(reopened.paint && reopened.path === 'Armature > Sculpt > Paint* > Present', `?paint=1 reopens in Paint (${reopened.path})`);
+    t.ok(reopened.paint && reopened.path === 'Armature > Sculpt > Paint* > Stage', `?paint=1 reopens in Paint (${reopened.path})`);
   },
 
   async paintBlend(page, base, t) {

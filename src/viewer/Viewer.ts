@@ -432,7 +432,7 @@ export class Viewer {
   readonly timeline: Timeline;
   readonly materials: Materials;
   readonly lighting: Lighting;
-  /** The spot lights drawn in the scene, in Present only (SpotLamps). */
+  /** The spot lights drawn in the scene, in Stage only (SpotLamps). */
   readonly lamps = new SpotLamps();
   readonly environment: Environment;
   private readonly envLoadingEl: HTMLDivElement;
@@ -1081,7 +1081,7 @@ export class Viewer {
     this.timeline.setLoop(loop);
   }
 
-  /** Play another stage list (the owner's Present editing them); the manifest's follows. */
+  /** Play another stage list (the owner's Stage editing them); the manifest's follows. */
   setStages(stages: StageEntry[]): void {
     this.manifest.stages = stages.map((s) => ({ ...s }));
     this.timeline.setStages(this.manifest.stages);
@@ -2878,7 +2878,7 @@ export class Viewer {
 
   /**
    * The view as it stands, as a PNG at `ratio` device pixels to the
-   * viewport's CSS pixel (Present mode's Save image). The renderer is the
+   * viewport's CSS pixel (Stage mode's Save image). The renderer is the
    * capture's meanwhile, as beginCapture holds it - the loop paused, so
    * nothing resizes it or moves the picture - and its still frame is
    * finished as a thumbnail's is (renderForReadback), whatever the screen
@@ -2906,7 +2906,7 @@ export class Viewer {
   }
 
   /**
-   * A run of still frames (captureStill's one; Present's Save turntable,
+   * A run of still frames (captureStill's one; Stage's Save turntable,
    * one a camera angle): the loop paused and the drawing buffer at
    * `ratio` device pixels to the viewport's CSS pixel, the CSS size kept,
    * until endStills. Returns the buffer's size.
@@ -3347,12 +3347,12 @@ export class Viewer {
   /**
    * The camera at `mark`, turned `deg` about the vertical axis through
    * `centre` as the turntable turns it (orbitAzimuthAbout) - 0 puts it back
-   * exactly. Any drift the orbit had left is stopped first. Present's Save
+   * exactly. Any drift the orbit had left is stopped first. Stage's Save
    * turntable sets each frame's angle with it, from one mark, so a full
    * turn ends where it began however many frames it took.
    */
   placeCameraTurned(mark: { position: Vector3; target: Vector3 }, centre: Vector3, deg: number): void {
-    // A turntable clip is refused before it starts (Present); a turn put back to 0 is not a move.
+    // A turntable clip is refused before it starts (Stage); a turn put back to 0 is not a move.
     if (this.viewLocked && deg !== 0) return;
     this.controls.halt();
     this.controls.placeCamera(mark.position, mark.target);
@@ -4189,7 +4189,7 @@ export class Viewer {
     if (this.wireframeOn && this.sculptWires.size) this.refreshSculptWires();
     this.syncBackdropNode();
     this.followBackdropColour();
-    // The spots: placed for this render, their shadow maps drawn only if what they see changed; the lamps drawn in Present, never in a picture.
+    // The spots: placed for this render, their shadow maps drawn only if what they see changed; the lamps drawn in Stage, never in a picture.
     this.lighting.updateSpotShadows(this.frameNo, this.spotReduced && !this.capturing);
     this.lamps.setHidden(this.capturing || this.stillsRatio !== null || this.readbackDepth > 0);
     this.lamps.update(this.lighting);
@@ -4201,7 +4201,7 @@ export class Viewer {
    * Render and wait until the frame has settled on the canvas, so an immediate
    * read-back (drawImage during capture) sees the rendered pixels. One
    * animation-frame yield after the synchronous render lets the WebGPU canvas
-   * present.
+   * stage.
    */
   private async renderForReadback(smooth = true, samples = STILL_AA_SAMPLES): Promise<void> {
     this.readbackDepth++;
@@ -4557,7 +4557,7 @@ export class Viewer {
    */
   /** Sculpt mode turns the double-tap focus off: two quick dabs are strokes. */
   tapToFocus = true;
-  /** A double-tap here is not a focus request (Present: on a light's handle or a lamp). */
+  /** A double-tap here is not a focus request (Stage: on a light's handle or a lamp). */
   tapFocusVeto: ((clientX: number, clientY: number) => boolean) | null = null;
 
   private readonly onTapEnd = (e: PointerEvent): void => {

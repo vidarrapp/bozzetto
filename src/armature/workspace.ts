@@ -14,7 +14,7 @@ import { mayStore } from '../ui/deviceStorage';
  *
  * This file is the only part of Armature the page carries from its start: a
  * few hundred bytes of facade the shell registers beside Sculpt, Paint and
- * Present. Its code (armature/mode.ts and what it pulls in: the rigs, the
+ * Stage. Its code (armature/mode.ts and what it pulls in: the rigs, the
  * handles, the mannequin loader) and the four mannequin files are fetched by
  * the first `enter`, and the switch is not held up by it: the path shows
  * Armature as current at once, a quiet notice says "Loading Armature…", and a

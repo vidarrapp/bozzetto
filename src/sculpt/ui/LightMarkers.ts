@@ -15,7 +15,7 @@ const QUIET = '#a3a3a3';
 const HALO = 'rgba(0, 0, 0, 0.35)';
 
 /**
- * The lights of the rig drawn around the subject for as long as Present is
+ * The lights of the rig drawn around the subject for as long as Stage is
  * up (they used to go 1.5 s after a pick, which read as if the picked light
  * were the only one): one marker for each light that is on, in the direction
  * the light comes from, a small disc with a short line toward the subject,
@@ -39,8 +39,8 @@ export class LightMarkers {
   constructor(
     private readonly viewer: Viewer,
     private readonly hooks: {
-      /** Present is up: nothing is drawn otherwise. */
-      presenting(): boolean;
+      /** Stage is up: nothing is drawn otherwise. */
+      stageActive(): boolean;
       /** The light a drag moves. */
       picked(): AnyLightId;
     },
@@ -56,9 +56,9 @@ export class LightMarkers {
     this.root.remove();
   }
 
-  /** The markers stand for as long as Present is up. */
+  /** The markers stand for as long as Stage is up. */
   private shown(): boolean {
-    return this.hooks.presenting();
+    return this.hooks.stageActive();
   }
 
   /**

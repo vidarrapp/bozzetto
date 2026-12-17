@@ -10,7 +10,7 @@ import { framePath, MAX_FRAMES } from './frameStore';
 /**
  * Save from Create (`/create/`): a project that is not on the site yet is
  * made on the library's routes and filled. This is what the Create page's
- * Save to My projects did, moved into the Present workspace unchanged in
+ * Save to My projects did, moved into the Stage workspace unchanged in
  * what it sends and what it refuses.
  */
 

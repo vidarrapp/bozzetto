@@ -1232,14 +1232,14 @@ export const suites = {
         ];
         const els = all.flatMap((sel) => [...document.querySelectorAll(sel)]);
         return {
-          present: els.length,
+          stage: els.length,
           blurred: els.filter((el) => getComputedStyle(el).backdropFilter !== 'none').map((el) => el.className),
           panel: getComputedStyle(document.querySelector('.panel')).backgroundColor,
           chip: getComputedStyle(document.querySelector('.topchip')).backgroundColor,
         };
       });
     let look = await surfaces();
-    t.ok(look.present >= 4 && look.blurred.length === 0, `no panel blurs the view behind it (${look.present} on screen; blurred: ${look.blurred.join(', ') || 'none'})`);
+    t.ok(look.stage >= 4 && look.blurred.length === 0, `no panel blurs the view behind it (${look.stage} on screen; blurred: ${look.blurred.join(', ') || 'none'})`);
     // The panels' fill and the old chips' are one alpha from one property (the colours differ: the shell's panels are the application layer's grey).
     // A colour as the browser words it - rgba(...) for the old panels, color(srgb ... / a) for the shell's, whose fill is the grey token at the opacity - read for its alpha alone; 1 with none.
     const alphaOf = (c) => {

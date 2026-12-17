@@ -13,11 +13,11 @@ const PREVIEW_MS = 250;
 export interface MaterialPanelOptions {
   /**
    * Sculpt or Armature, whose viewer shows the active object. Over a
-   * published model (the Present workspace) the albedo and the rest are the
+   * published model (the Stage workspace) the albedo and the rest are the
    * model's own and sit with the display controls (MaterialControls).
    */
   sculpting: boolean;
-  /** Plain Sculpt: the Display section has the Cavity switch (Armature and Present have no cavity). */
+  /** Plain Sculpt: the Display section has the Cavity switch (Armature and Stage have no cavity). */
   cavity?: boolean;
   /** Sculpt: the Display section has the Colour choice (albedo and paint, albedo only, paint only) after Mode. */
   colour?: boolean;
@@ -28,13 +28,13 @@ export interface MaterialPanelOptions {
    */
   surface?: { hasObject: () => boolean; materialName: () => string };
   /**
-   * The panel opens with a picture of the model's own material (Present: its albedo, roughness and metalness sit
+   * The panel opens with a picture of the model's own material (Stage: its albedo, roughness and metalness sit
    * with the display controls). Sculpt and Paint have it with their Surface section, Armature with the
    * mannequin's material; the public viewer, which has the Display section alone, has none.
    */
   preview?: boolean;
   /**
-   * Whether the panel has the Display section (the default). The owner's Present page builds it without: Display is
+   * Whether the panel has the Display section (the default). The owner's Stage page builds it without: Display is
    * in its Render tab there (a MaterialControls of the page's own), and this panel is the picture of the material.
    */
   display?: boolean;
@@ -58,12 +58,12 @@ export interface SurfaceSubject {
  * mode have this panel too, with the Display section alone, so Render never
  * holds Material anywhere. Each control is in one place only.
  *
- * A Present has Display in its Render tab instead (owner, 2026-12-04). On the
+ * A Stage has Display in its Render tab instead (owner, 2026-12-04). On the
  * Sculpt page, where this one panel serves every workspace, the section is
- * lent out while Present is up (setDisplayHosted, displayRoot) and comes back
+ * lent out while Stage is up (setDisplayHosted, displayRoot) and comes back
  * on the way out; the panel itself keeps its tab for that time (shell.css puts
  * away only the Reference panel), its Surface section in view. The owner's
- * Present page builds the panel with no Display at all (`display: false`):
+ * Stage page builds the panel with no Display at all (`display: false`):
  * its picture of the material alone.
  *
  * Surface drives the same viewer.materials setters it always did: Sculpt's
@@ -71,9 +71,9 @@ export interface SurfaceSubject {
  * its undo step), so the move changed no plumbing.
  */
 export class MaterialPanel extends SidePanel {
-  /** The Display section's controls; null where the panel was built without (the owner's Present page). */
+  /** The Display section's controls; null where the panel was built without (the owner's Stage page). */
   private readonly display: MaterialControls | null;
-  /** The Display section is lent to another panel (Present's Render): it is not in this panel's body. */
+  /** The Display section is lent to another panel (Stage's Render): it is not in this panel's body. */
   private hosted = false;
   private readonly hasObject: (() => boolean) | null;
   private readonly materialName: (() => string) | null;
@@ -168,7 +168,7 @@ export class MaterialPanel extends SidePanel {
     this.previewCanvas = canvas;
   }
 
-  /** The values the picture shows: the mannequin's, the active object's, or (Present) the model's own; null with nothing to show. */
+  /** The values the picture shows: the mannequin's, the active object's, or (Stage) the model's own; null with nothing to show. */
   private previewValues(): PreviewMaterial | null {
     const who = this.subject?.() ?? null;
     if (who) return who.values();
@@ -361,14 +361,14 @@ export class MaterialPanel extends SidePanel {
     return this.hosted;
   }
 
-  /** The Display section's popovers (its pickers, body-mounted), closed from its host (Present's Render tab). */
+  /** The Display section's popovers (its pickers, body-mounted), closed from its host (Stage's Render tab). */
   closeDisplayPopovers(): void {
     this.display?.closePopovers();
   }
 
   /**
    * Lend the Display section out, or take it back. Lent, it leaves this panel's body for whoever asks for
-   * displayRoot (Present's Render tab appends it each time it builds), still kept current from here: the hotkeys'
+   * displayRoot (Stage's Render tab appends it each time it builds), still kept current from here: the hotkeys'
    * refresh and a restored look reach it wherever it stands. Taken back, it is the last section of this panel
    * again, without the rows its host put in it (DISPLAY_GUEST).
    */
@@ -390,7 +390,7 @@ export class MaterialPanel extends SidePanel {
   private closePopovers(): void {
     this.albedoPicker?.close();
     this.subPicker?.close();
-    // Lent out, the Display section stands in Present's Render tab, whose own collapse closes its popovers.
+    // Lent out, the Display section stands in Stage's Render tab, whose own collapse closes its popovers.
     if (!this.hosted) this.display?.closePopovers();
   }
 

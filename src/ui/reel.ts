@@ -14,7 +14,7 @@ export interface ReelControlsOptions {
 /**
  * Build the reel capture controls — a video/GIF export of the timelapse or
  * a turntable spin, cropped to the active aspect guide. Returns a DOM block
- * for Present's Output tab (the owner's pages only). It has no lead
+ * for Stage's Output tab (the owner's pages only). It has no lead
  * sentence, Motion first, a line saying how many frames and how long the
  * clip is, a Cancel while it records, and the guide on from the start
  * (4:5). The heavy encoder pipeline is imported on demand at first
@@ -38,7 +38,7 @@ export function mountReelControls(viewer: Viewer, opts: ReelControlsOptions = {}
     viewer.getCaptureAspect() ?? '4:5',
   );
   aspect.setAttribute('aria-label', 'Aspect');
-  // Present shows the guide from the start: it is what a reel is framed by.
+  // Stage shows the guide from the start: it is what a reel is framed by.
   if (!viewer.getCaptureAspect()) viewer.setCaptureAspect(aspect.value as AspectId);
 
   // Motion: step the timeline, or spin the current frame in place (turntable).

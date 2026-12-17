@@ -19,20 +19,20 @@ Other audiences, in second place:
 
 ## Product Purpose
 
-A *bozzetto* is the small clay study a sculptor makes before the real piece. Bozzetto Web is a studio in the browser to pose a mannequin, sculpt in clay, and light and present the result. It was built as a study and teaching tool and as a way to render out content, and is shared under MIT.
+A *bozzetto* is the small clay study a sculptor makes before the real piece. Bozzetto Web is a studio in the browser to pose a mannequin, sculpt in clay, and light and stage the result. It was built as a study and teaching tool and as a way to render out content, and is shared under MIT.
 
 Success is a sculptor getting from a blank scene to a presented piece without leaving the app, on an iPad, with a Pencil.
 
 ## Positioning
 
-The whole path in a browser: Armature › Sculpt › Paint › Present in one free web app that installs to an iPad's home screen and works offline, with no app store and no account needed to sculpt.
+The whole path in a browser: Armature › Sculpt › Paint › Stage in one free web app that installs to an iPad's home screen and works offline, with no app store and no account needed to sculpt.
 
 Timelapses played back as real geometry (orbit, relight, scrub) exist in the product but are not offered to users right now, and will not be until the core of the app has been rebuilt. Do not lead with them or present them as a current user feature.
 
 ## Operating Context
 
 - Used mainly as an installed home-screen app on iPad, fullscreen, with Apple Pencil; also on desktop with mouse and keyboard. A phone is not a target: the app runs there for a quick demo, with no layout of its own.
-- Four workspaces of one page in a fixed order, shown as a path: Armature (pose a mannequin, then make a figure from it with Remesh to a figure), Sculpt, Paint (vertex colour in layers with blend modes, on the same scene as Sculpt), Present (lighting, render settings, output, publishing). A figure is made only when the person presses the button, never by changing workspace; until then the posed mannequin shows in the others too.
+- Four workspaces of one page in a fixed order, shown as a path: Armature (pose a mannequin, then make a figure from it with Remesh to a figure), Sculpt, Paint (vertex colour in layers with blend modes, on the same scene as Sculpt), Stage (lighting, render settings, output, publishing). A figure is made only when the person presses the button, never by changing workspace; until then the posed mannequin shows in the others too.
 - Around the workspaces sit pages: the gallery, Community, My projects, Account, Review, and the owner's tools.
 - The public viewer shows a published model or timelapse.
 - The desktop counterpart, Bozzetto Studio, is a separate product.
@@ -42,10 +42,10 @@ Timelapses played back as real geometry (orbit, relight, scrub) exist in the pro
 - TypeScript with hand-built DOM, no UI framework; three.js on WebGPU; a vendored sculpting core; hosted on Cloudflare Pages with Functions.
 - Works offline once installed; sculpts autosave to browser storage; sculpting needs no sign-in.
 - Accounts use passkeys and emailed codes; joining is by invite.
-- Publishing happens only from Present. Present is also where the owner edits a published project's lighting and settings.
+- Publishing happens only from Stage. Stage is also where the owner edits a published project's lighting and settings.
 - Timelapse recording, upload and reel rendering are owner-only for now.
 - At most one side panel is open per side; under 1100px wide, one panel in all.
-- Terms in the interface: Armature, Sculpt, Paint, Present, Gallery, Community, My projects, Review, Publish, Frames.
+- Terms in the interface: Armature, Sculpt, Paint, Stage, Gallery, Community, My projects, Review, Publish, Frames.
 - Undecided: when timelapses return for users, and in what form, after the core rebuild.
 
 ## Brand Commitments
@@ -66,7 +66,7 @@ Timelapses played back as real geometry (orbit, relight, scrub) exist in the pro
 ## Product Principles
 
 1. The sculptor's hand comes first: the viewport and the Pencil stroke outrank every panel and menu.
-2. One path, four workspaces: Armature, then Sculpt, then Paint, then Present. Each thing lives in one place on that path.
+2. One path, four workspaces: Armature, then Sculpt, then Paint, then Stage. Each thing lives in one place on that path.
 3. One main action per screen, and the interface stays quiet around it.
 4. Say it plainly: every label, error and notice tells the person what happened and what to do.
 5. Offer only what works today; features being rebuilt stay out of what users are promised.

@@ -171,7 +171,7 @@ export const suites = {
     t.ok(bg !== orange, `Help's Close is not orange (${bg})`);
     const start = await page.evaluate(() => document.querySelector('.help-win__topic')?.textContent ?? '');
     t.ok(!/timelapse/i.test(start), 'the first Help topic does not mention timelapses');
-    t.ok(/Armature/.test(start.slice(0, 220)) && /Sculpt/.test(start.slice(0, 260)) && /Present/.test(start.slice(0, 300)), 'it leads with Armature, Sculpt and Present');
+    t.ok(/Armature/.test(start.slice(0, 220)) && /Sculpt/.test(start.slice(0, 260)) && /Stage/.test(start.slice(0, 300)), 'it leads with Armature, Sculpt and Stage');
   },
 
   async clarityLight(page, base, t) {

@@ -152,7 +152,7 @@ export class ReferenceView {
   private readonly frames = new Map<string, FrameEls>();
   private showAll = readShow();
   private backdropActive = false;
-  private presenting = false;
+  private stageActive = false;
   private readonly offBoard: () => void;
   private readonly offPlace: () => void;
   private readonly ro: ResizeObserver | null;
@@ -160,8 +160,8 @@ export class ReferenceView {
   private relayout = 0;
   private renderToken = 0;
 
-  private readonly onPresent = (e: Event): void => {
-    this.presenting = !!(e as CustomEvent<{ active?: boolean }>).detail?.active;
+  private readonly onStage = (e: Event): void => {
+    this.stageActive = !!(e as CustomEvent<{ active?: boolean }>).detail?.active;
     void this.render();
   };
 
@@ -187,7 +187,7 @@ export class ReferenceView {
     );
     this.offBoard = board.onChange(() => void this.render());
     this.offPlace = board.onPlace(() => this.layout());
-    window.addEventListener('bozzetto:present', this.onPresent);
+    window.addEventListener('bozzetto:stage', this.onStage);
     this.ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => this.layout()) : null;
     this.ro?.observe(viewer.captureCanvas);
     // A panel opening or closing changes what stands over the view: the rows are placed again, once a frame.
@@ -276,7 +276,7 @@ export class ReferenceView {
 
   /** The pictures in the view, lowest first, if the view shows them at all. */
   private visibleItems(): RefItem[] {
-    return this.showAll && !this.presenting ? this.board.inView().filter((i) => this.board.shownNow(i.id)) : [];
+    return this.showAll && !this.stageActive ? this.board.inView().filter((i) => this.board.shownNow(i.id)) : [];
   }
 
   /**
@@ -533,7 +533,7 @@ export class ReferenceView {
   // --- arranging ----------------------------------------------------------
 
   private syncFrames(items: RefItem[]): void {
-    const arranging = this.board.isArranging() && this.showAll && !this.presenting;
+    const arranging = this.board.isArranging() && this.showAll && !this.stageActive;
     this.chrome.hidden = !arranging;
     const wanted = arranging ? new Set(items.map((i) => i.id)) : new Set<string>();
     for (const [id, f] of [...this.frames]) {
@@ -671,7 +671,7 @@ export class ReferenceView {
   dispose(): void {
     this.offBoard();
     this.offPlace();
-    window.removeEventListener('bozzetto:present', this.onPresent);
+    window.removeEventListener('bozzetto:stage', this.onStage);
     this.ro?.disconnect();
     this.mo?.disconnect();
     window.cancelAnimationFrame(this.relayout);

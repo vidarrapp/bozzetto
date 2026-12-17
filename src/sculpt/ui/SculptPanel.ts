@@ -500,7 +500,7 @@ export class SculptPanel extends SidePanel {
   tickChannels(): void {
     if (!this.channelBox || this.isCollapsed()) return;
     const cls = document.body.classList;
-    if (cls.contains('chrome-hidden') || cls.contains('presenting')) return;
+    if (cls.contains('chrome-hidden') || cls.contains('stageActive')) return;
     this.channelBox.refresh();
   }
 

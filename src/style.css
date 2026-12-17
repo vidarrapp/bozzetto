@@ -1149,7 +1149,7 @@ html.is-page :is(#app, #admin, .page-scroll).page-scroll {
 
 .transport__fill,
 .transport__ticks {
-  display: none; /* the owner's Present bar draws them (sculpt/ui/shell.css) */
+  display: none; /* the owner's Stage bar draws them (sculpt/ui/shell.css) */
 }
 
 .transport__spinner {
@@ -1417,7 +1417,7 @@ html.is-page :is(#app, #admin, .page-scroll).page-scroll {
 
 /* The calipers' measurements (MeasureOverlay): a canvas for the lines and
    end dots, and a small label at the middle of each. Interface, so Tab and
-   Present hide it with the panels. Only the label's Pin takes presses. */
+   Stage hide it with the panels. Only the label's Pin takes presses. */
 .measure-overlay {
   position: fixed;
   inset: 0;
@@ -1468,7 +1468,7 @@ html.is-page :is(#app, #admin, .page-scroll).page-scroll {
 }
 
 body.chrome-hidden .measure-overlay,
-body.presenting .measure-overlay {
+body.stageActive .measure-overlay {
   display: none;
 }
 
@@ -1547,7 +1547,7 @@ body.presenting .measure-overlay {
   color: var(--bz-orange);
 }
 
-/* Present's light markers (LightMarkers): a canvas over the view, drawn only while Present moves a light. Not
+/* Stage's light markers (LightMarkers): a canvas over the view, drawn only while Stage moves a light. Not
    interface to hide with Tab, and nothing in it takes a press. */
 .light-markers {
   position: fixed;
@@ -1563,7 +1563,7 @@ body.presenting .measure-overlay {
   height: 100%;
 }
 
-/* Present's light handles (LightHandles): arrows and a ring for the picked light, over the markers. Drawn on a canvas,
+/* Stage's light handles (LightHandles): arrows and a ring for the picked light, over the markers. Drawn on a canvas,
    in no picture; a press on one is taken by the input shell from the view, not by this layer. */
 .light-handles {
   position: fixed;
@@ -2527,7 +2527,7 @@ body.presenting .measure-overlay {
 /* The same in every mode - the viewer, the editors' preview, Armature and
    Sculpt: the panels with their docked tabs (the Render, Armature and
    Sculpt panels), the top row the pages build on the body (the gallery
-   link, File / Edit / Publish / Present, the theme and Help chips, the
+   link, File / Edit / Publish / Stage, the theme and Help chips, the
    account chips), the frame meter. An editor's own top row and its sidebar
    of project settings sit inside .editor, not on the body, and stay: only
    the preview's chrome goes there. The viewer's transport stays (owner
@@ -2562,7 +2562,7 @@ body.chrome-hidden .fps-meter {
    hidden-state rule, so dropping the class snaps everything straight back
    rather than fading, which is what you want at fifty toggles a day. */
 
-/* Present (sculpt/ui/Present.ts) is laid out in sculpt/ui/shell.css. */
+/* Stage (sculpt/ui/Stage.ts) is laid out in sculpt/ui/shell.css. */
 
 /* Said once, when the interface goes, and less each time you do it. */
 .chrome-hint {
@@ -3043,7 +3043,7 @@ body:has(.transport) .chrome-hint {
   color: var(--accent);
 }
 
-body.presenting .scale-banner {
+body.stageActive .scale-banner {
   display: none;
 }
 
@@ -5811,7 +5811,7 @@ h1,
 .sculpt-panel__btn,
 .sculpt-toast__btn,
 .card__action,
-.present-bar__btn,
+.stage-bar__btn,
 .outliner__btn,
 .create-choice,
 .help-guide__prefs,
@@ -5844,7 +5844,7 @@ h1,
 .sculpt-panel__btn:hover:not(:disabled),
 .sculpt-toast__btn:hover:not(:disabled),
 .card__action:hover:not(:disabled),
-.present-bar__btn:hover:not(:disabled),
+.stage-bar__btn:hover:not(:disabled),
 .outliner__btn:hover:not(:disabled),
 .create-choice:hover,
 .help-guide__prefs:hover:not(:disabled),
@@ -5865,7 +5865,7 @@ h1,
 .sculpt-panel__btn:active:not(:disabled),
 .sculpt-toast__btn:active:not(:disabled),
 .card__action:active:not(:disabled),
-.present-bar__btn:active:not(:disabled),
+.stage-bar__btn:active:not(:disabled),
 .outliner__btn:active:not(:disabled),
 .create-choice:active,
 .help-guide__prefs:active:not(:disabled),
@@ -5880,7 +5880,7 @@ h1,
 .sculpt-panel__btn:disabled,
 .sculpt-toast__btn:disabled,
 .card__action:disabled,
-.present-bar__btn:disabled,
+.stage-bar__btn:disabled,
 .outliner__btn:disabled,
 .help-guide__check:disabled,
 .viewer-report:disabled,
@@ -6015,7 +6015,7 @@ h1,
 .prefs__tab--on,
 .prefs__tab--on:hover,
 .outliner__btn[aria-pressed='true'],
-.present-bar__play.is-on {
+.stage-bar__play.is-on {
   background: var(--bz-hover);
   color: var(--bz-text);
   border: 0;

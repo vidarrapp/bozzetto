@@ -1,7 +1,7 @@
 // The document never scrolls (Safari 26 on iPad blurs the top edge once it does).
 // On the pages (gallery, My projects with many cards, Community) the content
 // scrolls inside its own container under the strip; in Sculpt, Armature,
-// Present and the viewer nothing scrolls at all. At 1180x820 and 390x844,
+// Stage and the viewer nothing scrolls at all. At 1180x820 and 390x844,
 // after the content is scrolled as far as it goes: the document's scrollTop
 // is 0 and its scrollHeight no more than its clientHeight (and no wider than
 // the screen), while the page's container did scroll.
@@ -117,8 +117,8 @@ export const suites = {
       await openSculpt(page, base);
       ok(`Sculpt at ${at}`, await measure(page, null), false);
       await page.keyboard.press('Shift+4');
-      await page.waitForFunction(() => document.querySelector('.bz-ws__step--on')?.textContent?.includes('Present'), null, { timeout: 8000 }).catch(() => {});
-      ok(`Present at ${at}`, await measure(page, null), false);
+      await page.waitForFunction(() => document.querySelector('.bz-ws__step--on')?.textContent?.includes('Stage'), null, { timeout: 8000 }).catch(() => {});
+      ok(`Stage at ${at}`, await measure(page, null), false);
       await openArmature(page, base);
       ok(`Armature at ${at}`, await measure(page, null), false);
       await page.goto(`${base}/?tl=demo`, { waitUntil: 'domcontentloaded' });

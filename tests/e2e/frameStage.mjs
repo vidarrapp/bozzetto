@@ -1,11 +1,11 @@
-// The owner's Present of a published frame project (src/present/): the route
-// /?tl=<id>&present=1, against the real Functions (wrangler pages dev over the
+// The owner's Stage of a published frame project (src/stage/): the route
+// /?tl=<id>&stage=1, against the real Functions (wrangler pages dev over the
 // test build, a local D1 and R2, accounts off, as startAccountsServer runs
 // them) with Cloudflare Access's header standing for the owner on /admin/.
 //
 // The gate: a guest, and a member signed in, get the ordinary viewer with the
 // param dropped; the owner gets the page. The strip (menus, the path with
-// Present lit and the others dim, the readout, the one orange Save), the
+// Stage lit and the others dim, the readout, the one orange Save), the
 // Project tab (title, visibility, frames a second, the stages, the card
 // picture), the Output tab (the reel's controls and what they say, Record
 // reel to a file, Cancel, Save image), the Render tab, the transport; one
@@ -96,15 +96,15 @@ const readout = (page) =>
     edited: !!document.querySelector('.bz-readout__edited') && !document.querySelector('.bz-readout__edited').hidden,
   }));
 
-/** Wait for the Present page to be up: strip, panels and the first frames drawn. */
-async function presentReady(page) {
+/** Wait for the Stage page to be up: strip, panels and the first frames drawn. */
+async function stageReady(page) {
   await page.waitForFunction(
     () => !!document.querySelector('.bz-strip') && !!document.querySelector('.panel--project') && !!window.__bozzetto?.pipeline && !document.getElementById('overlay'),
     null,
     { timeout: 90_000 },
   ).catch(async (e) => {
     const state = await page.evaluate(() => ({ strip: !!document.querySelector('.bz-strip'), project: !!document.querySelector('.panel--project'), viewer: !!window.__bozzetto, pipeline: !!window.__bozzetto?.pipeline, overlay: document.getElementById('overlay')?.textContent, url: location.href }));
-    throw new Error(`the Present page did not come up: ${JSON.stringify(state)} (${e.message.split('\n')[0]})`);
+    throw new Error(`the Stage page did not come up: ${JSON.stringify(state)} (${e.message.split('\n')[0]})`);
   });
   await page.waitForTimeout(400);
 }
@@ -134,7 +134,7 @@ async function until(page, fn, arg, ms = 8000) {
 }
 
 export const suites = {
-  async framePresent(page, base, t) {
+  async frameStage(page, base, t) {
     const browser = page.context().browser();
     let server = null;
     const contexts = [];
@@ -166,25 +166,25 @@ export const suites = {
         const html = await (await fetch(`${origin}/`)).text();
         const entry = html.match(/src="(\/assets\/main-[^"]+\.js)"/)?.[1];
         const js = entry ? await (await fetch(`${origin}${entry}`)).text() : '';
-        t.ok(!!entry && js.includes('&present=1'), `the public entry bundle has the viewer's "Edit in Present" item (${entry})`);
-        t.ok(!js.includes('Close without saving?') && !js.includes('Card picture'), 'but not the Present page itself, which is a chunk loaded when asked for');
+        t.ok(!!entry && js.includes('&stage=1'), `the public entry bundle has the viewer's "Edit in Stage" item (${entry})`);
+        t.ok(!js.includes('Close without saving?') && !js.includes('Card picture'), 'but not the Stage page itself, which is a chunk loaded when asked for');
       }
 
       // --- the gate: a guest ------------------------------------------------------
       {
-        const g = await open({ owner: false }, '/?tl=tl-demo&present=1');
+        const g = await open({ owner: false }, '/?tl=tl-demo&stage=1');
         await g.page.waitForFunction(() => !!window.__bozzetto?.pipeline && !document.getElementById('overlay'), null, { timeout: 90_000 });
         const s = await g.page.evaluate(() => ({
-          // The viewer has a strip of its own now, with File, Edit, View and Help: Present's has the path as well.
+          // The viewer has a strip of its own now, with File, Edit, View and Help: Stage's has the path as well.
           menus: [...document.querySelectorAll('.bz-menuname')].filter((m) => !m.hidden).map((m) => m.textContent).join(),
           project: !!document.querySelector('.panel--project'),
           search: location.search,
-          chip: !!document.querySelector('.file-menu--file')?.textContent.includes('Edit in Present'),
+          chip: !!document.querySelector('.file-menu--file')?.textContent.includes('Edit in Stage'),
           error: document.querySelector('.overlay__msg')?.textContent ?? '',
         }));
         t.ok(s.menus === 'File,Edit,View,Help' && !s.project && s.error === '', `a guest gets the ordinary viewer (its strip has File, Edit, View and Help), with no error page (${JSON.stringify(s)})`);
         t.ok(s.search === '?tl=tl-demo', `and the param is dropped from the address (${s.search})`);
-        t.ok(!s.chip, 'the viewer offers a guest no Edit in Present');
+        t.ok(!s.chip, 'the viewer offers a guest no Edit in Stage');
         await g.ctx.close(); // software GL: a page left open starves the next
       }
 
@@ -200,24 +200,24 @@ export const suites = {
             return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(json) });
           },
         );
-        await m.page.goto(`${origin}/?tl=tl-demo&present=1`, { waitUntil: 'domcontentloaded' });
+        await m.page.goto(`${origin}/?tl=tl-demo&stage=1`, { waitUntil: 'domcontentloaded' });
         await m.page.waitForFunction(() => !!window.__bozzetto?.pipeline && !document.getElementById('overlay'), null, { timeout: 90_000 });
-        const s = await m.page.evaluate(() => ({ present: !!document.querySelector('.bz-ws, .panel--project'), search: location.search }));
-        t.ok(!s.present && s.search === '?tl=tl-demo', `a member signed in, who is not the owner, gets the viewer and the param is dropped (${JSON.stringify(s)})`);
+        const s = await m.page.evaluate(() => ({ stage: !!document.querySelector('.bz-ws, .panel--project'), search: location.search }));
+        t.ok(!s.stage && s.search === '?tl=tl-demo', `a member signed in, who is not the owner, gets the viewer and the param is dropped (${JSON.stringify(s)})`);
         await m.ctx.close();
       }
 
       // --- the gate: the owner, and what is not a frame project --------------------------
       if (sceneId) {
-        const sc = await open({ owner: true }, `/?tl=${encodeURIComponent(sceneId)}&present=1`);
+        const sc = await open({ owner: true }, `/?tl=${encodeURIComponent(sceneId)}&stage=1`);
         await sc.page.waitForFunction(() => /scene|Could not/.test(document.querySelector('.overlay__msg')?.textContent ?? ''), null, { timeout: 60_000 });
         const s = await sc.page.evaluate(() => ({ strip: !!document.querySelector('.bz-strip'), words: document.querySelector('.overlay__msg')?.textContent ?? '' }));
-        t.ok(!s.strip && /scene saved from Sculpt/.test(s.words), `a scene is not opened in Present: the viewer says where it opens (${s.words})`);
+        t.ok(!s.strip && /scene saved from Sculpt/.test(s.words), `a scene is not opened in Stage: the viewer says where it opens (${s.words})`);
         await sc.ctx.close();
       }
 
       // --- the owner ------------------------------------------------------------------------
-      const { page: p, ctx: ownerCtx } = await open({ owner: true }, '/?tl=tl-demo&present=1');
+      const { page: p, ctx: ownerCtx } = await open({ owner: true }, '/?tl=tl-demo&stage=1');
       void ownerCtx;
       const dialogs = [];
       p.askBridge = false; // the suite presses the question window's own buttons
@@ -229,12 +229,12 @@ export const suites = {
       p.on('request', (r) => {
         if (r.method() === 'PUT' && r.url().includes('/admin/api/projects/tl-demo')) puts.push(JSON.parse(r.postData() ?? '{}'));
       });
-      await presentReady(p);
+      await stageReady(p);
       await p.evaluate(() => window.__bozzetto.pause());
       if (process.env.E2E_DEBUG) {
         const d = await p.evaluate(() => {
-          const a = JSON.parse(window.__presentPage.saved.look);
-          const b = JSON.parse(window.__presentPage.lookKey());
+          const a = JSON.parse(window.__stagePage.saved.look);
+          const b = JSON.parse(window.__stagePage.lookKey());
           const diff = (x, y, path = '') => (typeof x === 'object' && x && y ? Object.keys({ ...x, ...y }).flatMap((k) => diff(x[k], y[k], `${path}.${k}`)) : JSON.stringify(x) === JSON.stringify(y) ? [] : [`${path}: ${JSON.stringify(x)} -> ${JSON.stringify(y)}`]);
           return diff(a, b);
         });
@@ -253,10 +253,10 @@ export const suites = {
         old: getComputedStyle(document.querySelector('body > .topbar') ?? document.body).display,
       }));
       t.ok(JSON.stringify(strip.menus) === JSON.stringify(['File', 'Edit', 'View', 'Help']), `the strip has File, Edit, View and Help (${strip.menus})`);
-      checkShape(t, 'Present workspace', await readMenus(p, 'Present workspace'), { names: 'File,Edit,View,Help', edit: 'Preferences…', view: 'Shadows|Scene panel|Camera panel|Light panel|Frames panel|Project panel|Render panel|Output panel|Hide interface|Armature|Sculpt|Paint|Present' });
+      checkShape(t, 'Stage workspace', await readMenus(p, 'Stage workspace'), { names: 'File,Edit,View,Help', edit: 'Preferences…', view: 'Shadows|Scene panel|Camera panel|Light panel|Frames panel|Project panel|Render panel|Output panel|Hide interface|Armature|Sculpt|Paint|Stage' });
       t.ok(
-        strip.steps.map((s) => s.text).join() === 'Armature,Sculpt,Paint,Present' && strip.steps[3].current === 'step',
-        `the path reads Armature, Sculpt, Paint, Present with Present current (${JSON.stringify(strip.steps.map((s) => [s.text, s.current]))})`,
+        strip.steps.map((s) => s.text).join() === 'Armature,Sculpt,Paint,Stage' && strip.steps[3].current === 'step',
+        `the path reads Armature, Sculpt, Paint, Stage with Stage current (${JSON.stringify(strip.steps.map((s) => [s.text, s.current]))})`,
       );
       t.ok(
         strip.steps.slice(0, 3).every((s) => s.disabled === 'true' && s.title === 'This project has no sculpt scene'),
@@ -369,7 +369,7 @@ export const suites = {
       t.ok((await sectionsOf(p, 'panel--camera')).join() === 'Camera', 'the Camera tab has Camera');
       await p.click('.panel--render > .panel__handle');
       t.ok((await sectionsOf(p, 'panel--render')).join() === 'Display,Tone,Ambient occlusion', `the Render tab has Display, then Tone, Ambient occlusion (${await sectionsOf(p, 'panel--render')})`);
-      t.ok(await p.evaluate(() => document.querySelector('.panel--render [data-role=shadows-master] + label select') !== null && !document.querySelector('.panel--render .present-out__save, .panel--render .reel')), 'Display starts with Shadows, then Mode, and Render holds no reel and no Save image');
+      t.ok(await p.evaluate(() => document.querySelector('.panel--render [data-role=shadows-master] + label select') !== null && !document.querySelector('.panel--render .stage-out__save, .panel--render .reel')), 'Display starts with Shadows, then Mode, and Render holds no reel and no Save image');
       await p.click('.panel--render > .panel__handle');
 
       // --- Output ------------------------------------------------------------------------------------
@@ -387,7 +387,7 @@ export const suites = {
           sizes: vals(sel('Size')),
           info: document.querySelector('.reel-info')?.textContent,
           record: document.querySelector('.reel-record')?.textContent,
-          save: !!document.querySelector('.present-out__save'),
+          save: !!document.querySelector('.stage-out__save'),
           spinShown: !!document.querySelector('.reel-turntable') && !document.querySelector('.reel-turntable').hidden,
         };
       });
@@ -453,7 +453,7 @@ export const suites = {
       }
       // Save image.
       const png = p.waitForEvent('download', { timeout: 60_000 });
-      await p.click('.present-out__save');
+      await p.click('.stage-out__save');
       const image = await png;
       const pngBytes = readFileSync(await image.path());
       t.ok(pngBytes.subarray(1, 4).toString('latin1') === 'PNG' && /\.png$/.test(image.suggestedFilename()), `Save image saves a PNG (${image.suggestedFilename()}, ${pngBytes.length} bytes)`);
@@ -523,8 +523,8 @@ export const suites = {
       t.ok(!r.edited, 'it stays saved, however long it stands');
 
       // A reload: what was saved is what comes back (the owner reads a private project through /admin).
-      await p.goto(`${origin}/?tl=tl-demo&present=1`, { waitUntil: 'domcontentloaded' });
-      await presentReady(p);
+      await p.goto(`${origin}/?tl=tl-demo&stage=1`, { waitUntil: 'domcontentloaded' });
+      await stageReady(p);
       r = await readout(p);
       const back = await p.evaluate(() => ({
         title: document.querySelector('.panel--project input[placeholder="Title"]').value,
@@ -550,30 +550,30 @@ export const suites = {
       t.ok(closeAsk.title === 'Close without saving?' && closeAsk.yes === 'Close without saving' && closeAsk.danger && closeAsk.color === 'rgb(255, 255, 255)' && closeAsk.bg !== 'rgba(0, 0, 0, 0)' && /bz-ask-cancel/.test(closeAsk.focus), `the loss is a red button with a white label, and the focus is on Cancel (${JSON.stringify(closeAsk)})`);
       await p.keyboard.press('Escape');
       await settle(p, 300);
-      t.ok((await p.locator('.bz-ask').count()) === 0 && new URL(p.url()).search.includes('present=1'), 'Esc cancels, and stays where it was');
+      t.ok((await p.locator('.bz-ask').count()) === 0 && new URL(p.url()).search.includes('stage=1'), 'Esc cancels, and stays where it was');
       await p.click('.bz-menuname:has-text("File")');
       await p.click('.file-menu--file .file-menu__item:has-text("Close")');
       await p.waitForSelector('.bz-ask');
       await p.click('.bz-ask-cancel');
       await settle(p, 300);
-      t.ok(new URL(p.url()).pathname === '/' && new URL(p.url()).search.includes('present=1'), 'Cancel stays where it was');
+      t.ok(new URL(p.url()).pathname === '/' && new URL(p.url()).search.includes('stage=1'), 'Cancel stays where it was');
       await p.click('.bz-menuname:has-text("File")');
       await p.click('.file-menu--file .file-menu__item:has-text("Close")');
       await p.waitForSelector('.bz-ask');
       await p.click('.bz-ask-yes');
       await p.waitForURL((u) => u.pathname === '/' && !u.search.includes('tl='), { timeout: 20_000 }).catch(() => {});
       t.ok(new URL(p.url()).search === '', `Close without saving goes to the gallery (${p.url()})`);
-      // Not edited: no question.
+      // A bookmarked owner link still opens Stage. With no edits, Close asks nothing.
       await p.goto(`${origin}/?tl=model-demo&present=1`, { waitUntil: 'domcontentloaded' });
-      await presentReady(p);
+      await stageReady(p);
       await p.click('.bz-menuname:has-text("File")');
       await p.click('.file-menu--file .file-menu__item:has-text("Close")');
       await p.waitForURL((u) => !u.search.includes('tl='), { timeout: 20_000 }).catch(() => {});
       t.ok(new URL(p.url()).search === '' && (await p.locator('.bz-ask').count()) === 0, 'Close with nothing edited just goes');
 
       // --- a model --------------------------------------------------------------------------------------------
-      await p.goto(`${origin}/?tl=model-demo&present=1`, { waitUntil: 'domcontentloaded' });
-      await presentReady(p);
+      await p.goto(`${origin}/?tl=model-demo&stage=1`, { waitUntil: 'domcontentloaded' });
+      await stageReady(p);
       await settle(p, 600);
       // Output's sections are there from the view's start; the tab is opened to look at them.
       await p.evaluate(() => document.querySelector('.panel--output.panel--collapsed')?.querySelector('.panel__handle').click());
@@ -583,7 +583,7 @@ export const suites = {
         project: [...document.querySelectorAll('.panel--project .section:not([hidden]) > h3')].map((h) => h.textContent),
         fps: !!document.querySelector('.panel--project input[aria-label="Frames per second"]:not([hidden] *)'),
         motion: [...document.querySelector('.panel--output select[aria-label="Motion"]').options].map((o) => o.value),
-        image: !!document.querySelector('.present-out__save'),
+        image: !!document.querySelector('.stage-out__save'),
       }));
       // Output shares the right edge with Project: Project is opened again for the title.
       await p.evaluate(() => document.querySelector('.panel--project.panel--collapsed')?.querySelector('.panel__handle').click());
@@ -604,35 +604,35 @@ export const suites = {
       await p.goto(`${origin}/admin/`, { waitUntil: 'domcontentloaded' });
       await p.waitForSelector('.admin-row[data-project="tl-demo"]', { timeout: 30_000 });
       const links = await p.evaluate((scene) => {
-        const href = (id) => document.querySelector(`.admin-row[data-project="${id}"] .admin-row__present`)?.getAttribute('href') ?? null;
+        const href = (id) => document.querySelector(`.admin-row[data-project="${id}"] .admin-row__stage`)?.getAttribute('href') ?? null;
         return {
           tl: href('tl-demo'),
           model: href('model-demo'),
           scene: scene ? href(scene) : null,
-          text: document.querySelector('.admin-row[data-project="tl-demo"] .admin-row__present')?.textContent,
+          text: document.querySelector('.admin-row[data-project="tl-demo"] .admin-row__stage')?.textContent,
           buttons: [...document.querySelectorAll('.admin-row[data-project="tl-demo"] .admin-row__buttons .btn')].map((b) => b.textContent).join(),
         };
       }, sceneId);
-      t.ok(links.tl === '/?tl=tl-demo&present=1&from=owner' && links.model === '/?tl=model-demo&present=1&from=owner' && links.text === 'Present', `each frame project's row has Present (${JSON.stringify(links)})`);
-      t.ok(links.scene === null && links.buttons === 'Present', `a scene's row has none, and it is the row's one button (${links.buttons})`);
-      await p.click('.admin-row[data-project="tl-demo"] .admin-row__present');
-      await presentReady(p);
-      t.ok(new URL(p.url()).searchParams.get('tl') === 'tl-demo', 'it opens the project in Present');
+      t.ok(links.tl === '/?tl=tl-demo&stage=1&from=owner' && links.model === '/?tl=model-demo&stage=1&from=owner' && links.text === 'Stage', `each frame project's row has Stage (${JSON.stringify(links)})`);
+      t.ok(links.scene === null && links.buttons === 'Stage', `a scene's row has none, and it is the row's one button (${links.buttons})`);
+      await p.click('.admin-row[data-project="tl-demo"] .admin-row__stage');
+      await stageReady(p);
+      t.ok(new URL(p.url()).searchParams.get('tl') === 'tl-demo', 'it opens the project in Stage');
 
       // The viewer: Edit, quiet, for the owner already signed in on this device.
       await p.goto(`${origin}/?tl=model-demo`, { waitUntil: 'domcontentloaded' });
-      await p.waitForFunction(() => document.querySelector('.file-menu--file')?.textContent.includes('Edit in Present'), null, { timeout: 30_000 });
+      await p.waitForFunction(() => document.querySelector('.file-menu--file')?.textContent.includes('Edit in Stage'), null, { timeout: 30_000 });
       const right = await p.evaluate(() => [...document.querySelectorAll('.bz-strip__right > *')].map((c) => c.getAttribute('aria-label') || c.textContent.trim()).filter(Boolean).join());
       t.ok(right === 'Hide the interface', `Edit has left the right of the strip (${right})`);
       await p.click('.bz-menuname:has-text("File")');
-      await Promise.all([p.waitForURL((u) => u.searchParams.get('present') === '1' && u.searchParams.get('tl') === 'model-demo', { timeout: 30_000 }), p.click('.file-menu--file .file-menu__item:has-text("Edit in Present")')]);
-      t.ok(true, 'File > Edit in Present opens the project in Present (the owner)');
-      await presentReady(p);
+      await Promise.all([p.waitForURL((u) => u.searchParams.get('stage') === '1' && u.searchParams.get('tl') === 'model-demo', { timeout: 30_000 }), p.click('.file-menu--file .file-menu__item:has-text("Edit in Stage")')]);
+      t.ok(true, 'File > Edit in Stage opens the project in Stage (the owner)');
+      await stageReady(p);
       await p.goto(`${origin}/?tl=model-demo`, { waitUntil: 'domcontentloaded' });
 
       // The old editor's address leads to the workspace, with Frames open.
       await p.goto(`${origin}/admin/?p=tl-demo`, { waitUntil: 'domcontentloaded' });
-      await presentReady(p);
+      await stageReady(p);
       const ed = await p.evaluate(() => ({
         url: location.pathname + location.search,
         frames: !document.querySelector('.panel--frames')?.classList.contains('panel--collapsed'),
@@ -640,7 +640,7 @@ export const suites = {
         count: document.querySelector('.panel--frames .bz-rowline .bz-val')?.textContent,
         old: !!document.querySelector('.editor, .editor__sidebar, #reel-mount'),
       }));
-      t.ok(ed.url === '/?tl=tl-demo&present=1&tab=frames' && ed.frames && !ed.project && ed.count === String(FRAMES) && !ed.old, `/admin/?p= opens the workspace on its Frames tab, counting the frames (${JSON.stringify(ed)})`);
+      t.ok(ed.url === '/?tl=tl-demo&stage=1&tab=frames' && ed.frames && !ed.project && ed.count === String(FRAMES) && !ed.old, `/admin/?p= opens the workspace on its Frames tab, counting the frames (${JSON.stringify(ed)})`);
       t.ok(dialogs.length === 0, 'with no alert on the way');
     } finally {
       for (const c of contexts) await c.close().catch(() => {});
@@ -672,11 +672,11 @@ export const suites = {
       const p = c.page;
       const puts = [];
       p.on('request', (q) => q.method() === 'PUT' && q.url().includes('/admin/api/projects/tab-demo') && puts.push(JSON.parse(q.postData() ?? '{}')));
-      await p.goto(`${origin}/?tl=tab-demo&present=1&tab=frames`, { waitUntil: 'domcontentloaded' });
-      await presentReady(p);
+      await p.goto(`${origin}/?tl=tab-demo&stage=1&tab=frames`, { waitUntil: 'domcontentloaded' });
+      await stageReady(p);
 
       const count = () => p.evaluate(() => document.querySelector('.panel--frames .bz-rowline .bz-val')?.textContent);
-      const edited = () => p.evaluate(() => window.__presentPage.isEdited());
+      const edited = () => p.evaluate(() => window.__stagePage.isEdited());
       /** Run an action and wait for the view to be put up again for the new sequence. */
       const rebuilt = async (action, empty = false) => {
         await p.evaluate(() => {
@@ -694,7 +694,7 @@ export const suites = {
       const save = async () => {
         puts.length = 0;
         await p.click('.bz-strip__right .bz-strip__btn--primary');
-        await p.waitForFunction(() => !window.__presentPage.isEdited(), null, { timeout: 60_000 }).catch(() => {});
+        await p.waitForFunction(() => !window.__stagePage.isEdited(), null, { timeout: 60_000 }).catch(() => {});
         await settle(p, 300);
       };
       const onSite = async () => {
@@ -792,7 +792,7 @@ export const suites = {
     }
   },
 
-  // /create/ as the Present workspace: empty on the Frames tab, then with
+  // /create/ as the Stage workspace: empty on the Frames tab, then with
   // frames - added, moved, removed, cleared - with no backend and no orange
   // control for a guest, on the desktop and at a phone's width.
   async createWorkspace(page, base, t) {
@@ -830,7 +830,7 @@ export const suites = {
     const shot = (name) => (process.env.SHOTS ? page.screenshot({ path: `${process.env.SHOTS}/${name}.png` }) : Promise.resolve());
     let s = await state();
     t.ok(s.frames && !s.project && s.count === '0' && s.drop && !s.order && !s.render && !s.output, `Create opens on the Frames tab, empty: the drop box, no order, no view yet (${JSON.stringify(s)})`);
-    t.ok(/Drop frames/.test(s.empty) && s.step === 'Present' && !s.old, `with Present lit in the path, and none of the old page (${s.step})`);
+    t.ok(/Drop frames/.test(s.empty) && s.step === 'Stage' && !s.old, `with Stage lit in the path, and none of the old page (${s.step})`);
     t.ok(s.primary === 0 && /Untitled/.test(s.readout) && /no frames/.test(s.readout), `a guest with no accounts has no orange control; the strip says Untitled, no frames (${s.readout})`);
     await shot('create-empty-1440x900');
 

@@ -3,26 +3,26 @@ import { SidePanel } from './SidePanel';
 import { numberedRange, section } from '../../ui/Panel';
 import { SHELL_LAYOUT_EVENT, layoutShell } from './shellLayout';
 import { deviceStore } from '../../ui/deviceStorage';
-import { pickedLight } from '../../ui/presentLights';
+import { pickedLight } from '../../ui/stageLights';
 import type { AnyLightId } from '../../viewer/Lighting';
 
 /**
- * Present, the third workspace (Armature, Sculpt, Present): the model on its
+ * Stage, the third workspace (Armature, Sculpt, Stage): the model on its
  * own, for looking at and for showing. The path in the title strip, View >
- * Present and Shift+4 (the keymap's ws.present, rebindable) go in; the path's,
+ * Stage and Shift+4 (the keymap's ws.stage, rebindable) go in; the path's,
  * the menu's and the keys' other workspaces (Shift+1 to 3) leave it. Esc does
  * not: it keeps closing what is open and bringing a hidden interface back.
  *
- * Presenting hides what edits - the tool bar, the edge controls and their undo
+ * Stage hides what edits - the tool bar, the edge controls and their undo
  * chips, the Model and Tool panels and their tabs, the brush ring and
  * the object stats - and locks it: the brushes, the gizmo and the selection
- * do not answer (InputShell.presenting), while orbit, pan and zoom do,
+ * do not answer (InputShell.stageActive), while orbit, pan and zoom do,
  * fingers included, by the iPad's finger rules. The strip stays, with the
- * path showing Present, and Publish at its right (Present only); the notices
+ * path showing Stage, and Publish at its right (Stage only); the notices
  * stay. Scene, Camera and Lighting (everything on the look) stand at the left, and
  * Material, Render and Output (the saves, below) at the right; Reference is put away with the tools. Nothing
  * about the scene changes by going in or out, and the autosave carries on. Each workspace keeps its own panels
- * (panelMemory's WorkspacePanels), so Present opens as it was left and leaving
+ * (panelMemory's WorkspacePanels), so Stage opens as it was left and leaving
  * puts the other's back; leaving also puts back the tool, the gizmo or the
  * Select tool, the mask tint and Tab's hidden state.
  *
@@ -34,20 +34,20 @@ import type { AnyLightId } from '../../viewer/Lighting';
  * undo never see it.
  *
  * The Output panel has the saves; Save image is there and nowhere else
- * (Publish, in the strip, is Present's one orange action). Image: Save image, a PNG at twice the
+ * (Publish, in the strip, is Stage's one orange action). Image: Save image, a PNG at twice the
  * window. Turntable: the format (MP4 or GIF), the size (the window at 1x or
  * 2x) and Save turntable, one full turn at the speed (36 degrees a second is
  * ten seconds) rendered offline (capture/turntable.ts), with a progress bar
  * and Cancel in the button's place while it runs.
  *
  * Tab, and the title strip's hide button, which stays in its corner in
- * Present, hide the interface as they do anywhere in Sculpt: here that is
+ * Stage, hide the interface as they do anywhere in Sculpt: here that is
  * everything, the bar included, and either brings it all back.
  */
 
-/** What mode.ts does for Present, which knows the scene and the viewer. */
-export interface PresentHost {
-  /** Whether Present can begin now: not mid-stroke, nor mid-drag. */
+/** What mode.ts does for Stage, which knows the scene and the viewer. */
+export interface StageHost {
+  /** Whether Stage can begin now: not mid-stroke, nor mid-drag. */
   canEnter(): boolean;
   /** Hide and lock what edits; returns how to put it all back as it was. */
   enter(): () => void;
@@ -56,7 +56,7 @@ export interface PresentHost {
   /** Turn the camera by `deg` about the subject's vertical axis. */
   turn(deg: number): void;
   /**
-   * Pick a light for Present (the keys 1 to 5 and the Scene tab's rows come here): the one L moves, the one the
+   * Pick a light for Stage (the keys 1 to 5 and the Scene tab's rows come here): the one L moves, the one the
    * Lighting tab shows, the one drawn as picked. False for a spot that is not there.
    */
   pickLight(id: AnyLightId): boolean;
@@ -75,7 +75,7 @@ export interface TurntableRequest {
   scale: 1 | 2;
   /** The turntable's speed: one turn at it. */
   degPerSecond: number;
-  /** Aborted by Cancel (or by leaving Present). */
+  /** Aborted by Cancel (or by leaving Stage). */
   signal: AbortSignal;
   onProgress(done: number, total: number): void;
 }
@@ -85,16 +85,16 @@ const SPEED_DEFAULT = 12;
 const SPEED_MIN = 2;
 const SPEED_MAX = 60;
 /** The slider's last value, per browser: a convenience, nothing depends on it. */
-const SPEED_KEY = 'bozzetto-present-speed';
+const SPEED_KEY = 'bozzetto-stage-speed';
 /** A stalled frame never flings the turn. */
 const MAX_STEP_S = 0.1;
 
-export class PresentMode {
+export class StageMode {
   /** The bar at the bottom centre: the turntable's play button and its speed. */
   readonly bar: HTMLDivElement;
   /**
    * What the Output panel holds: Save image, and the turntable's format, size and Save turntable. The page puts it
-   * in its Output tab (PresentOutputPanel; owner call, 2026-12-04: a tab of its own again, after three days at the
+   * in its Output tab (StageOutputPanel; owner call, 2026-12-04: a tab of its own again, after three days at the
    * top of Render).
    */
   readonly outputEl: HTMLDivElement;
@@ -120,7 +120,7 @@ export class PresentMode {
   private speed = SPEED_DEFAULT;
   private saving = false;
 
-  /** Told when Present begins or ends. */
+  /** Told when Stage begins or ends. */
   onChange: ((on: boolean) => void) | null = null;
 
   /** Any press or wheel on the view stops the turn: the hand takes over. */
@@ -131,16 +131,16 @@ export class PresentMode {
   };
 
   constructor(
-    private readonly host: PresentHost,
+    private readonly host: StageHost,
     /** The viewport: a press inside it stops the turntable. */
     private readonly view: HTMLElement,
   ) {
-    this.bar = div('present-bar');
+    this.bar = div('stage-bar');
     this.bar.hidden = true;
     this.bar.setAttribute('role', 'toolbar');
     this.bar.setAttribute('aria-label', 'Turntable');
 
-    this.playBtn = button('present-bar__play', '', () => this.setTurning(!this.turning));
+    this.playBtn = button('stage-bar__play', '', () => this.setTurning(!this.turning));
     this.playBtn.setAttribute('aria-label', 'Turntable');
     this.playBtn.setAttribute('aria-pressed', 'false');
     this.paintPlay();
@@ -163,21 +163,21 @@ export class PresentMode {
       },
       { unit: '°/s', limits: { min: SPEED_MIN, max: SPEED_MAX } },
     );
-    speed.row.classList.add('present-bar__speed');
+    speed.row.classList.add('stage-bar__speed');
     this.speedInput = speed.input;
-    this.speedInput.classList.add('present-bar__speed-input');
+    this.speedInput.classList.add('stage-bar__speed-input');
     this.speedInput.setAttribute('aria-label', 'Turntable speed, degrees a second');
     this.speedOut = speed.val;
-    this.speedOut.classList.add('present-bar__val');
+    this.speedOut.classList.add('stage-bar__val');
 
     this.bar.append(this.playBtn, speed.row);
     document.body.appendChild(this.bar);
 
     // The saves: the Output tab's content.
-    const out = div('present-output');
+    const out = div('stage-output');
     this.outputEl = out;
     const image = section(out, 'Image');
-    this.outSaveBtn = button('present-out__save', 'Save image', () => void this.saveImage());
+    this.outSaveBtn = button('stage-out__save', 'Save image', () => void this.saveImage());
     this.outSaveBtn.title = 'A PNG of the view at twice the window';
     image.appendChild(this.outSaveBtn);
 
@@ -189,7 +189,7 @@ export class PresentMode {
       ],
       this.format,
     );
-    this.formatSel.classList.add('present-out__format');
+    this.formatSel.classList.add('stage-out__format');
     this.formatSel.setAttribute('aria-label', 'Turntable clip format');
     this.formatSel.addEventListener('change', () => this.setClipFormat(this.formatSel.value as ClipFormat));
     this.sizeSel = selectEl(
@@ -199,22 +199,22 @@ export class PresentMode {
       ],
       String(this.scale),
     );
-    this.sizeSel.classList.add('present-out__size');
+    this.sizeSel.classList.add('stage-out__size');
     this.sizeSel.setAttribute('aria-label', 'Turntable clip size');
     this.sizeSel.addEventListener('change', () => this.setClipScale(Number(this.sizeSel.value)));
     this.clipNote = document.createElement('p');
-    this.clipNote.className = 'present-out__note';
-    this.clipBtn = button('present-out__clip', 'Save turntable', () => void this.saveTurntable());
+    this.clipNote.className = 'stage-out__note';
+    this.clipBtn = button('stage-out__clip', 'Save turntable', () => void this.saveTurntable());
     this.clipBtn.title = "One full turn at the turntable's speed, as a video";
-    this.clipRow = div('present-out__row');
+    this.clipRow = div('stage-out__row');
     this.clipRow.append(this.clipBtn);
     this.progress = document.createElement('progress');
-    this.progress.className = 'present-out__progress';
+    this.progress.className = 'stage-out__progress';
     this.progress.max = 1;
     this.progress.value = 0;
     this.progress.setAttribute('aria-label', 'Saving the turntable');
-    const cancel = button('present-out__cancel', 'Cancel', () => this.clip?.abort());
-    this.progressRow = div('present-out__row present-out__row--progress');
+    const cancel = button('stage-out__cancel', 'Cancel', () => this.clip?.abort());
+    this.progressRow = div('stage-out__row stage-out__row--progress');
     this.progressRow.hidden = true;
     this.progressRow.append(this.progress, cancel);
     turn.append(labelRow('Format', this.formatSel), labelRow('Size', this.sizeSel), this.clipNote, this.clipRow, this.progressRow);
@@ -230,15 +230,15 @@ export class PresentMode {
   }
 
   /**
-   * Pick the light Present is on: what L moves, what the Lighting tab shows the rows of, what is drawn as picked and
+   * Pick the light Stage is on: what L moves, what the Lighting tab shows the rows of, what is drawn as picked and
    * what the Scene tab marks. The one function the keys 1 to 5, a tap on a Scene row and a tap on a lamp go through;
-   * listen for 'bozzetto:present-light' ({ id }) to follow it (ui/presentLights). False when no such light is there.
+   * listen for 'bozzetto:stage-light' ({ id }) to follow it (ui/stageLights). False when no such light is there.
    */
   pickLight(id: AnyLightId): boolean {
     return this.active && this.host.pickLight(id);
   }
 
-  /** The light Present is on now. */
+  /** The light Stage is on now. */
   pickedLight(): AnyLightId {
     return pickedLight();
   }
@@ -262,9 +262,9 @@ export class PresentMode {
     this.restore = this.host.enter();
     this.active = true;
     this.bar.hidden = false;
-    // Which panels stand open is Present's own memory (WorkspacePanels): the first time, Render.
+    // Which panels stand open is Stage's own memory (WorkspacePanels): the first time, Render.
     this.onChange?.(true);
-    // The tab rows are laid out now, not a timer later: Present's own tabs have never had a place until they show.
+    // The tab rows are laid out now, not a timer later: Stage's own tabs have never had a place until they show.
     layoutShell();
     window.dispatchEvent(new Event(SHELL_LAYOUT_EVENT));
     return true;
@@ -284,7 +284,7 @@ export class PresentMode {
     window.dispatchEvent(new Event(SHELL_LAYOUT_EVENT));
   }
 
-  /** The turntable on or off; only while presenting. */
+  /** The turntable on or off; only while in Stage. */
   setTurning(on: boolean): void {
     // Not while a clip renders: it has the camera.
     on = on && this.active && !this.clip;
@@ -318,7 +318,7 @@ export class PresentMode {
     if (dt > 0) this.host.turn(this.speed * dt);
   }
 
-  /** Space (play.toggle) in Present: the turntable on or off. */
+  /** Space (play.toggle) in Stage: the turntable on or off. */
   toggleTurning(): void {
     this.setTurning(!this.turning);
   }
@@ -434,22 +434,22 @@ export class PresentMode {
 }
 
 /**
- * The Output panel of Sculpt's Present: the right-hand tab after Render, in Present only (shell.css puts it away
- * anywhere else), holding the saves PresentMode builds. It shuts when Present ends, as the look panels do.
+ * The Output panel of Sculpt's Stage: the right-hand tab after Render, in Stage only (shell.css puts it away
+ * anywhere else), holding the saves StageMode builds. It shuts when Stage ends, as the look panels do.
  */
-export class PresentOutputPanel extends SidePanel {
-  private readonly onPresent = (e: Event): void => {
+export class StageOutputPanel extends SidePanel {
+  private readonly onStage = (e: Event): void => {
     if (!(e as CustomEvent<{ active?: boolean }>).detail?.active) this.setCollapsed(true);
   };
 
   constructor(content: HTMLElement) {
     super({ id: 'output', title: 'Output', side: 'right', variant: 'panel--output', collapsed: true });
     this.body.appendChild(content);
-    window.addEventListener('bozzetto:present', this.onPresent);
+    window.addEventListener('bozzetto:stage', this.onStage);
   }
 
   override dispose(): void {
-    window.removeEventListener('bozzetto:present', this.onPresent);
+    window.removeEventListener('bozzetto:stage', this.onStage);
     super.dispose();
   }
 }
@@ -457,7 +457,7 @@ export class PresentOutputPanel extends SidePanel {
 function button(className: string, label: string, action: () => void): HTMLButtonElement {
   const b = document.createElement('button');
   b.type = 'button';
-  b.className = `present-bar__btn ${className}`;
+  b.className = `stage-bar__btn ${className}`;
   b.textContent = label;
   onTap(b, action);
   return b;

@@ -40,7 +40,7 @@ professional apps solve the same problems.
 - The full-screen viewport with the interface around its edges.
 - The split of the four panels: Scene and Model on the left (what is in
   the scene, and the selected object), Tool and Material on the right (how
-  the tool behaves, how the surface looks); the look of the scene is Present's
+  the tool behaves, how the surface looks); the look of the scene is Stage's
   Scene, Camera, Lighting and Render.
 - Panels only as tall as their content, translucent, with the opacity as a
   preference.
@@ -136,20 +136,20 @@ no separate touch density. An earlier draft of this spec had one, with
   slider (click to jump). The brush sliders on the left edge have their own
   drag. Depth of field (Enabled, then Aperture and Focus) is part of the
   Camera panel's one section, not a section of its own.
-- **Present's panels** (owner call, 2026-11-17: Sculpt had too many tabs; changed
-  2026-12-01 and 2026-12-04). **Scene**, **Camera** and **Lighting** are Present's
+- **Stage's panels** (owner call, 2026-11-17: Sculpt had too many tabs; changed
+  2026-12-01 and 2026-12-04). **Scene**, **Camera** and **Lighting** are Stage's
   tabs at the left, and **Material**, **Render** and **Output** at the right, in
-  Sculpt's Present and in the Present workspace (Frames and Project come before
-  Material there; its Material is the lit ball alone). Sculpt's Present keeps
+  Sculpt's Stage and in the Stage workspace (Frames and Project come before
+  Material there; its Material is the lit ball alone). Sculpt's Stage keeps
   the Material tab, with its Surface section (its Display section stands at the
   top of Render) and puts away the Reference tab: it is shut on the way in and
   comes back on the way out. Sculpt and
   Armature have none of Camera, Lighting, Render and Output.
-  **Scene** in Present is Sculpt's Scene panel for lights and cameras only. A
+  **Scene** in Stage is Sculpt's Scene panel for lights and cameras only. A
   Lights group lists Key, Fill and Rim and the spot lights, each with an eye (on or
   off, as the Lighting tab's On switch). A tap on a light row picks it: it is the
   light L moves, the one the keys 1 to 5 pick (the same function,
-  `present.pickLight(id)`; the event `bozzetto:present-light` tells followers), the
+  `stage.pickLight(id)`; the event `bozzetto:stage-light` tells followers), the
   one drawn as picked in the view, and the one the Lighting tab shows. The Cameras
   group is Sculpt's (Working view, a row for each camera, the padlock; a tap looks
   through it). Objects, calipers and the armature stay in view greyed and do not
@@ -159,8 +159,8 @@ no separate touch density. An earlier draft of this spec had one, with
   off). Under the list are **Environment light** (HDRI, Intensity, Rotation; the
   last two only with a map; src/ui/environmentLight.ts) and **Background and ground** (Background, Bg colour or Bg
   blur and Bg brightness, Ground, the surface rows, Pedestal width; Floor offset is
-  the Scene panel's own row in Sculpt's Present, and in the section in the Present
-  workspace). The Present workspace's Scene tab has the Lights group, Create (Spot
+  the Scene panel's own row in Sculpt's Stage, and in the section in the Stage
+  workspace). The Stage workspace's Scene tab has the Lights group, Create (Spot
   light) and those two sections; a frame project has no cameras or objects to list.
   **Lighting** is the picked light's properties: at the top what applies to the
   whole rig, Rig (the select, grouped Built in and My rigs, reading Custom when the
@@ -171,12 +171,12 @@ no separate touch density. An earlier draft of this spec had one, with
   Penumbra, Casts shadow and Softness). There is no Add spot light: Create in the
   Scene tab makes the spots. **Camera**: Projection (Perspective or Orthographic;
   `view.projection`, P), Lens (greyed in Orthographic), Depth of field with Aperture
-  and Focus. **Render**: first Display (the Shadows master, then Mode and its matcap or colour rows, Smooth shading, Wireframe, Wire opacity and, from Sculpt, the Cavity: the Material panel's Display section, lent to Render while Present is up; in the Present workspace a section of the page's own), then Tone (Tone mapping), Ambient occlusion (Model, Strength,
+  and Focus. **Render**: first Display (the Shadows master, then Mode and its matcap or colour rows, Smooth shading, Wireframe, Wire opacity and, from Sculpt, the Cavity: the Material panel's Display section, lent to Render while Stage is up; in the Stage workspace a section of the page's own), then Tone (Tone mapping), Ambient occlusion (Model, Strength,
   Radius), Developer with ?dev, and Reset look at the foot, which puts everything
   back to the look the scene or project opened with, the background and ground
   included (in the viewer, the published look; the view stays, and a visitor's
   changes are never saved). **Output**: Image (Save image) and Turntable (its
-  format, size and Save turntable); in the Present workspace Reel and Image. The
+  format, size and Save turntable); in the Stage workspace Reel and Image. The
   public viewer and review mode have the Lighting tab alone, at the right after
   Material, with Rig (the select and Rotate rig, no Save, Import or Manage),
   Lights (Shadows, every light's rows, Add spot light) and Environment light.
@@ -211,19 +211,19 @@ no separate touch density. An earlier draft of this spec had one, with
   and refuses anything else with a plain notice. Sharing rigs through the
   Community is later work.
 - **Move the key light** without a keyboard: View, **Move light** (Sculpt,
-  Armature, Present) arms the next drag on the view as a move of the key light,
+  Armature, Stage) arms the next drag on the view as a move of the key light,
   across and up as with the L key, then lets go; Esc or the item again cancels.
   The light turns by movement made since the press (or since L went down, for a
   hovering mouse): the first event only sets the reference, so a finger or Pencil
   that lands away from the last pointer position does not make the light jump.
-  **In Present** the keys 1 to 5 (keymap actions `present.light1` to `5`,
+  **In Stage** the keys 1 to 5 (keymap actions `stage.light1` to `5`,
   group Lighting, rebindable) pick which light L and Move light turn: Key, Fill,
-  Rim, Spot 1 and Spot 2, as the Lighting tab lists them; Key when Present is
+  Rim, Spot 1 and Spot 2, as the Lighting tab lists them; Key when Stage is
   entered. 4 or 5 with no such spot says "No Spot 1 light. Add one with Create
   in the Scene tab." and picks nothing. A pick says
   "Key light", "Fill light" or "Rim light" on the status line, or "Fill is off"
   for a light that is off (it still turns, the tab shows its angles). For as long as
-  Present is up (owner call, 2026-12-04; until then only while L was held and for
+  Stage is up (owner call, 2026-12-04; until then only while L was held and for
   1.5 s after a pick, which read as if the picked light were the only one), one
   marker per light that is on is drawn on a 2D canvas over the view (src/sculpt/ui/LightMarkers.ts,
   like the calipers' lines, so no render pass draws it and no saved picture holds
@@ -235,7 +235,7 @@ no separate touch density. An earlier draft of this spec had one, with
   is asked first, and a double-tap on a marker never sets the focus. Sculpt and
   Paint show no markers.
   **Spot lights** are drawn in the scene instead (src/viewer/SpotLamps.ts), in
-  Present only and all the time: a lamp (a short shade, 9 cm long, 4 cm across
+  Stage only and all the time: a lamp (a short shade, 9 cm long, 4 cm across
   at the front) at the spot's position pointing along its aim, and the outline
   of its cone out to the aim (the cone's circle and eight spokes), in real
   units. They are drawn into the wire overlay's target, so the model hides them
@@ -246,22 +246,22 @@ no separate touch density. An earlier draft of this spec had one, with
   the subject's bounds do not hide picks that spot and drags it as hold-L does,
   0.5 degrees a pixel, round its aim at its distance; the aim stays.
   **Light handles** (src/sculpt/ui/LightHandles.ts) are drawn for the picked light
-  in Present, when it is on and L is not held, on their own 2D canvas like the
+  in Stage, when it is on and L is not held, on their own 2D canvas like the
   markers (no render pass, no shader, in no saved picture): a spot has three
   arrows at its lamp along its own X, Y and Z (the Lighting tab's axes, turned by
   Rotate rig; one seen end on is left out) and a ring with a cross at its aim; Key,
   Fill and Rim have their marker, ringed. Each is a 44 px target (the arrow's
-  whole length). A press on one is the input shell's first call in Present, ahead
+  whole length). A press on one is the input shell's first call in Stage, ahead
   of the lamp and the view, whatever the pointer and with the camera locked: an
   arrow moves the lamp along its axis only (the nearest point of the axis to the
   pointer's ray), the ring moves the aim in the plane across the view, a marker
   turns the light so that its direction from the model's centre is toward the pen
   (the sphere the markers sit on; elevation held to -20..90 as hold-L holds it).
   The one being dragged is orange, the rest `--bz-text`. A drag is one undo step
-  (StateCustom, with Ctrl+Z and Ctrl+Shift+Z answering in Present), the Lighting
+  (StateCustom, with Ctrl+Z and Ctrl+Shift+Z answering in Stage), the Lighting
   tab follows about every 120 ms and after, and the look is stored as a slider
   change is. A double-tap on a handle or a lamp does not set focus.
-  **Double-tap to focus** (Viewer.tapToFocus) is on in Present (it is off in
+  **Double-tap to focus** (Viewer.tapToFocus) is on in Stage (it is off in
   Sculpt, where two dabs are strokes): a double-tap or double-click on the model
   sets the depth of field's focus point and turns it on, and the Camera tab's
   focus row follows. Cameras keep place, target, lens and projection, not focus,
@@ -272,7 +272,7 @@ no separate touch density. An earlier draft of this spec had one, with
   model's geometry, matrix or visibility, the spot's own place, aim, cone or
   softness (Lighting.updateSpotShadows), so a turn of the view draws none (a
   spot is placed from the floor centre and the Rotate rig slider alone, not the
-  view's own turn that Sculpt's and Present's directional rig rides, so it stays
+  view's own turn that Sculpt's and Stage's directional rig rides, so it stays
   put as the view turns); under
   Fast frames a change waits for every other frame during a stroke or a move.
   **Cavity**, Sculpt's form shading, is a switch on the Material tab's Display
@@ -281,7 +281,7 @@ no separate touch density. An earlier draft of this spec had one, with
   and about 2.5 times it, the larger one lightly), and never a silhouette: a pixel beside an
   edge that stands out in front of it or falls away behind it reads nothing,
   nor does a smooth, flat or faceted surface. Radius is in pixels of the
-  working view, so a Present image of any size shows the same. Softness
+  working view, so a Stage image of any size shows the same. Softness
   (0 to 1) softens the shading itself: the term is drawn to a target of its
   own and blurred along each axis over a width that follows Softness and
   Radius, each sample counted only where its depth is on the pixel's own
@@ -289,16 +289,16 @@ no separate touch density. An earlier draft of this spec had one, with
   shading is the unblurred term. A look saves Strength, Radius and Softness; one saved without Softness loads
   with 0.
 - **Hotkey guide per workspace.** The guide (H) is drawn from the keymap for the
-  workspace the page is in: Armature, Sculpt, Paint and Present each have a
-  title ("Present hotkeys") and a table, and it redraws when the workspace
-  changes while it is open. Present's table is its own whichever workspace it
-  was entered from. The keymap knows which actions work in Present (`present:
-  true` on the action, or `mode: 'present'` for one that means something only
-  there, with `presentLabel` where the words differ); Present's key handling
-  (InputShell) and its guide are both built from that, so a new Present key is
+  workspace the page is in: Armature, Sculpt, Paint and Stage each have a
+  title ("Stage hotkeys") and a table, and it redraws when the workspace
+  changes while it is open. Stage's table is its own whichever workspace it
+  was entered from. The keymap knows which actions work in Stage (`stage:
+  true` on the action, or `mode: 'stage'` for one that means something only
+  there, with `stageLabel` where the words differ); Stage's key handling
+  (InputShell) and its guide are both built from that, so a new Stage key is
   one keymap entry. A key that means different things in two workspaces (1, 2,
   3; L) is listed in each with what it does there; a clash is only a clash
-  within one workspace. Preferences has a Present tab beside Sculpt, Paint and
+  within one workspace. Preferences has a Stage tab beside Sculpt, Paint and
   Viewer.
 - **Keyboard.** A web page cannot tell whether an iPad has a keyboard
   attached, and the iPad runs the web app. So the hotkey digits on the
@@ -331,7 +331,7 @@ grows into this list.
 Groups are separated by space. `›` opens a submenu. Hotkeys are the
 defaults and follow the platform's names.
 
-**One shape in every place.** Sculpt, Armature, Present (from Sculpt and
+**One shape in every place.** Sculpt, Armature, Stage (from Sculpt and
 the workspace) and the public viewer, review mode included, have the same
 menus in the same order: File, Edit, View, Moderation (the viewer only,
 and only while it has an item), Help. An item the place has no action for
@@ -339,19 +339,19 @@ is left out, not shown greyed out; the same item has the same label, hint
 style and key wherever it shows. The groups below are the order in every
 place, each only where the place has it.
 
-- **File:** New (New scene, New armature), Open…, Open recent (Sculpt, Armature and the Present workspace; not the viewer); Rename… (Sculpt and
+- **File:** New (New scene, New armature), Open…, Open recent (Sculpt, Armature and the Stage workspace; not the viewer); Rename… (Sculpt and
   Armature), Save file, Save to library (for whoever can save to one; a
   guest sees **Sign in to save to library** instead where the site has
   accounts, and nothing extra where it has none), Keep on this device
-  (the Present workspace has one Save, or Save to its place); Import model…, Z-up OBJ import, Load model…, Export
-  OBJ, Remesh to a figure (Armature's File menu: the posed mannequin made into a figure, in this scene), New sculpt from this, Edit in Present; Publish…;
+  (the Stage workspace has one Save, or Save to its place); Import model…, Z-up OBJ import, Load model…, Export
+  OBJ, Remesh to a figure (Armature's File menu: the posed mannequin made into a figure, in this scene), New sculpt from this, Edit in Stage; Publish…;
   Close, always last, with the page it returns to as its hint.
 - **Open recent** is a row with a chevron that opens a second list beside
   the menu (flipped to the left at the screen's edge; on a phone it takes
   the menu's place, with a Back row on top). Right or Enter opens it, Left
   or Esc closes just it. It lists up to 10 projects, newest first, one list
   for every mode: a library project, an armature project, a published
-  project opened in the Present workspace, a scene kept on this device. Each
+  project opened in the Stage workspace, a scene kept on this device. Each
   row is the name with "Sculpt · My projects · 2 hours ago" under it. A file
   opened from disk is not listed (an iPad cannot reopen one). A project that
   is gone is said so in a notice and leaves the list; "Clear list" is the
@@ -359,12 +359,12 @@ place, each only where the place has it.
   place, name and time are kept, through the device storage choice; signing
   out clears the entries that needed the account.
 - **Edit:** Undo, Redo where the place has undo; the place's own items;
-  Preferences… last, in every place. The viewer and the Present workspace
+  Preferences… last, in every place. The viewer and the Stage workspace
   have Preferences… alone.
 - **View:** Frame selected (where there is a selection), Frame all;
   Wireframe, Shadows, Poly group colours and Hotkeys on tools (Sculpt);
   the panel toggles for the tabs the place has, then Hide interface; then
-  Armature, Sculpt, Paint and Present where the place has the workspace path,
+  Armature, Sculpt, Paint and Stage where the place has the workspace path,
   the one you are in and any that cannot be reached greyed out with the reason.
   On the Sculpt page each shows its key (Shift+1 to 4, `ws.*`).
   In Paint the panel toggles are Scene, Layers, Material, Tool and Reference.
@@ -443,11 +443,11 @@ place, each only where the place has it.
 - Material panel
 - Tool panel
 - Reference panel
-- Scene, Camera, Lighting, Material, Render and Output panels (in Present)
+- Scene, Camera, Lighting, Material, Render and Output panels (in Stage)
 - Move light
 - Hide interface
 
-- Armature (Shift+1), Sculpt (Shift+2), Paint (Shift+3) and Present (Shift+4)
+- Armature (Shift+1), Sculpt (Shift+2), Paint (Shift+3) and Stage (Shift+4)
   (see "The three workspaces as tabs")
 
 Every toggle in View carries a check, so the menu keeps a check column.
@@ -534,13 +534,13 @@ document itself scrolls, and there is no CSS switch to turn that off.
   "Edited" after an unsaved project's name.
 - Right: Publish, a quiet button, then the signed-in account's @handle menu, then the hide-interface icon.
 - It is the one band that runs edge to edge.
-- In Present from Sculpt the readout is `Image W × H` (the size in pixels of
+- In Stage from Sculpt the readout is `Image W × H` (the size in pixels of
   the picture Save image writes: the window at its saving ratio) and
   `Lens N mm` (`Lens Orthographic` while the projection is orthographic),
   values in Martian Mono, both following the Camera tab live.
   A step of the path that cannot be pressed is dim and says why in its title
   and, held for a moment by a finger or the Pencil, in a small box under the
-  strip (plain words that say what to do: "Present works from Sculpt. Go to
+  strip (plain words that say what to do: "Stage works from Sculpt. Go to
   Sculpt first.").
 
 ### Details overlay
@@ -572,18 +572,18 @@ document itself scrolls, and there is no CSS switch to turn that off.
   right everywhere (owner call, 2026-11-17). Tab order, left to right.
   Sculpt: left Scene, Model, Layers; right Tool, Material, Reference.
   Armature: left Armature; right Material, Reference (the page's own, the
-  same as in Sculpt and Paint). Present from Sculpt:
+  same as in Sculpt and Paint). Stage from Sculpt:
   left Scene, Camera, Lighting; right Material, Render, Output (owner call,
   2026-12-04; the Material tab keeps its Surface section, its Display stands at
-  the top of Render, and Reference is not Present's). The Present
+  the top of Render, and Reference is not Stage's). The Stage
   workspace (owner): left Scene, Camera, Lighting; right Frames, Project,
   Material, Render, Output (the page has no Reference panel). The viewer and review mode: right Material, Lighting,
   nothing at the left. The View menu lists the panels in this order (in
   Sculpt, the set that is showing). One panel is open per side.
-- **Save image** has one button, in Present's Output panel. Publish, in the
-  strip, stays Present's one orange main action. The
+- **Save image** has one button, in Stage's Output panel. Publish, in the
+  strip, stays Stage's one orange main action. The
   bar along the bottom holds the turntable's play and Speed only. The
-  viewer's and the published Present's transport shortens, evenly, while a
+  viewer's and the published Stage's transport shortens, evenly, while a
   panel is open on either side, so it never runs under one.
 - **Strength** reads in cm for the brushes that move the surface by a depth
   (Clay, Inflate, Crease, the Rake) and in percent for the rest (Smooth,
@@ -624,7 +624,7 @@ mannequin: the label the Armature tab's Preset select shows (a model from a
 file: the file's name without its extension), never the scene's name. The row
 has the object row's eye (same icon, states and hit size) before the bone
 mark, and no lock, material select or delete. The eye hides the mannequin in
-Sculpt, Paint and Present (no shadow, no press, out of F, A and the stage
+Sculpt, Paint and Stage (no shadow, no press, out of F, A and the stage
 fit); in Armature it always shows and the eye reads as on. A tap on the row
 marks it as an object's row is marked and takes the mark off the objects. The
 mannequin has its own material (Albedo, Roughness, Metalness; default the
@@ -712,7 +712,7 @@ are released when the panel and the library are shut.
   high density screen), centred above the first section, no controls. It looks
   for a change four times a second while the panel is open and draws the
   latest values. Shown in Sculpt and Paint (the active object's material,
-  clear coat and subsurface included), Armature (the mannequin's) and Present
+  clear coat and subsurface included), Armature (the mannequin's) and Stage
   (the model's own albedo, roughness and metalness); hidden with no object or
   where the panel is the Display section alone (the public viewer).
 - **Asset library, Scene**: each material tile is its picture (128 px, shown
@@ -780,7 +780,7 @@ Tool, with Material before it.
   composite joins the output the first time a picture is shown, and slots in
   no use are skipped by one uniform test). Never in a thumbnail, a saved
   image, a turntable or a publish render (as the backdrop), and none in
-  Present. The frames and the row of tools are page elements as before; the
+  Stage. The frames and the row of tools are page elements as before; the
   picture layer is empty and pass-through (suites `refBlend`,
   `refBlendEdges`). Only the topmost Behind picture is drawn behind the
   model, the right way up and under its frame: `Viewer.setBackdrop` takes the
@@ -839,7 +839,7 @@ Tool, with Material before it.
   drawn while arranging take a pointer, and only on the pictures themselves,
   so the model outside them is worked as always. Tab hides the outlines and
   icons with the interface; the pictures stay, until **View > References** is
-  switched off. Present shows none.
+  switched off. Stage shows none.
 - **Keeping.** On this device only, never uploaded: in the browser's storage
   beside the autosave (keyed by the scene, and by the library project's id
   too, so reopening that project here brings them back) when keeping on the
@@ -936,7 +936,7 @@ Tool, with Material before it.
   inside the view. The one being made carries a Pin button in its
   label. Orange appears only on the end held by the pen or a finger. A
   pinned measurement is a lighter grey, a mirror is dashed. All of it is
-  interface: Tab and Present hide it. It never takes the Pencil away from
+  interface: Tab and Stage hide it. It never takes the Pencil away from
   the model, and two fingers still navigate.
 - **Poly groups and dynamic topology.** With dynamic topology on, an object keeps its groups (they follow the triangles and may drift) but they cannot be made or edited: the Model panel's Groups note says "Poly groups need dynamic topology off." with a Turn off dynamic topology button, the making buttons are off, and Ctrl+G says the same notice. Show, hide, isolate and the colour switch still work.
 - **Measure section** (Model panel, after Poly groups): the pinned
@@ -976,7 +976,7 @@ Tool, with Material before it.
   Armature, with its Scene row selected, or when it is the only thing in
   the scene and shown; its height is its exact box, read again when its
   pose, proportions, matrix or bounds change (not during a stroke). Tab and
-  Present hide it, no capture or picture holds it, and it is kept with the
+  Stage hide it, no capture or picture holds it, and it is kept with the
   scene record (`guide`: on, head height, canon, the Custom count,
   landmarks).
 - **Calipers in the Scene panel.** A group "Calipers" under the object
@@ -1049,9 +1049,9 @@ Tool, with Material before it.
   mark ("…", no change of size) while it comes, a failed fetch says
   "Garage could not be loaded. The environment is as it was." in the foot
   and changes nothing. An environment entry carries a list of files so
-  more resolutions can come from a server later. **Shows in Present.**
+  more resolutions can come from a server later. **Shows in Stage.**
   is said in the foot when a rig or an HDRI is applied where it is not
-  drawn: Present always draws them, a working view only while its mode is
+  drawn: Stage always draws them, a working view only while its mode is
   Lit (a matcap ignores the lights). Pictures: `public/assets/rigs` and
   `public/assets/env/thumbs`, made by `tools/render-library-thumbs.mjs`.
   **Models**: Scene lists the scene's objects in the Scene panel's order
@@ -1076,7 +1076,7 @@ Tool, with Material before it.
   window itself does not reopen after a reload.
 - **Opening and closing.** A small **Library** button in the heading of the
   Tool panel, and **View > Asset library**, a toggle in Sculpt, Paint and
-  Present (no key). The × in the title row is an icon button with the label
+  Stage (no key). The × in the title row is an icon button with the label
   Close. Esc closes it when the focus is inside it. Tab hides it with the
   rest of the interface; it is not closed by the panels' first Tab.
 - **Tabs and where from.** Tools, Models, Materials, Lighting and HDRIs,
@@ -1096,8 +1096,8 @@ Tool, with Material before it.
   hand has the orange tile, as on the bar. **Tap** takes the tool in hand.
   A tool of the other workspace is dimmed, and a tap on it says "This is a
   Paint tool. It is used in Paint." (or the Sculpt wording) in the window's
-  foot and does nothing else; in Present a tap says "Tools are not used in
-  Present."
+  foot and does nothing else; in Stage a tap says "Tools are not used in
+  Stage."
 - **Lifting from the window** is the dock's (same long press, same mouse
   drag; only a tool of the workspace you are in lifts, and nothing lifts
   mid-stroke). The tile stays and dims. Over the bar the gap opens at the
@@ -1117,7 +1117,7 @@ Tool, with Material before it.
   (the same orange) until a tap. A stroke then goes as if the key were held when it began;
   Mask with Carve on unmasks. They let go of each other, a held key wins, nothing is saved.
   In Paint, Smooth is named Blur and shows with the Paint tool only; Mask stays; Carve is
-  away. In Present and Armature none shows. No box behind them; each is black or white
+  away. In Stage and Armature none shows. No box behind them; each is black or white
   from the brightness of the picture behind it.
 - Size and strength show only while the Tool panel is closed, and for a
   moment when changed by a hotkey while it is open.
@@ -1340,7 +1340,7 @@ records open.
 
 ## The four workspaces as tabs
 
-Armature, Sculpt, Paint and Present are tabs of one page (owner, 2026-11-18):
+Armature, Sculpt, Paint and Stage are tabs of one page (owner, 2026-11-18):
 from any of them to any other in one step, and each keeps its own panels and
 tool. The page is the Sculpt page: `/?sculpt=1` opens it on Sculpt,
 `/?armature=1` on Armature (with the `project=`, `template=` and `scope=` of an
@@ -1352,7 +1352,7 @@ when it is left, `paint=1` as before).
   one.** When the device keeps an armature record (`hasArmature`), the page
   loads it put away once the first frame is on screen (`ArmatureSlot.preload`;
   the "Loading Armature…" notice only after half a second), so the mannequin
-  stands in Sculpt, Paint and Present after a reload. A new sculpt clears the
+  stands in Sculpt, Paint and Stage after a reload. A new sculpt clears the
   record. Otherwise its code and the four mannequin files
   are fetched the first time the workspace is entered (`src/armature/
   workspace.ts` is the facade the page carries), so Sculpt starts as fast as it
@@ -1379,7 +1379,7 @@ when it is left, `paint=1` as before).
   Figure, in one undo step (a scene with nothing done to it makes way for it;
   one with work keeps its objects; pressed again it adds Figure 2); a grid
   the device cannot spare is refused with the reason. Until a figure stands in
-  the scene the posed mannequin is drawn in Sculpt, Paint and Present too,
+  the scene the posed mannequin is drawn in Sculpt, Paint and Stage too,
   without handles, listed in the Scene tab as a row of its own (the bone
   icon, its name, no eye, lock, material or delete), and takes no strokes:
   a stroke that starts on it asks once a visit `Remesh "Figure" to sculpt
@@ -1397,37 +1397,37 @@ when it is left, `paint=1` as before).
   (where things stand, Resolution, Remesh to a figure).
 
 - **Keys.** `ws.armature` Shift+1, `ws.sculpt` Shift+2, `ws.paint` Shift+3,
-  `ws.present` Shift+4 (rebindable, in the View menu and the hotkey guide),
+  `ws.stage` Shift+4 (rebindable, in the View menu and the hotkey guide),
   each straight to that workspace from any other; the one you are in does
   nothing. These are the only workspace keys: Shift+B and Shift+P are gone
-  (`ui.paint` and `ui.present` no longer exist; a rebind of either made in
-  Preferences carries over to `ws.paint` / `ws.present` when the keymap
-  loads). Esc does not leave Present (owner, 2026-11-18): it closes the
+  (`ui.paint` and `ui.stage` no longer exist; a rebind of either made in
+  Preferences carries over to `ws.paint` / `ws.stage` when the keymap
+  loads). Esc does not leave Stage (owner, 2026-11-18): it closes the
   menu, window or field that is open and shows a hidden interface, as
   everywhere. A chord is Shift and the
   digit's physical key (`event.code`, `Digit1` to `Digit4`), so a Swedish keyboard (Shift+2 types
   `"`) and a US one (`@`) agree; where a keyboard sends no `code` the key does
   not match (nothing guesses from the character).
 - **Panels.** Each workspace keeps which panel is open on each side (at most
-  one a side), on the device (`bz.panels.sculpt`, `.paint`, `.present`).
+  one a side), on the device (`bz.panels.sculpt`, `.paint`, `.stage`).
   Entering opens what it last had and puts the other's away. First visit:
   Sculpt as it always began; Paint with Layers at the left and Tool at the
-  right; Present with Render at the right and nothing at the left. Present of
+  right; Stage with Render at the right and nothing at the left. Stage of
   a published project (the owner's Frames and Project tabs) is another page
-  with its own memory in the page only; it does not share Present's.
+  with its own memory in the page only; it does not share Stage's.
 - **Tool.** Paint comes back to the paint tool it last had (kept on the
   device); Sculpt to the one it left.
 - **Nothing stops a switch.** It is refused only mid-stroke or mid-drag. No
   question is asked on the way between the four. Kept across a switch: the camera, the active object and
-  selection, the undo history, symmetry and the scene's look. Present entered
+  selection, the undo history, symmetry and the scene's look. Stage entered
   from Paint is left by a key or the path to the workspace asked for (the
   turntable stopped, a clip being saved cancelled), landing on that
   workspace's own panels and tool.
 
 ## The Paint workspace
 
-A workspace of the Sculpt page, as Present from Sculpt is: **Armature ›
-Sculpt › Paint › Present**. Shift+3 (the keymap's `ws.paint`, rebindable)
+A workspace of the Sculpt page, as Stage from Sculpt is: **Armature ›
+Sculpt › Paint › Stage**. Shift+3 (the keymap's `ws.paint`, rebindable)
 goes in; View, Paint and the path's Paint step go in too, and Shift+2, the
 path's Sculpt step and View, Sculpt come out. The page's address has `paint=1` while it is up
 (`/?sculpt=1&paint=1` opens in it). The body carries `paint-ws`.
@@ -1440,14 +1440,14 @@ path's Sculpt step and View, Sculpt come out. The page's address has `paint=1` w
   over any other Paint tool it does nothing.
 - **Tabs.** Left: Scene, Layers (paint layers here, sculpt layers in Sculpt).
   Right: Tool, Material, Reference. Model and Render are not Paint's (Render
-  returns in Present, entered from Paint). Paint keeps its own open panels
+  returns in Stage, entered from Paint). Paint keeps its own open panels
   (first visit: Layers and Tool) and comes back to its last paint tool.
-- **Present from Paint** is left by Shift+3 to Paint (or any other). The View menu's panel
+- **Stage from Paint** is left by Shift+3 to Paint (or any other). The View menu's panel
   items are the workspace's own.
-- **Colour.** Nothing to switch on: paint shows in Sculpt, Paint and Present
+- **Colour.** Nothing to switch on: paint shows in Sculpt, Paint and Stage
   from Sculpt whatever the look says, so entering Paint neither changes
   Colour nor says anything. Colour is one control, in the Material tab's
-  Display section after Mode, in Sculpt, Paint and Present from Sculpt (and not
+  Display section after Mode, in Sculpt, Paint and Stage from Sculpt (and not
   in the Render tab): **Albedo and paint** (the albedo times the paint, the
   default), **Albedo only** or **Paint only** (the paint as picked, as under a
   white albedo; the object's albedo is not changed). It chooses which factor
@@ -1564,7 +1564,7 @@ or through one camera. A camera is data: the viewer still has the one camera, an
   the view as it is as "Camera 1", "Camera 2" (a deleted number is not reused) and looks through it; nothing moves.
 - **Moving and the lock.** Through an unlocked camera the person navigates as always and the camera goes with them (read
   back when it is left or saved). Through a locked camera orbit, pan, zoom, a pinch, the Shift snap, F, A, P, the arrow
-  keys and Present's turntable leave the view where it is, and the first blocked try says "This camera is locked. Tap
+  keys and Stage's turntable leave the view where it is, and the first blocked try says "This camera is locked. Tap
   Working view to look around." in the quiet status place, then not again for four seconds. Sculpting, painting, posing
   and selecting work as always. Working view is the way out. The Camera tab edits what is looked through: the lens and the
   projection are the camera's own, and a locked camera's two rows are greyed.

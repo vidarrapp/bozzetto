@@ -1,16 +1,16 @@
-// Sculpt, Paint and Present as tabs of one mode (owner, 2026-11-18).
+// Sculpt, Paint and Stage as tabs of one mode (owner, 2026-11-18).
 //
 // workspaceTabs: each workspace remembers its own panels (through a round trip
-//   and a reload; Present reopens Lighting when that was open; first visits),
+//   and a reload; Stage reopens Lighting when that was open; first visits),
 //   Paint comes back to its last tool; every pair of the three by key and by
-//   the path; Shift+B and Shift+P are gone, and Esc does not leave Present
+//   the path; Shift+B and Shift+P are gone, and Esc does not leave Stage
 //   (it still shows a hidden interface); camera, selection, undo and symmetry kept; no question on any
-//   switch; a switch mid-stroke is refused; leaving Present stops the
+//   switch; a switch mid-stroke is refused; leaving Stage stops the
 //   turntable; the second round of switches builds nothing.
 // workspaceKeys: Shift+1 to 4 as a US and a Swedish keyboard send them (the
 //   key's character differs, its physical code does not), shown in the View
 //   menu and the hotkey guide, kept out of a text field, a rebind of the old
-//   Present key carried over to the new action.
+//   Stage key carried over to the new action.
 import { mkdirSync } from 'node:fs';
 import { camMoved, camera, openForInput, settle, strokeCount } from './smoke.mjs';
 
@@ -31,7 +31,7 @@ const where = (page) => page.evaluate(() => document.querySelector('.bz-ws__step
 
 const setPanel = (page, id, open) => page.evaluate(([i, o]) => window.dispatchEvent(new CustomEvent('bozzetto:panel-set', { detail: { id: i, open: o } })), [id, open]);
 
-const KEYS = { Sculpt: 'Shift+2', Paint: 'Shift+3', Present: 'Shift+4' };
+const KEYS = { Sculpt: 'Shift+2', Paint: 'Shift+3', Stage: 'Shift+4' };
 
 /** Go to a workspace by key and wait for the path to say so. */
 async function go(page, name) {
@@ -82,7 +82,7 @@ export const suites = {
     });
     await page.keyboard.press('Escape');
 
-    // --- Sculpt's own panels, then Present for the first time -------------------
+    // --- Sculpt's own panels, then Stage for the first time -------------------
     await setPanel(page, 'scene', true);
     await setPanel(page, 'sculpt', true);
     t.eq(await openIds(page), 'scene,sculpt', 'Sculpt: Scene at the left and Tool at the right');
@@ -90,36 +90,36 @@ export const suites = {
     const asks = [];
     let c0 = await counters(page);
     let t0 = Date.now();
-    await go(page, 'Present');
-    const firstPresentMs = Date.now() - t0;
-    const firstPresent = grew(c0, await counters(page));
-    t.eq(await openIds(page), 'render', 'Present, the first time: Render at the right and nothing at the left');
-    await page.screenshot({ path: `${SHOTS}/present-first.png` });
+    await go(page, 'Stage');
+    const firstStageMs = Date.now() - t0;
+    const firstStage = grew(c0, await counters(page));
+    t.eq(await openIds(page), 'render', 'Stage, the first time: Render at the right and nothing at the left');
+    await page.screenshot({ path: `${SHOTS}/stage-first.png` });
     asks.push(await asking(page));
 
-    // Lighting is opened here; Sculpt comes back as it was; Present reopens Lighting.
+    // Lighting is opened here; Sculpt comes back as it was; Stage reopens Lighting.
     await setPanel(page, 'lighting', true);
-    t.eq(await openIds(page), 'lighting', 'Present: Lighting opened at the right, and Render gives its place to it (one tab at a time)');
-    await page.screenshot({ path: `${SHOTS}/present-lighting.png` });
+    t.eq(await openIds(page), 'lighting', 'Stage: Lighting opened at the right, and Render gives its place to it (one tab at a time)');
+    await page.screenshot({ path: `${SHOTS}/stage-lighting.png` });
     await go(page, 'Sculpt');
     t.eq(await openIds(page), 'scene,sculpt', 'back in Sculpt with its own panels (Lighting is put away)');
     asks.push(await asking(page));
-    await go(page, 'Present');
-    t.eq(await openIds(page), 'lighting', 'Present reopens Lighting as it was left');
+    await go(page, 'Stage');
+    t.eq(await openIds(page), 'lighting', 'Stage reopens Lighting as it was left');
     await setPanel(page, 'camera', true);
-    // Output is Present's other tab at the right (owner, 2026-12-04: Reference is not Present's; Material is, 0.7.37).
+    // Output is Stage's other tab at the right (owner, 2026-12-04: Reference is not Stage's; Material is, 0.7.37).
     await setPanel(page, 'output', true);
     t.eq(await openIds(page), 'camera,output', 'Camera and Output took their sides over');
     await setPanel(page, 'reference', true);
-    t.eq(await openIds(page), 'camera,output', 'asking for the Reference panel in Present opens nothing (a pasted picture asks for it)');
+    t.eq(await openIds(page), 'camera,output', 'asking for the Reference panel in Stage opens nothing (a pasted picture asks for it)');
     await setPanel(page, 'material', true);
-    t.eq(await openIds(page), 'camera,material', 'asking for the Material panel in Present opens it (the panel stays mounted though its tab is dropped, owner 2026-12-13)');
-    const inPresent = await openIds(page);
+    t.eq(await openIds(page), 'camera,material', 'asking for the Material panel in Stage opens it (the panel stays mounted though its tab is dropped, owner 2026-12-13)');
+    const inStage = await openIds(page);
     await page.keyboard.press('Escape');
     await page.waitForTimeout(300);
-    t.ok((await where(page)) === 'Present' && (await openIds(page)) === inPresent, 'Esc in Present, with nothing open, changes nothing');
+    t.ok((await where(page)) === 'Stage' && (await openIds(page)) === inStage, 'Esc in Stage, with nothing open, changes nothing');
     await go(page, 'Sculpt');
-    t.eq(await openIds(page), 'scene,sculpt', 'Shift+2 leaves Present to Sculpt with its panels');
+    t.eq(await openIds(page), 'scene,sculpt', 'Shift+2 leaves Stage to Sculpt with its panels');
 
     // --- Paint: first visit, its panels and its tool -------------------------------
     await go(page, 'Paint');
@@ -141,13 +141,13 @@ export const suites = {
     t.eq(await where(page), 'Paint', 'the address reopens Paint');
     t.eq(await openIds(page), 'reference', "after a reload Paint has its panels");
     t.eq(await page.evaluate(() => window.__sculpt.input.currentToolIndex()), 15, 'and its tool');
-    await go(page, 'Present');
-    t.eq(await openIds(page), 'camera', 'Present has its panels after a reload (Material is dropped, so only Camera comes back)');
+    await go(page, 'Stage');
+    t.eq(await openIds(page), 'camera', 'Stage has its panels after a reload (Material is dropped, so only Camera comes back)');
     await go(page, 'Sculpt');
     t.eq(await openIds(page), 'scene,sculpt', 'and Sculpt its own');
 
     // --- every pair, by key and by the path; Shift+B and Shift+P are gone ------------
-    const names = ['Sculpt', 'Paint', 'Present'];
+    const names = ['Sculpt', 'Paint', 'Stage'];
     await page.evaluate(() => {
       window.__wsMesh = window.__sculpt.session.getMesh();
     });
@@ -171,7 +171,7 @@ export const suites = {
         await go(page, from);
         await go(page, to);
         t.eq(await where(page), to, `by key: ${from} to ${to}`);
-        t.ok(!(await page.evaluate(() => window.__sculpt.present.isTurning())), `${from} to ${to}: no turntable left running`);
+        t.ok(!(await page.evaluate(() => window.__sculpt.stage.isTurning())), `${from} to ${to}: no turntable left running`);
         t.ok(!(await asking(page)), `${from} to ${to}: nothing was asked`);
         await go(page, from);
         await byPath(page, to);
@@ -181,7 +181,7 @@ export const suites = {
     }
     for (const to of names) {
       await go(page, to);
-      const again = await send(page, { key: '@', code: 'Digit' + { Sculpt: 2, Paint: 3, Present: 4 }[to], shiftKey: true });
+      const again = await send(page, { key: '@', code: 'Digit' + { Sculpt: 2, Paint: 3, Stage: 4 }[to], shiftKey: true });
       t.ok(again && (await where(page)) === to, `${to}: its own key again does nothing (and is taken from the browser)`);
     }
     await go(page, 'Sculpt');
@@ -193,15 +193,15 @@ export const suites = {
     await send(page, { key: 'B', code: 'KeyB', shiftKey: true });
     t.eq(await where(page), 'Paint', 'nor does Shift+B in Paint');
 
-    // Present entered from Paint: Esc shows a hidden interface and leaves nothing; Shift+3 goes to Paint.
-    await go(page, 'Present');
+    // Stage entered from Paint: Esc shows a hidden interface and leaves nothing; Shift+3 goes to Paint.
+    await go(page, 'Stage');
     await page.keyboard.press('Tab');
     await page.keyboard.press('Tab');
     await page.keyboard.press('Escape');
     await page.waitForTimeout(300);
-    t.ok(await page.evaluate(() => !document.body.classList.contains('chrome-hidden') && document.body.classList.contains('presenting')), 'Esc brings back a hidden interface and stays in Present');
+    t.ok(await page.evaluate(() => !document.body.classList.contains('chrome-hidden') && document.body.classList.contains('stageActive')), 'Esc brings back a hidden interface and stays in Stage');
     await go(page, 'Paint');
-    t.eq(await where(page), 'Paint', 'Shift+3 leaves Present for Paint');
+    t.eq(await where(page), 'Paint', 'Shift+3 leaves Stage for Paint');
 
     // --- kept across all that ------------------------------------------------------------
     await go(page, 'Sculpt');
@@ -212,12 +212,12 @@ export const suites = {
     t.ok(await page.evaluate(() => window.__sculpt.session.getSculptManager()._symmetry === true), 'symmetry is still on');
     t.ok(cam0 && !asks.some(Boolean), 'no question on the first switches either');
 
-    // --- the turntable stops when Present is left by a key ---------------------------------
-    await go(page, 'Present');
-    await page.click('.present-bar__play');
-    t.ok(await page.evaluate(() => window.__sculpt.present.isTurning()), 'the turntable runs in Present');
+    // --- the turntable stops when Stage is left by a key ---------------------------------
+    await go(page, 'Stage');
+    await page.click('.stage-bar__play');
+    t.ok(await page.evaluate(() => window.__sculpt.stage.isTurning()), 'the turntable runs in Stage');
     await go(page, 'Paint');
-    t.ok(!(await page.evaluate(() => window.__sculpt.present.isTurning())) && !(await page.evaluate(() => window.__sculpt.present.isActive())), 'Present to Paint by key: left properly, the turntable stopped');
+    t.ok(!(await page.evaluate(() => window.__sculpt.stage.isTurning())) && !(await page.evaluate(() => window.__sculpt.stage.isActive())), 'Stage to Paint by key: left properly, the turntable stopped');
     await go(page, 'Sculpt');
 
     // --- refused mid-stroke only -----------------------------------------------------------
@@ -226,7 +226,7 @@ export const suites = {
       const real = input.isStroking;
       input.isStroking = () => true;
       window.dispatchEvent(new KeyboardEvent('keydown', { key: '$', code: 'Digit4', shiftKey: true, bubbles: true, cancelable: true }));
-      const stayed = !window.__sculpt.present.isActive();
+      const stayed = !window.__sculpt.stage.isActive();
       input.isStroking = real;
       return stayed;
     });
@@ -236,20 +236,20 @@ export const suites = {
     // The first entries may build; the second round and the ones after must not.
     await go(page, 'Paint');
     await go(page, 'Sculpt');
-    await go(page, 'Present');
+    await go(page, 'Stage');
     await go(page, 'Paint');
     await go(page, 'Sculpt');
     const times = {};
     const builds = {};
     for (const round of [1, 2]) {
-      for (const to of ['Present', 'Sculpt', 'Paint', 'Present', 'Paint', 'Sculpt']) {
+      for (const to of ['Stage', 'Sculpt', 'Paint', 'Stage', 'Paint', 'Sculpt']) {
         const before = await counters(page);
         const ms = await page.evaluate(async (k) => {
           const t1 = performance.now();
           window.dispatchEvent(new KeyboardEvent('keydown', { key: k.key, code: k.code, shiftKey: true, bubbles: true, cancelable: true }));
           await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
           return performance.now() - t1;
-        }, { Present: { key: '$', code: 'Digit4' }, Sculpt: { key: '@', code: 'Digit2' }, Paint: { key: '#', code: 'Digit3' } }[to]);
+        }, { Stage: { key: '$', code: 'Digit4' }, Sculpt: { key: '@', code: 'Digit2' }, Paint: { key: '#', code: 'Digit3' } }[to]);
         await page.waitForTimeout(100);
         const g = grew(before, await counters(page));
         const k = `${round}:${to}`;
@@ -257,7 +257,7 @@ export const suites = {
         if (Object.keys(g).length) builds[`${k}#${times[k].length}`] = g;
       }
     }
-    console.log(`  wstabs: first entry into Present took ${firstPresentMs} ms with builds ${show(firstPresent)}`);
+    console.log(`  wstabs: first entry into Stage took ${firstStageMs} ms with builds ${show(firstStage)}`);
     console.log(`  wstabs: key to second rAF in ms by round and target: ${show(times)}`);
     console.log(`  wstabs: builds on switches after the warm-up: ${show(builds)}`);
     const second = Object.entries(builds).filter(([k]) => k.startsWith('2:'));
@@ -265,7 +265,7 @@ export const suites = {
     // --- the same round trip under each Colour choice, and with poly group colours -------------
     const trip = async () => {
       const before = await counters(page);
-      await go(page, 'Present');
+      await go(page, 'Stage');
       await page.waitForTimeout(150);
       await go(page, 'Sculpt');
       await page.waitForTimeout(150);
@@ -277,7 +277,7 @@ export const suites = {
       await setSource(src);
       await settleFrames();
       await trip(); // the first use of a choice may build
-      t.eq(show(await trip()), '{}', `Sculpt to Present to Sculpt builds nothing under the Colour choice "${src}"`);
+      t.eq(show(await trip()), '{}', `Sculpt to Stage to Sculpt builds nothing under the Colour choice "${src}"`);
     }
     for (const src of ['albedo', 'paint', 'both']) {
       const before = await counters(page);
@@ -292,7 +292,7 @@ export const suites = {
     await settleFrames();
     t.ok(await page.evaluate(() => window.__sculpt.session.groups.isShowing()), 'poly group colours are on');
     await trip();
-    t.eq(show(await trip()), '{}', 'Sculpt to Present to Sculpt builds nothing with poly group colours on');
+    t.eq(show(await trip()), '{}', 'Sculpt to Stage to Sculpt builds nothing with poly group colours on');
     await page.keyboard.press('Shift+F');
     await settleFrames();
     t.ok(!(await asking(page)), 'and nothing was asked in all of them');
@@ -312,7 +312,7 @@ export const suites = {
       Swedish: { 2: '"', 3: '#', 4: '¤' },
     };
     for (const [layout, chars] of Object.entries(layouts)) {
-      for (const [n, name] of [[3, 'Paint'], [4, 'Present'], [2, 'Sculpt']]) {
+      for (const [n, name] of [[3, 'Paint'], [4, 'Stage'], [2, 'Sculpt']]) {
         const prevented = await send(page, { key: chars[n], code: `Digit${n}`, shiftKey: true });
         await page.waitForFunction((w) => document.querySelector('.bz-ws__step[aria-current="step"]')?.textContent === w, name, { timeout: 8000 });
         t.ok(prevented, `${layout} keyboard: Shift+${n} (${chars[n]}) goes to ${name}, and the browser does not get it`);
@@ -366,8 +366,8 @@ export const suites = {
       r.focus();
     });
     await send(page, { key: '$', code: 'Digit4', shiftKey: true });
-    await page.waitForFunction(() => document.querySelector('.bz-ws__step[aria-current="step"]')?.textContent === 'Present', null, { timeout: 8000 });
-    t.ok(true, 'with a slider focused, Shift+4 still goes to Present');
+    await page.waitForFunction(() => document.querySelector('.bz-ws__step[aria-current="step"]')?.textContent === 'Stage', null, { timeout: 8000 });
+    t.ok(true, 'with a slider focused, Shift+4 still goes to Stage');
     await page.evaluate(() => document.getElementById('wstabs-range')?.remove());
     await go(page, 'Sculpt');
 
@@ -377,10 +377,10 @@ export const suites = {
       Object.fromEntries(
         [...document.querySelectorAll('.file-menu--view .file-menu__item')]
           .map((b) => [b.querySelector('.file-menu__label')?.textContent, b.querySelector('.file-menu__key')?.textContent?.replace(/\s/g, '')])
-          .filter(([l]) => ['Armature', 'Sculpt', 'Paint', 'Present'].includes(l)),
+          .filter(([l]) => ['Armature', 'Sculpt', 'Paint', 'Stage'].includes(l)),
       ),
     );
-    t.eq(show(keys), show({ Armature: 'Shift+1', Sculpt: 'Shift+2', Paint: 'Shift+3', Present: 'Shift+4' }), 'the View menu shows Shift+1 to 4 beside the workspaces');
+    t.eq(show(keys), show({ Armature: 'Shift+1', Sculpt: 'Shift+2', Paint: 'Shift+3', Stage: 'Shift+4' }), 'the View menu shows Shift+1 to 4 beside the workspaces');
     await page.keyboard.press('Escape');
     await page.keyboard.press('h');
     await page.waitForSelector('.help-guide .help-row', { timeout: 5000 });
@@ -389,18 +389,18 @@ export const suites = {
         .filter((r) => /^Go to /.test(r.lastElementChild?.textContent ?? ''))
         .map((r) => `${r.lastElementChild.textContent}=${[...r.querySelectorAll('kbd')].map((k) => k.textContent).join('+')}`),
     );
-    t.eq(rows.join('|'), 'Go to Armature=Shift+1|Go to Sculpt=Shift+2|Go to Paint=Shift+3|Go to Present=Shift+4', 'the hotkey guide has the four rows');
+    t.eq(rows.join('|'), 'Go to Armature=Shift+1|Go to Sculpt=Shift+2|Go to Paint=Shift+3|Go to Stage=Shift+4', 'the hotkey guide has the four rows');
     t.ok(!(await page.evaluate(() => /Shift \+ [PB]\b/.test(document.querySelector('.help-guide')?.textContent ?? ''))), 'and no row for the old Shift+B and Shift+P');
     await go(page, 'Sculpt');
 
-    // Someone who had bound the old Present key keeps a working key.
+    // Someone who had bound the old Stage key keeps a working key.
     await page.evaluate(() => {
       localStorage.setItem('bozzetto-keymap', JSON.stringify({ 'ui.present': 'shift+u', 'ui.paint': null }));
     });
     await reload(page, base);
     await send(page, { key: 'U', code: 'KeyU', shiftKey: true });
-    await page.waitForFunction(() => document.querySelector('.bz-ws__step[aria-current="step"]')?.textContent === 'Present', null, { timeout: 8000 });
-    t.ok(true, 'an old rebind of the Present key (Shift+U) now runs Go to Present');
+    await page.waitForFunction(() => document.querySelector('.bz-ws__step[aria-current="step"]')?.textContent === 'Stage', null, { timeout: 8000 });
+    t.ok(true, 'an old rebind of the Stage key (Shift+U) now runs Go to Stage');
     await go(page, 'Sculpt');
     await send(page, { key: '$', code: 'Digit4', shiftKey: true });
     await page.waitForTimeout(200);

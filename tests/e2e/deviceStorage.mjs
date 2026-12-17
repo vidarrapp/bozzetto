@@ -557,7 +557,7 @@ export const suites = {
       t.near(await meshSum(p), sum, 1e-3, 'accepted, the earlier autosave is still there');
     });
 
-    // ---- Create and Present (the workspace), asked before it boots; the note is in its strip ----
+    // ---- Create and Stage (the workspace), asked before it boots; the note is in its strip ----
     await inContext(page, DESKTOP, t, async (p) => {
       await p.goto(`${base}/create/`, { waitUntil: 'domcontentloaded' });
       await waitWindow(p);
@@ -571,14 +571,14 @@ export const suites = {
       await p.waitForSelector('.bz-strip', { timeout: 60_000 });
       await p.waitForTimeout(800);
       const note = await noteShown(p);
-      t.ok(note && note.visible && note.inStrip && note.inView && note.clearOfHide, `the Present workspace's strip says Not saved (${JSON.stringify(note)})`);
+      t.ok(note && note.visible && note.inStrip && note.inView && note.clearOfHide, `the Stage workspace's strip says Not saved (${JSON.stringify(note)})`);
       const off = await device(p);
       t.ok(off.local.length === 0 && off.dbs.length === 0 && off.workers === 0 && off.caches.length === 0, `and nothing is on the device (${JSON.stringify(off)})`);
     });
     await inContext(page, DESKTOP, t, async (p) => {
-      await p.goto(`${base}/?tl=demo&present=1`, { waitUntil: 'domcontentloaded' });
+      await p.goto(`${base}/?tl=demo&stage=1`, { waitUntil: 'domcontentloaded' });
       await waitWindow(p);
-      t.eq((await windowState(p)).title, 'Keep your work on this device?', 'Present (/?tl=<id>&present=1) asks first');
+      t.eq((await windowState(p)).title, 'Keep your work on this device?', 'Stage (/?tl=<id>&stage=1) asks first');
       const held = await device(p);
       t.ok(held.local.length === 0 && held.dbs.length === 0 && held.workers === 0, 'with nothing written while it waits');
     });

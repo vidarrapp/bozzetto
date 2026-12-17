@@ -33,7 +33,7 @@ function dismissScale(id: string): void {
  * on the floor at 0), the project is marked `units: 'cm'`, and both are
  * saved at once, with the look, so the viewer plays it at that size for
  * everyone. A refusal puts the preview back as it was. Moved here from the
- * old frame editor, for the owner's Present workspace; it writes at once,
+ * old frame editor, for the owner's Stage workspace; it writes at once,
  * as it did there, and `onSaved` says so (the page's Edited mark follows).
  */
 export function mountScaleBanner(p: Viewer, id: string, title: string, onSaved?: () => void): ScaleBanner<string> {

@@ -2,7 +2,7 @@
 // and rim, added from the Lighting tab, with a position, an aim, a cone and
 // a penumbra, a shadow through the same tiers and softness as the others
 // (drawn only when something it sees changes), a lamp and its cone drawn in
-// the scene in Present and in no picture, picked with 4 and 5 and moved by
+// the scene in Stage and in no picture, picked with 4 and 5 and moved by
 // L or by a drag on the lamp, kept in a rig and in a look.
 //
 // spotLights: all of that.
@@ -112,11 +112,11 @@ const subject = (page) =>
     return { min: b.min.toArray(), max: b.max.toArray(), c: b.getCenter(b.min.clone()).toArray(), R: (b.max.x - b.min.x) / 2, y: v.ground.position.y };
   });
 
-async function intoPresent(page, base, query = '') {
+async function intoStage(page, base, query = '') {
   await openSculpt(page, base, `&nosplash=1${query}`);
   await ready(page);
-  await page.evaluate(() => window.__sculpt.present.enter());
-  await page.waitForFunction(() => document.body.classList.contains('presenting'), null, { timeout: 8000 });
+  await page.evaluate(() => window.__sculpt.stage.enter());
+  await page.waitForFunction(() => document.body.classList.contains('stageActive'), null, { timeout: 8000 });
   await page.evaluate(() => {
     const v = window.__bozzetto;
     v.setAntialias('always');
@@ -135,7 +135,7 @@ export const suites = {
     const errors = [];
     page.on('pageerror', (e) => errors.push(String(e)));
     await page.setViewportSize({ width: 1180, height: 820 });
-    await intoPresent(page, base);
+    await intoStage(page, base);
     const s = await subject(page);
     const R = s.R;
     const floorAt = (x, z) => [s.c[0] + x, s.y, s.c[2] + z];
@@ -271,7 +271,7 @@ export const suites = {
     t.ok(true, `the Lighting tab's position row follows to ${after.position[0].toFixed(0)}`);
 
     // --- a drag on the lamp ---------------------------------------------------------------------------
-    t.eq(await page.evaluate(() => window.__bozzetto.lamps.shownIds().join()), 'spot1', 'the lamp is drawn in Present');
+    t.eq(await page.evaluate(() => window.__bozzetto.lamps.shownIds().join()), 'spot1', 'the lamp is drawn in Stage');
     await page.evaluate(() => {
       // Above the sphere and a little toward the viewer: in view, clear of the panels, nothing in front of it.
       const v = window.__bozzetto;
@@ -426,14 +426,14 @@ export const suites = {
     t.eq(await page.evaluate(() => window.__bozzetto.lamps.shownIds().length), 0, 'and its lamp with it');
 
     // --- the Lighting tab and the Scene tab's Create -------------------------------------------------------
-    // (Present's Lighting tab has no Add spot light any more: Create in the Scene tab makes the spots, and the
+    // (Stage's Lighting tab has no Add spot light any more: Create in the Scene tab makes the spots, and the
     // Lighting tab shows the rows of the picked light only.)
-    t.ok(await page.evaluate(() => ![...document.querySelectorAll('.panel--lighting button')].some((b) => b.textContent === 'Add spot light')), 'the Lighting tab has no "Add spot light" in Present');
+    t.ok(await page.evaluate(() => ![...document.querySelectorAll('.panel--lighting button')].some((b) => b.textContent === 'Add spot light')), 'the Lighting tab has no "Add spot light" in Stage');
     await tapTab(page, 'panel--scene');
     const create = async (what) => {
       await page.evaluate(() => document.querySelector('.panel--scene .outliner__btn').click());
-      await page.waitForFunction(() => !document.querySelector('[data-role=present-create-menu]').hidden, null, { timeout: 5000 });
-      await page.evaluate((r) => document.querySelector(`[data-role=present-create-menu] [data-role=${r}]`).click(), what);
+      await page.waitForFunction(() => !document.querySelector('[data-role=stage-create-menu]').hidden, null, { timeout: 5000 });
+      await page.evaluate((r) => document.querySelector(`[data-role=stage-create-menu] [data-role=${r}]`).click(), what);
     };
     await create('create-spot');
     await page.waitForFunction(() => window.__bozzetto.lighting.hasSpot('spot1'), null, { timeout: 5000 });
@@ -453,8 +453,8 @@ export const suites = {
     await create('create-spot');
     await page.waitForFunction(() => window.__bozzetto.lighting.hasSpot('spot2'), null, { timeout: 5000 });
     await page.evaluate(() => document.querySelector('.panel--scene .outliner__btn').click());
-    await page.waitForFunction(() => !document.querySelector('[data-role=present-create-menu]').hidden, null, { timeout: 5000 });
-    t.ok(await page.evaluate(() => document.querySelector('[data-role=present-create-menu] [data-role=create-spot]').disabled), 'with two spots, Spot light in Create is greyed');
+    await page.waitForFunction(() => !document.querySelector('[data-role=stage-create-menu]').hidden, null, { timeout: 5000 });
+    t.ok(await page.evaluate(() => document.querySelector('[data-role=stage-create-menu] [data-role=create-spot]').disabled), 'with two spots, Spot light in Create is greyed');
     await page.evaluate(() => document.querySelector('.panel--scene .outliner__btn').click());
     // Delete takes the picked spot (spot 2, the one just made), and undo brings it back.
     await page.keyboard.press('Delete');

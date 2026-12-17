@@ -37,7 +37,7 @@ interface Handle {
 }
 
 /**
- * The handles of the light Present has picked, the way the lamps and the
+ * The handles of the light Stage has picked, the way the lamps and the
  * markers are drawn: on a 2D canvas over the view, never in a render pass,
  * so they cost no shader or pipeline, cast nothing, and no picture, look,
  * turntable or thumbnail holds them. A spot shows three axis arrows at its
@@ -67,8 +67,8 @@ export class LightHandles {
   constructor(
     private readonly viewer: Viewer,
     private readonly hooks: {
-      /** Present is up: nothing is drawn or grabbed otherwise. */
-      presenting(): boolean;
+      /** Stage is up: nothing is drawn or grabbed otherwise. */
+      stageActive(): boolean;
       /** L is held or armed: a drag moves the light the other way. */
       moving(): boolean;
       /** The light a drag moves. */
@@ -97,7 +97,7 @@ export class LightHandles {
   }
 
   private active(): AnyLightId | null {
-    if (!this.hooks.presenting() || this.hooks.moving()) return null;
+    if (!this.hooks.stageActive() || this.hooks.moving()) return null;
     const id = this.hooks.picked();
     return this.hooks.usable(id) ? id : null;
   }

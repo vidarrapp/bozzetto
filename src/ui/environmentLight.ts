@@ -13,7 +13,7 @@ const HDRI_INTENSITY_MAX = 2;
 /**
  * The "Environment light" section, the HDRI as a light: which one (or None), its Intensity and its Rotation, the
  * last two folded away under None, where they have nothing to act on. Built into the Lighting tab of the public
- * viewer and into Present's Scene tab (EnvironmentLightHost puts it in both). Returns the function that reads the
+ * viewer and into Stage's Scene tab (EnvironmentLightHost puts it in both). Returns the function that reads the
  * select again from the viewer: the Asset library's HDRIs tab sets the environment under it.
  */
 export function buildEnvironmentLight(body: HTMLElement, viewer: Viewer): () => void {
@@ -45,9 +45,9 @@ export function buildEnvironmentLight(body: HTMLElement, viewer: Viewer): () => 
 }
 
 /**
- * The section wherever it stands: under the lights in Present's Scene tab, and in the public viewer's Lighting tab.
+ * The section wherever it stands: under the lights in Stage's Scene tab, and in the public viewer's Lighting tab.
  * It is built from the viewer as it is when it is shown and again when a look is restored (the viewer of the owner's
- * Present page is remade as the frames change, so it is asked for each time); a hotkey or the Asset library's HDRIs
+ * Stage page is remade as the frames change, so it is asked for each time); a hotkey or the Asset library's HDRIs
  * tab changing the environment (CONTROLS_REFRESH_EVENT) only has the select read again, so a row being dragged or
  * typed into is never taken from under the hand.
  */

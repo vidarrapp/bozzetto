@@ -4,7 +4,7 @@
 // - the page has exactly one title strip, one edge column, one Material panel, one Reference
 //   panel, one details overlay and one set of four menus, in Armature as in Sculpt (step C: Armature
 //   is a workspace of the Sculpt page, loaded on first use);
-// - the menus' items come from the workspace in front: Sculpt, Paint and Present are
+// - the menus' items come from the workspace in front: Sculpt, Paint and Stage are
 //   switched through the shell and File, Edit and View are read each time;
 // - the path and the readout follow the one in front;
 // - only the workspace in front claims its keys (Armature's chords are nobody's on the Sculpt
@@ -69,7 +69,7 @@ export const suites = {
     );
     t.eq(
       await page.evaluate(() => [window.__sculpt.studio.now(), window.__sculpt.studio.hosted().join(',')].join(' ')),
-      'sculpt armature,sculpt,paint,present',
+      'sculpt armature,sculpt,paint,stage',
       'Sculpt: the shell hosts the four workspaces, with Sculpt in front',
     );
     t.ok(
@@ -88,7 +88,7 @@ export const suites = {
     for (const [id, key] of [
       ['sculpt', null],
       ['paint', 'Shift+3'],
-      ['present', 'Shift+4'],
+      ['stage', 'Shift+4'],
       ['sculpt', 'Shift+2'],
     ]) {
       if (key) {
@@ -112,16 +112,16 @@ export const suites = {
       const w = window.__sculpt.studio.way();
       return { current: w.current, steps: Object.fromEntries(Object.entries(w.steps).map(([k, v]) => [k, 'action' in v])) };
     });
-    t.eq(JSON.stringify(way), JSON.stringify({ current: 'sculpt', steps: { armature: true, paint: true, present: true } }), 'the path from Sculpt has a step to every other workspace');
+    t.eq(JSON.stringify(way), JSON.stringify({ current: 'sculpt', steps: { armature: true, paint: true, stage: true } }), 'the path from Sculpt has a step to every other workspace');
     t.ok(!(await page.evaluate(() => window.__sculpt.studio.go('sculpt'))), 'asking for the workspace in front changes nothing');
 
     // The controller moving by itself (the console's calls) is followed by the shell.
     await page.evaluate(() => window.__sculpt.paintWorkspace.enter());
     t.eq(await page.evaluate(() => window.__sculpt.studio.now()), 'paint', 'the shell follows Paint entered by the console');
-    await page.evaluate(() => window.__sculpt.present.enter());
-    t.eq(await page.evaluate(() => [window.__sculpt.studio.now(), document.querySelector('.bz-ws__step--on')?.dataset.workspace].join(' ')), 'present present', 'and Present entered from Paint');
-    await page.evaluate(() => window.__sculpt.present.leave());
-    t.eq(await page.evaluate(() => window.__sculpt.studio.now()), 'paint', 'Present left lands on Paint, where it began');
+    await page.evaluate(() => window.__sculpt.stage.enter());
+    t.eq(await page.evaluate(() => [window.__sculpt.studio.now(), document.querySelector('.bz-ws__step--on')?.dataset.workspace].join(' ')), 'stage stage', 'and Stage entered from Paint');
+    await page.evaluate(() => window.__sculpt.stage.leave());
+    t.eq(await page.evaluate(() => window.__sculpt.studio.now()), 'paint', 'Stage left lands on Paint, where it began');
     await page.evaluate(() => window.__sculpt.paintWorkspace.leave());
     t.eq(await page.evaluate(() => window.__sculpt.studio.now()), 'sculpt', 'and Paint left on Sculpt');
 
@@ -139,13 +139,13 @@ export const suites = {
       SHELL_PIECES.every((s) => arm[s] === 1) && arm['.bz-menuname'] === 4 && arm['.sculpt-hist'] === 1,
       `Armature: still one strip, one edge column, one Material panel, one Reference panel, one details overlay, one reference view, four menus (${JSON.stringify(arm)})`,
     );
-    t.eq(await page.evaluate(() => [window.__armature.studio.now(), window.__armature.studio.hosted().join(',')].join(' ')), 'armature armature,sculpt,paint,present', 'Armature: the shell hosts the four, with Armature in front');
+    t.eq(await page.evaluate(() => [window.__armature.studio.now(), window.__armature.studio.hosted().join(',')].join(' ')), 'armature armature,sculpt,paint,stage', 'Armature: the shell hosts the four, with Armature in front');
     t.ok(await page.evaluate(() => window.__armature.reference.board === window.__armature.studio.reference.board && window.__armature.studio === window.__sculpt.studio), "Armature: the shell and the reference board are the page's");
     const armMenus = await readMenus(page);
     checkShape(t, 'Armature', armMenus, {
       names: 'File,Edit,View,Help',
       file: 'New armature|Open…|Open recent|Rename…|Save file|Load model…|Remesh to a figure|Close',
-      view: 'Frame all|Wireframe|Shadows|Details|Move light|Proportion guide|References|Arrange references|Armature panel|Material panel|Reference panel|Hide interface|Armature|Sculpt|Paint|Present',
+      view: 'Frame all|Wireframe|Shadows|Details|Move light|Proportion guide|References|Arrange references|Armature panel|Material panel|Reference panel|Hide interface|Armature|Sculpt|Paint|Stage',
       edit: 'Undo|Redo|Paste picture|Preferences…',
     });
     t.eq(await stepOn(page), 'armature', 'Armature: Armature is lit in the path');
@@ -153,7 +153,7 @@ export const suites = {
       const w = window.__armature.studio.way();
       return Object.fromEntries(Object.entries(w.steps).map(([k, v]) => [k, 'action' in v ? 'action' : v.unavailable]));
     });
-    t.eq(JSON.stringify(armWay), JSON.stringify({ sculpt: 'action', paint: 'action', present: 'action' }), "Armature's path: a step to every other workspace, none refused");
+    t.eq(JSON.stringify(armWay), JSON.stringify({ sculpt: 'action', paint: 'action', stage: 'action' }), "Armature's path: a step to every other workspace, none refused");
 
     // Its keys are its own running, and nobody's while it is away.
     t.ok(claimed(await pressSeen(page, 'x')), "running, X is Armature's (claimed)");

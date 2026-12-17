@@ -51,7 +51,9 @@ async function main(): Promise<void> {
   // (ui/deviceStorage). The public viewer asks nothing and stores nothing.
   // A workspace asks first, in a window, since starting first could overwrite
   // the autosave; the pages carry on behind a small notice.
-  const workspace = (!id && (params.get('sculpt') === '1' || params.get('armature') === '1')) || (!!id && params.get('present') === '1' && params.get('review') !== '1');
+  // Keep bookmarked owner links working after the workspace rename.
+  const stageRequested = (params.get('stage') ?? params.get('present')) === '1' && params.get('review') !== '1';
+  const workspace = (!id && (params.get('sculpt') === '1' || params.get('armature') === '1')) || (!!id && stageRequested);
   if (workspace) await ensureDeviceChoice();
   else if (!id) showDeviceNotice();
   // One page, four workspaces: `?armature=1` opens it on Armature (its project=, template= and
@@ -116,20 +118,20 @@ async function main(): Promise<void> {
     showError(document.getElementById('overlay'), new Error('That is not a project link'));
     return;
   }
-  // Present, the owner's workspace for a published project (docs/ui-spec.md):
+  // Stage, the owner's workspace for a published project (docs/ui-spec.md):
   // for the owner alone, and anyone else gets the viewer, as if the link had
   // not asked for it. Loaded only when asked for.
-  if (params.get('present') === '1' && params.get('review') !== '1') {
+  if (stageRequested) {
     const viewport = document.getElementById('viewport');
     const overlay = document.getElementById('overlay');
     if (viewport) {
       try {
-        const { openPresent } = await import('./present/open');
+        const { openStage } = await import('./stage/open');
         const setStatus = (msg: string): void => {
           const box = overlay?.querySelector<HTMLElement>('.overlay__msg');
           if (box) box.textContent = msg;
         };
-        if (await openPresent(id, viewport, setStatus, params.get('tab'))) {
+        if (await openStage(id, viewport, setStatus, params.get('tab'))) {
           overlay?.remove();
           return;
         }
@@ -139,6 +141,7 @@ async function main(): Promise<void> {
         return;
       }
       const url = new URL(window.location.href);
+      url.searchParams.delete('stage');
       url.searchParams.delete('present');
       window.history.replaceState(window.history.state, '', url);
     }
@@ -242,7 +245,7 @@ async function bootViewer(id: string, review = false): Promise<void> {
       fileItems.newSculpt = async () => (await import('./viewer/newSculpt')).newSculptFromFrame(viewer, manifest.title);
       frame.setFileItems(fileItems);
     }
-    if (!author && (manifest.mode === 'timelapse' || manifest.mode === 'model')) void addPresentLink(id, frame, fileItems);
+    if (!author && (manifest.mode === 'timelapse' || manifest.mode === 'model')) void addStageLink(id, frame, fileItems);
     // A member's work from the Community (docs/accounts.md §13): who made
     // it, and Report for a member signed in who is not its author.
     if (author && frame) {
@@ -408,17 +411,17 @@ function viewerManifest(raw: unknown): Manifest {
 }
 
 /**
- * File > Edit in Present, for the owner when an owner session is already
+ * File > Edit in Stage, for the owner when an owner session is already
  * there: nothing is asked for, and a device that never signed in asks
  * nothing of the server either (the remembered sign-in, as the gallery
- * keeps it). The way back from Present is where the viewer's own Close goes.
+ * keeps it). The way back from Stage is where the viewer's own Close goes.
  */
-async function addPresentLink(id: string, frame: ViewerFrame | null, items: ViewerFileItems): Promise<void> {
+async function addStageLink(id: string, frame: ViewerFrame | null, items: ViewerFileItems): Promise<void> {
   try {
     if (!frame || !signedInHereBefore()) return;
     if (roleOf(await checkSignIn()) !== 'owner') return;
-    const href = withFrom(`/?tl=${encodeURIComponent(id)}&present=1`, currentFrom());
-    items.present = () => window.location.assign(href);
+    const href = withFrom(`/?tl=${encodeURIComponent(id)}&stage=1`, currentFrom());
+    items.stage = () => window.location.assign(href);
     frame.setFileItems(items);
   } catch {
     // No owner session to find: the viewer is as it was.

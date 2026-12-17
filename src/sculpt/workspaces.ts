@@ -7,7 +7,7 @@ import type { ModelPanel } from './ui/ModelPanel';
 import type { LayersPanel } from './ui/LayersPanel';
 import type { SculptPanel } from './ui/SculptPanel';
 import type { FileMenu } from './ui/FileMenu';
-import type { PresentMode } from './ui/Present';
+import type { StageMode } from './ui/Stage';
 import type { PublishWindow } from './ui/PublishWindow';
 import type { MenuItem } from './ui/TopMenu';
 import { editMenuItems } from './ui/menuShape';
@@ -22,7 +22,7 @@ import type { Studio, Workspace, WorkspaceId } from '../studio/Studio';
 import type { ArmatureSlot } from '../armature/workspace';
 
 /**
- * Sculpt, Paint and Present as the three workspaces the Sculpt page hands
+ * Sculpt, Paint and Stage as the three workspaces the Sculpt page hands
  * its shell (studio/Studio.ts), and the facade of the fourth, Armature, which
  * loads its code when it is first entered. They share one controller, as they always
  * have (the closures of mountSculptMode: one input shell, one session, one
@@ -31,9 +31,9 @@ import type { ArmatureSlot } from '../armature/workspace';
  * and the details, by asking the one in front.
  *
  * The controller does the work of going to Paint (it saves what Sculpt had
- * up, so the way back is the same) and of putting Present away; a
+ * up, so the way back is the same) and of putting Stage away; a
  * workspace's `enter` asks for the work its own way in needs, and its
- * `leave` for what only its own way out needs (Present's ending).
+ * `leave` for what only its own way out needs (Stage's ending).
  */
 
 /** What the three workspaces need of the page: the pieces they ask, and the things only the controller can do. */
@@ -43,14 +43,14 @@ export interface SculptPage {
   session: SculptSession;
   input: InputShell;
   gizmo: TransformGizmo;
-  present: PresentMode;
+  stage: StageMode;
   scenePanel: ScenePanel;
   modelPanel: ModelPanel;
   layersPanel: LayersPanel;
   sculptPanel: SculptPanel;
   fileMenu: FileMenu;
   publishWindow: PublishWindow;
-  /** The readout's pieces: the scene's name, whether it has edits, where it is kept, and Present's image size and lens. */
+  /** The readout's pieces: the scene's name, whether it has edits, where it is kept, and Stage's image size and lens. */
   readout: {
     projectName(): string | null | undefined;
     hasWork(): boolean;
@@ -63,10 +63,10 @@ export interface SculptPage {
   frameModel(): void;
   frameAll(): void;
   setGroupColors(on: boolean): void;
-  /** The controller's way into and out of Paint, and Present's way out (to the workspace named). */
+  /** The controller's way into and out of Paint, and Stage's way out (to the workspace named). */
   enterPaint(): void;
   leavePaint(): void;
-  leavePresent(to: 'sculpt' | 'paint'): void;
+  leaveStage(to: 'sculpt' | 'paint'): void;
   /** Armature, the path's first step: loaded on first use, hosted like the others (armature/workspace.ts). */
   armature: ArmatureSlot;
   /** The autosave, the picture and the look, written. False: not stored. */
@@ -75,7 +75,7 @@ export interface SculptPage {
   hideInterface(): void;
 }
 
-/** The workspaces, to register with the shell: Sculpt, Paint and Present, and Armature's facade. */
+/** The workspaces, to register with the shell: Sculpt, Paint and Stage, and Armature's facade. */
 export function sculptWorkspaces(p: SculptPage): Workspace[] {
   const { session, viewer, input, scenePanel } = p;
   const lighting = viewer.lighting;
@@ -157,11 +157,11 @@ export function sculptWorkspaces(p: SculptPage): Workspace[] {
   };
 
   /**
-   * The panels the View menu lists: the workspace's own. Present has Scene and Camera at the left, and Light,
+   * The panels the View menu lists: the workspace's own. Stage has Scene and Camera at the left, and Light,
    * Render and Output at the right; Reference is for the working workspaces.
    */
-  const panelsOf = (id: 'sculpt' | 'paint' | 'present'): Array<[string, string]> =>
-    id === 'present'
+  const panelsOf = (id: 'sculpt' | 'paint' | 'stage'): Array<[string, string]> =>
+    id === 'stage'
       ? [
           ['scene', 'Scene'],
           ['camera', 'Camera'],
@@ -187,7 +187,7 @@ export function sculptWorkspaces(p: SculptPage): Workspace[] {
           ];
 
   /** View: framing, the viewport's switches, the panels, Hide interface and the workspaces: each the command its hotkey runs. */
-  const viewItems = (id: 'sculpt' | 'paint' | 'present'): MenuItem[] => {
+  const viewItems = (id: 'sculpt' | 'paint' | 'stage'): MenuItem[] => {
     const { board, view } = p.studio.reference;
     return viewMenuItems({
       frameSelected: p.frameModel,
@@ -211,7 +211,7 @@ export function sculptWorkspaces(p: SculptPage): Workspace[] {
       referenceShow: { get: () => view.isShown(), toggle: () => view.setShown(!view.isShown()) },
       referenceArrange: { get: () => board.isArranging(), toggle: () => board.setArranging(!board.isArranging()), key: true },
       toolKeys: true,
-      toolBar: id === 'present' ? undefined : { isDefault: () => toolBars.isDefault(id), reset: () => resetToolBar(id) },
+      toolBar: id === 'stage' ? undefined : { isDefault: () => toolBars.isDefault(id), reset: () => resetToolBar(id) },
       details: true,
       assetLibrary: { get: () => p.studio.library.isOpen(), toggle: () => p.studio.library.toggle() },
       panels: panelsOf(id),
@@ -238,13 +238,13 @@ export function sculptWorkspaces(p: SculptPage): Workspace[] {
       name,
       edited: !!name && p.readout.hasWork(),
       state: name ? p.readout.state() : null,
-      // In Present the readout is the project, the image Save image writes and the lens.
+      // In Stage the readout is the project, the image Save image writes and the lens.
       frame: p.readout.frame(),
       lens: p.readout.lens(),
     };
   };
 
-  const of = (id: 'sculpt' | 'paint' | 'present', keyMode: Workspace['keyMode'], own: Pick<Workspace, 'enter' | 'leave' | 'details'>): Workspace => ({
+  const of = (id: 'sculpt' | 'paint' | 'stage', keyMode: Workspace['keyMode'], own: Pick<Workspace, 'enter' | 'leave' | 'details'>): Workspace => ({
     id,
     keyMode,
     menus: () => ({ file: p.fileMenu.items(), edit: editItems(), view: viewItems(id) }),
@@ -256,20 +256,20 @@ export function sculptWorkspaces(p: SculptPage): Workspace[] {
     // Nothing is left half done: refused mid-stroke and mid-drag.
     mayLeave: () => !input.isStroking() && !p.gizmo.isDragging(),
     beforeLeavingPage: p.flush,
-    shown: () => p.publishWindow.setInPresent(id === 'present'),
+    shown: () => p.publishWindow.setInStage(id === 'stage'),
     tick: () => p.modelPanel.refreshHeading(),
     ...own,
   });
 
-  // Sculpt, Paint and Present are one controller's states: a way into Sculpt or Paint does the
+  // Sculpt, Paint and Stage are one controller's states: a way into Sculpt or Paint does the
   // work of its own state (Paint saves what Sculpt had up, Sculpt puts Paint away; each stays
-  // under Present, which comes back to it), and the way out of Present is Present's own (its
+  // under Stage, which comes back to it), and the way out of Stage is Stage's own (its
   // turntable stopped, a clip being saved cancelled), landing on the workspace asked for with
   // that one's panels.
-  const leavePresentTo = (to: WorkspaceId): void => {
+  const leaveStageTo = (to: WorkspaceId): void => {
     // Armature is entered from Sculpt's own state (it leaves Paint first, as a way through Sculpt would).
-    if (to === 'sculpt' || to === 'paint') p.leavePresent(to);
-    else if (to === 'armature') p.leavePresent('sculpt');
+    if (to === 'sculpt' || to === 'paint') p.leaveStage(to);
+    else if (to === 'armature') p.leaveStage('sculpt');
   };
   return [
     p.armature.workspace,
@@ -283,9 +283,9 @@ export function sculptWorkspaces(p: SculptPage): Workspace[] {
       leave: () => undefined,
       details: () => readSculptDetails(),
     }),
-    of('present', 'present', {
-      enter: () => void p.present.enter(),
-      leave: leavePresentTo,
+    of('stage', 'stage', {
+      enter: () => void p.stage.enter(),
+      leave: leaveStageTo,
       // The view is the presentation: its numbers are not written.
       details: () => null,
     }),

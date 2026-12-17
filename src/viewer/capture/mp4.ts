@@ -15,7 +15,7 @@ import type { VideoSink } from './types';
  * CanvasSource.add(), and awaiting it respects encoder/writer backpressure, so
  * no frame is held once it is encoded: only the encoded bytes accumulate.
  *
- * `codecs` is what may be tried, in order (H.264 alone by default). Present's
+ * `codecs` is what may be tried, in order (H.264 alone by default). Stage's
  * Save turntable lets a browser that cannot encode H.264 - Chromium without
  * its proprietary codecs - fall back to VP9 or AV1, which MP4 carries too.
  */

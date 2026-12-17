@@ -6,7 +6,7 @@
 // - the four workspaces from each other by key and by the path, every pair: no question, no page
 //   load, the path and the body say where it is;
 // - pose, selection and panels kept through a round trip;
-// - the posed mannequin drawn in Sculpt, Paint and Present before a figure and gone after it, with
+// - the posed mannequin drawn in Sculpt, Paint and Stage before a figure and gone after it, with
 //   its handles only in Armature; the Scene tab lists it as a row of its own, with none of an
 //   object's controls;
 // - a stroke on the mannequin asks once, Cancel leaves it as it was, nothing is sculpted;
@@ -21,7 +21,7 @@ import { openArmature, openSculpt, pickTool } from './lib.mjs';
 
 const SHOTS = '/tmp/claude-0/-home-user-bozzetto/6fb1e4da-2bbc-5c1e-9aed-93e15a9835c4/scratchpad/app/armature-in-page';
 
-const KEYS = { Armature: 'Shift+1', Sculpt: 'Shift+2', Paint: 'Shift+3', Present: 'Shift+4' };
+const KEYS = { Armature: 'Shift+1', Sculpt: 'Shift+2', Paint: 'Shift+3', Stage: 'Shift+4' };
 const NAMES = Object.keys(KEYS);
 
 const here = (page) => page.evaluate(() => document.querySelector('.bz-ws__step[aria-current="step"]')?.textContent ?? null);
@@ -159,7 +159,7 @@ export const suites = {
     const startState = await page.evaluate(() => ({ armature: !!window.__armature, mannequin: !!window.__bozzetto.scene.getObjectByName('armature'), figureSection: [...document.querySelectorAll('.panel--model .section h3')].map((h) => h.textContent).includes('Figure') && !document.querySelector('.panel--model [data-role="figure"]').hidden }));
     t.ok(atStart.glbs === 0 && !startState.armature && !startState.mannequin, `Sculpt's start fetches no mannequin file and has no armature (${atStart.glbs} files, ${atStart.scripts} scripts)`);
     t.ok(!startState.figureSection, "and the Model tab has no Figure section until the scene has an armature");
-    t.eq(await page.evaluate(() => [...document.querySelectorAll('.bz-ws__step')].map((b) => b.textContent).join(' > ')), 'Armature > Sculpt > Paint > Present', 'the path is Armature, Sculpt, Paint, Present');
+    t.eq(await page.evaluate(() => [...document.querySelectorAll('.bz-ws__step')].map((b) => b.textContent).join(' > ')), 'Armature > Sculpt > Paint > Stage', 'the path is Armature, Sculpt, Paint, Stage');
 
     // --- the first entry: loaded now, the switch not held up ------------------------------------
     await page.keyboard.press('Shift+1');
@@ -207,7 +207,7 @@ export const suites = {
 
     // --- every pair, by key and by the path -------------------------------------------------------
     let pair = 0;
-    const bodyOf = (page) => page.evaluate(() => ({ arm: document.body.classList.contains('armature-ws'), paint: document.body.classList.contains('paint-ws'), present: document.body.classList.contains('presenting') }));
+    const bodyOf = (page) => page.evaluate(() => ({ arm: document.body.classList.contains('armature-ws'), paint: document.body.classList.contains('paint-ws'), stage: document.body.classList.contains('stageActive') }));
     const bad = [];
     const badCam = [];
     for (const from of NAMES) {
@@ -223,7 +223,7 @@ export const suites = {
         const b = await bodyOf(page);
         const asked = await asking(page);
         const marker = await page.evaluate(() => window.__marker);
-        const ok = (await here(page)) === to && !asked && marker === 'same page' && b.arm === (to === 'Armature') && b.paint === (to === 'Paint' || (from === 'Paint' && to === 'Present')) && b.present === (to === 'Present');
+        const ok = (await here(page)) === to && !asked && marker === 'same page' && b.arm === (to === 'Armature') && b.paint === (to === 'Paint' || (from === 'Paint' && to === 'Stage')) && b.stage === (to === 'Stage');
         if (!ok) bad.push(`${from}>${to} ${show(b)} ${asked ? 'asked' : ''}`);
       }
     }
@@ -271,7 +271,7 @@ export const suites = {
     await page.waitForTimeout(300);
     const kept = await page.evaluate(() => ({ pose: JSON.stringify(window.__armature.state()), selected: window.__armature.selected(), gizmo: JSON.stringify(window.__armature.gizmo()), undo: window.__armature.history().undo }));
     await goKey(page, 'Sculpt');
-    await goKey(page, 'Present');
+    await goKey(page, 'Stage');
     await goKey(page, 'Armature');
     await page.waitForTimeout(200);
     const back = await page.evaluate(() => ({ pose: JSON.stringify(window.__armature.state()), selected: window.__armature.selected(), gizmo: JSON.stringify(window.__armature.gizmo()), undo: window.__armature.history().undo }));
@@ -286,7 +286,7 @@ export const suites = {
     await page.waitForTimeout(200);
 
     // --- the mannequin in the other workspaces, before a figure --------------------------------------
-    for (const name of ['Sculpt', 'Paint', 'Present']) {
+    for (const name of ['Sculpt', 'Paint', 'Stage']) {
       await goKey(page, name);
       d = await drawn(page);
       t.ok(d.figure && !d.handles && !d.gizmos, `${name}: the posed mannequin is drawn, with no handles`);
@@ -310,8 +310,8 @@ export const suites = {
     await setPanel(page, 'model', false);
     await goKey(page, 'Paint');
     t.ok(await page.evaluate(() => !!document.querySelector('.panel--scene [data-role="armature-row"]')), 'Paint lists it too');
-    await goKey(page, 'Present');
-    await page.screenshot({ path: `${SHOTS}/present-mannequin.png` });
+    await goKey(page, 'Stage');
+    await page.screenshot({ path: `${SHOTS}/stage-mannequin.png` });
     await goKey(page, 'Sculpt');
 
     // --- the working view: the same in Sculpt and Armature but the floor ------------------------------
@@ -330,7 +330,7 @@ export const suites = {
     // --- builds on a switch --------------------------------------------------------------------------
     const rounds = [];
     for (const round of [1, 2, 3]) {
-      for (const to of ['Armature', 'Present', 'Sculpt', 'Paint', 'Armature', 'Sculpt']) {
+      for (const to of ['Armature', 'Stage', 'Sculpt', 'Paint', 'Armature', 'Sculpt']) {
         const before = await counters(page);
         await page.keyboard.press(KEYS[to]);
         await waitHere(page, to);
@@ -396,7 +396,7 @@ export const suites = {
     t.ok(!d.figure, 'in Sculpt it is gone: the figure stands in its place');
     t.ok(await page.evaluate(() => !document.querySelector('.panel--scene [data-role="armature-row"]')), 'and its row is gone from the Scene tab');
     await page.screenshot({ path: `${SHOTS}/sculpt-after-remesh.png` });
-    for (const name of ['Paint', 'Present']) {
+    for (const name of ['Paint', 'Stage']) {
       await goKey(page, name);
       t.ok(!(await drawn(page)).figure, `${name}: no mannequin either`);
     }

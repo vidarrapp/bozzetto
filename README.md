@@ -4,7 +4,7 @@
 
 A *bozzetto* is the small clay study a sculptor makes before the real piece, where the rough form gets worked out.
 
-Bozzetto is a studio in the browser to pose, sculpt and present. Set up a mannequin for reference or as the start of a figure, sculpt in clay with an Apple Pencil or a mouse, then light it, render it and publish it. The four workspaces follow that order: **Armature**, **Sculpt**, **Paint**, **Present**.
+Bozzetto is a studio in the browser to pose, sculpt and stage. Set up a mannequin for reference or as the start of a figure, sculpt in clay with an Apple Pencil or a mouse, then light it, render it and publish it. The four workspaces follow that order: **Armature**, **Sculpt**, **Paint**, **Stage**.
 
 It installs to an iPad's home screen and works offline. Built as a study and teaching tool, and as a way to render out content. Shared under MIT for anyone who finds it useful.
 
@@ -25,7 +25,7 @@ Your work autosaves on your device. Nothing uploads unless you sign in and save 
 
 <img width="1180" height="820" alt="Bozzetto Screenshot - Armature mode" src="docs/screenshots/armature.jpg" />
 
-A posable mannequin, for reference or as the start of a sculpt, and the first of four workspaces of one page: Armature, Sculpt, Paint and Present, one `Shift`+`1` to `4` away from each other. Pick **Create → New Armature** in the gallery, or go to Armature from any workspace. No sign-in needed. Armature loads after the first frame when the scene has an armature, and the first time you go there otherwise, so Sculpt starts as fast as before.
+A posable mannequin, for reference or as the start of a sculpt, and the first of four workspaces of one page: Armature, Sculpt, Paint and Stage, one `Shift`+`1` to `4` away from each other. Pick **Create → New Armature** in the gallery, or go to Armature from any workspace. No sign-in needed. Armature loads after the first frame when the scene has an armature, and the first time you go there otherwise, so Sculpt starts as fast as before.
 
 - **Figures.** Four mannequins, male and female in realistic and stylized proportions, plus two block figures. You can also load your own rigged `.glb`.
 - **Pose.** Tap a part to turn its joint, held within the joint's limits. Symmetry (`X`) mirrors the pose to the other side.
@@ -33,7 +33,7 @@ A posable mannequin, for reference or as the start of a sculpt, and the first of
 - **Feet on the floor.** Feet stand flat on the floor and stay planted through a crouch or a lean.
 - **Proportions.** Change the size and length of each part.
 - **Remesh to a figure.** Turns the posed mannequin into one clay object in the same scene, in the Armature tab or in Sculpt's Model tab, in one undo step. Pressed again it adds another. A figure is made only by pressing the button, never by changing workspace.
-- **The mannequin elsewhere.** Until you make a figure, the posed mannequin shows in Sculpt, Paint and Present too and is listed in the Scene tab; a stroke on it asks whether to remesh it. After that it shows only in Armature.
+- **The mannequin elsewhere.** Until you make a figure, the posed mannequin shows in Sculpt, Paint and Stage too and is listed in the Scene tab; a stroke on it asks whether to remesh it. After that it shows only in Armature.
 - **Files.** The armature autosaves and shows as a card in the gallery. **File → Save** writes an `.armature` file.
 
 ## Sculpt
@@ -70,11 +70,11 @@ Colour the model in layers. Open **Paint** from the path at the top, with **View
 - **Any level.** Paint on any subdivision level; the colour is kept on the highest one and every level shows it. Remesh and the like ask once to flatten both the sculpt and the paint layers.
 - **Saved with the scene.** Layers, modes and opacities are saved in the `.bozz` file and the autosave; publishing and export use the colours as they show.
 
-## Present
+## Stage
 
-<img width="1180" height="820" alt="Bozzetto Screenshot - Present mode" src="docs/screenshots/present.jpg" />
+<img width="1180" height="820" alt="Bozzetto Screenshot - Stage mode" src="docs/screenshots/stage.jpg" />
 
-Light the piece, render it and publish it. Open **Present** from the path at the top of Sculpt, or with `Shift`+`4`.
+Light the piece, render it and publish it. Open **Stage** from the path at the top of Sculpt, or with `Shift`+`4`.
 
 - **Render.** Lights with soft shadows, environment lighting, ten matcaps, tone mapping, ambient occlusion, depth of field, ground and background.
 - **Turntable.** A slow turn around the piece. `Space` starts and stops it.
@@ -151,7 +151,7 @@ Every key can be changed under **Edit → Preferences**. **Help → Hotkeys** (`
 | `Ctrl`+`D` | Subdivide |
 | `Ctrl`+`M` / `Ctrl`+`J` | Mirror / merge the selected objects |
 | `Shift`+`W` | Wireframe |
-| `Shift`+`1` / `2` / `3` / `4` | Armature / Sculpt / Paint / Present, from any of them |
+| `Shift`+`1` / `2` / `3` / `4` | Armature / Sculpt / Paint / Stage, from any of them |
 
 ### Paint
 
@@ -161,22 +161,22 @@ Every key can be changed under **Edit → Preferences**. **Help → Hotkeys** (`
 | `Alt`+click | Pick a colour (with Paint) |
 | `Shift`+drag | Blur the paint (with Paint) |
 | `Q` | Select tool |
-| `Shift`+`1` / `2` / `4` | Armature / Sculpt / Present |
+| `Shift`+`1` / `2` / `4` | Armature / Sculpt / Stage |
 
 The size and strength keys, symmetry, the mask, undo and redo, subdivision and the view keys are as in Sculpt.
 
-### Present and the viewer
+### Stage and the viewer
 
 | Input | Action |
 | --- | --- |
-| `Space` | Play or pause (in Present, the turntable) |
+| `Space` | Play or pause (in Stage, the turntable) |
 | `←` / `→` | Step a frame |
 | `1`, `2` to `9` | Lit, or a matcap |
 | `Shift`+`S` | Shadows on or off |
 | `G` | Cycle the ground |
-| `L`, held while dragging | Move the key light (in Present, the light picked with `1`, `2` or `3`) |
-| `1`, `2`, `3` in Present | Pick the key, fill or rim light for `L` |
-| Drag a light's handle in Present | Move the picked light; `Ctrl+Z` undoes it |
+| `L`, held while dragging | Move the key light (in Stage, the light picked with `1`, `2` or `3`) |
+| `1`, `2`, `3` in Stage | Pick the key, fill or rim light for `L` |
+| Drag a light's handle in Stage | Move the picked light; `Ctrl+Z` undoes it |
 
 ## Changelog
 
@@ -204,12 +204,12 @@ The size and strength keys, symmetry, the mask, undo and redo, subdivision and t
 
 ### v0.7.42
 
-- **The light markers stay in Present.** A marker for each light that is on shows for as long as you are in Present: orange for the picked light, grey for the others. They used to fade a moment after a pick, which looked as if only the picked light was there. Tap or click a grey marker to pick its light.
-- **Lighting is the picked light.** In Present the Lighting tab has the Rig section, now with Rotate rig in it, and the picked light's own rows. The Scene tab lists all the lights.
-- **Environment light is in the Scene tab** in Present, under the lights and above Background and ground.
-- **Display and Shadows are in Render** in Present. The Display section (mode, matcap, colour, smooth shading, wireframe) is at the top of the Render tab, with the Shadows switch as its first row. The Material tab stays in Present from Sculpt with its Surface section (you can tune the material while you light and frame); for a published project it shows only the lit ball.
-- **Output is a tab again.** Save image and the turntable (or the reel) are in their own Output tab at the right, in both Presents. Render still opens first.
-- **No Reference tab in Present.** It is in Sculpt, Paint and Armature, where it is used.
+- **The light markers stay in Stage.** A marker for each light that is on shows for as long as you are in Stage: orange for the picked light, grey for the others. They used to fade a moment after a pick, which looked as if only the picked light was there. Tap or click a grey marker to pick its light.
+- **Lighting is the picked light.** In Stage the Lighting tab has the Rig section, now with Rotate rig in it, and the picked light's own rows. The Scene tab lists all the lights.
+- **Environment light is in the Scene tab** in Stage, under the lights and above Background and ground.
+- **Display and Shadows are in Render** in Stage. The Display section (mode, matcap, colour, smooth shading, wireframe) is at the top of the Render tab, with the Shadows switch as its first row. The Material tab stays in Stage from Sculpt with its Surface section (you can tune the material while you light and frame); for a published project it shows only the lit ball.
+- **Output is a tab again.** Save image and the turntable (or the reel) are in their own Output tab at the right, in both Stages. Render still opens first.
+- **No Reference tab in Stage.** It is in Sculpt, Paint and Armature, where it is used.
 - In the public viewer, Rotate rig is in the Rig section of the Lighting tab. Nothing else changes there.
 
 ### v0.7.41
@@ -218,7 +218,7 @@ The size and strength keys, symmetry, the mask, undo and redo, subdivision and t
 
 ### v0.7.40
 
-- **The Material tab shows the material on a lit ball.** A small sphere at the top of the tab, in Sculpt, Paint, Armature and Present. It follows the sliders as you drag, and shows clear coat and subsurface as the view does.
+- **The Material tab shows the material on a lit ball.** A small sphere at the top of the tab, in Sculpt, Paint, Armature and Stage. It follows the sliders as you drag, and shows clear coat and subsurface as the view does.
 - **Scene materials in the asset library are lit balls.** The colour swatch stands in until the picture is drawn.
 - **Saved light rigs have a picture.** **Save rig…** keeps a ball lit by those lights, and the library's Lighting tab shows it under **Scene**. A rig saved before this gets its picture the first time the tab shows it.
 - The library's Materials tab no longer ends with the line about Lit.
@@ -240,16 +240,16 @@ The size and strength keys, symmetry, the mask, undo and redo, subdivision and t
 ### v0.7.37
 
 - The gallery's New scene choice now reads "Sculpt and paint, starting from a shape or a base mesh."
-- **The full Material panel in Present.** Present's Material tab has the same Surface section as Sculpt and Paint (the material, Albedo, Roughness, Metalness, Clear coat and Subsurface), so you can tune the material while you light and frame.
+- **The full Material panel in Stage.** Stage's Material tab has the same Surface section as Sculpt and Paint (the material, Albedo, Roughness, Metalness, Clear coat and Subsurface), so you can tune the material while you light and frame.
 - **The HDRI background in orthographic.** It is drawn through the lens you had before switching, looking the same way, so it looks as it does in perspective instead of a few blurry pixels of the picture spread over the view.
-- **Move a light by grabbing it in Present.** The picked light shows handles in the view. A spot has three arrows at its lamp, each moving the lamp along one axis, and a ring at its aim point that drags the aim; the cone follows as you drag. Key, Fill and Rim show their marker with a ring, and dragging it turns the light round the model, the marker following the pen. Each drag is one undo step (**Ctrl+Z** now works in Present), the Lighting tab follows, and a locked camera does not stop it. They are never in a saved image.
-- **Double-tap to focus in Present.** A double-tap (double-click with a mouse) on the model sets the depth of field's focus there, as in the viewer. It does nothing on a light's handle or lamp, and Sculpt still ignores it. A camera keeps its place and lens, not its focus, so the focus stays part of the look.
+- **Move a light by grabbing it in Stage.** The picked light shows handles in the view. A spot has three arrows at its lamp, each moving the lamp along one axis, and a ring at its aim point that drags the aim; the cone follows as you drag. Key, Fill and Rim show their marker with a ring, and dragging it turns the light round the model, the marker following the pen. Each drag is one undo step (**Ctrl+Z** now works in Stage), the Lighting tab follows, and a locked camera does not stop it. They are never in a saved image.
+- **Double-tap to focus in Stage.** A double-tap (double-click with a mouse) on the model sets the depth of field's focus there, as in the viewer. It does nothing on a light's handle or lamp, and Sculpt still ignores it. A camera keeps its place and lens, not its focus, so the focus stays part of the look.
 - **No line along the edge of the shadow ground.** With the ground set to Shadow only, a spot light's shadow no longer shows a thin dark line where the shadow region meets the edge of the ground. The shadow ground is also about three quarters wider than before, and every light's shadow on it thins out smoothly over its outer part, so a long shadow dies away instead of stopping at a hard line. Shadows near the model are as they were.
 - **Softness for the cavity.** A new row under Radius, from 0 to 1, makes the cavity shading itself softer: smoother gradients across a crease and fewer speckles, while a crease still reads where it is. At 0 it looks as it did, so a saved look without it is unchanged. The shading is drawn to a small target of its own and blurred a little along each axis, never across the edge of a form, so no halo comes of it. Strength now starts at 1 (it was 0.9) and Softness at 0.3; a saved look keeps its own Strength and Radius.
-- **Present's panels.** At the left, Scene, Camera and Lighting; at the right, Material, Reference and Render (the Present workspace for a project: Frames, Project, Material, Render). Output is gone: Render starts with Save image, the turntable and the reel, then Tone and Ambient occlusion.
-- **A Scene tab in Present.** It lists the lights (Key, Fill, Rim and any spot lights, each with an eye) and the cameras; a tap on a light picks it, the same pick as the keys 1 to 5. Objects show greyed. Create there makes a spot light or a camera, and Delete takes a picked spot light or camera out; undo brings it back.
+- **Stage's panels.** At the left, Scene, Camera and Lighting; at the right, Material, Reference and Render (the Stage workspace for a project: Frames, Project, Material, Render). Output is gone: Render starts with Save image, the turntable and the reel, then Tone and Ambient occlusion.
+- **A Scene tab in Stage.** It lists the lights (Key, Fill, Rim and any spot lights, each with an eye) and the cameras; a tap on a light picks it, the same pick as the keys 1 to 5. Objects show greyed. Create there makes a spot light or a camera, and Delete takes a picked spot light or camera out; undo brings it back.
 - **Lighting shows one light.** The Lighting tab keeps the rig, shadows and environment at the top and shows the rows of the picked light under its name. Add spot light is gone from it (Create does it).
-- **Background and ground move to the Scene tab** in Present. Render keeps Tone and Ambient occlusion.
+- **Background and ground move to the Scene tab** in Stage. Render keeps Tone and Ambient occlusion.
 
 ### v0.7.36
 
@@ -257,7 +257,7 @@ The size and strength keys, symmetry, the mask, undo and redo, subdivision and t
 
 ### v0.7.35
 
-- **The cavity finds creases, not outlines.** It darkens hollows such as wrinkles, pores, a carved groove or where two forms meet, at two sizes. It no longer draws a dark line behind the edge of a nose, a limb or a model in front of something farther away. Radius is in pixels of the working view and means the same at any zoom and in a Present image of any size. Saved looks keep their Strength and Radius.
+- **The cavity finds creases, not outlines.** It darkens hollows such as wrinkles, pores, a carved groove or where two forms meet, at two sizes. It no longer draws a dark line behind the edge of a nose, a limb or a model in front of something farther away. Radius is in pixels of the working view and means the same at any zoom and in a Stage image of any size. Saved looks keep their Strength and Radius.
 
 ### v0.7.34
 
@@ -268,20 +268,20 @@ The size and strength keys, symmetry, the mask, undo and redo, subdivision and t
 ### v0.7.33
 
 - **Cameras in the Scene panel.** Create, Camera keeps the view you are looking through as a named camera, and a new group under the objects lists them with a Working view row first: a tap looks through one, a double tap renames it, Delete removes it, and undo brings it back. A camera you move keeps where you left it.
-- **A padlock on a camera.** Through a locked camera orbit, pan, zoom, pinch, F, A, P, the Shift snap and Present's turntable leave the view alone, and the first try says why. Sculpting and painting work as always, and Working view lets you look around again.
-- **A camera has its own lens and projection.** Present's Camera tab edits the camera you look through, and greys the two rows for a locked one.
+- **A padlock on a camera.** Through a locked camera orbit, pan, zoom, pinch, F, A, P, the Shift snap and Stage's turntable leave the view alone, and the first try says why. Sculpting and painting work as always, and Working view lets you look around again.
+- **A camera has its own lens and projection.** Stage's Camera tab edits the camera you look through, and greys the two rows for a locked one.
 - **Cameras tied to references.** A picture's card has a Camera choice: tied, the picture shows only through that camera, and Match view goes there. A picture with a saved view can make a locked camera of it with one tap.
 - **Cameras are kept with the scene.** The autosave, Save file, Save to library and a published project carry them with their locks, ties and the one in use; a scene from before opens with none.
 
 ### v0.7.32
 
 - **Spot lights.** The Lighting tab has **Add spot light**, for up to two spots beside the key, fill and rim. Each has a position, an aim, a cone angle and a penumbra from a hard edge to a soft one, and casts a shadow with the same softness as the other lights. They are kept in a rig and in the look.
-- **Spot lights are drawn in Present.** A small lamp and the outline of its cone show where each spot is and what it points at, hidden where the model is in front and never in a saved picture, a turntable or a thumbnail. **4** and **5** pick Spot 1 and Spot 2 for **L**, and a drag on the lamp moves the spot.
+- **Spot lights are drawn in Stage.** A small lamp and the outline of its cone show where each spot is and what it points at, hidden where the model is in front and never in a saved picture, a turntable or a thumbnail. **4** and **5** pick Spot 1 and Spot 2 for **L**, and a drag on the lamp moves the spot.
 
 ### v0.7.31
 
 - **Hold Shift while orbiting to snap the view.** The view turns to the nearest straight view (Front, Back, Left, Right, Top or Bottom) and stays there, moving to the next as you turn past halfway. A small label names the view while you drag, and letting go of Shift turns freely again from where the view is. It works with the mouse, the Pencil and a finger, in every workspace.
-- **Orthographic view, on `P`.** The Camera tab in Present has a Projection choice, Perspective or Orthographic, and `P` switches it in Sculpt, Paint, Armature and Present. What is in view keeps its size across the switch, the lens is greyed while it is orthographic, and the look saves it. The frame meter moved to `Shift`+`P`.
+- **Orthographic view, on `P`.** The Camera tab in Stage has a Projection choice, Perspective or Orthographic, and `P` switches it in Sculpt, Paint, Armature and Stage. What is in view keeps its size across the switch, the lens is greyed while it is orthographic, and the look saves it. The frame meter moved to `Shift`+`P`.
 
 ### v0.7.30
 
@@ -290,7 +290,7 @@ The size and strength keys, symmetry, the mask, undo and redo, subdivision and t
 
 ### v0.7.29
 
-- A scene's armature now shows from the start. After a reload the mannequin is in Sculpt, Paint and Present at once, with its pose, its eye and its material, without going to Armature first; New sculpt starts without one.
+- A scene's armature now shows from the start. After a reload the mannequin is in Sculpt, Paint and Stage at once, with its pose, its eye and its material, without going to Armature first; New sculpt starts without one.
 
 ### v0.7.28
 
@@ -318,8 +318,8 @@ The size and strength keys, symmetry, the mask, undo and redo, subdivision and t
 ### v0.7.24
 
 - **Hold L moves the light from where it is.** With a finger or the Pencil, the light now turns only by what you drag after you touch down, so it no longer jumps to where the last touch ended. The same in Armature and in the viewer.
-- **In Present, 1, 2 and 3 pick which light L moves.** Key, Fill or Rim, in the order the Lighting tab lists them; Key is the pick when you enter Present, and the status line names the light. While L is held, and for a moment after a pick, a marker for each light that is on shows around the model: orange for the one you will move, grey for the others. The markers are never in a saved image, turntable or thumbnail.
-- **Present has a hotkey guide of its own.** Press **H** in Present and it says "Present hotkeys" and lists only the keys that work there, whichever workspace you came from. Armature, Sculpt, Paint and Present each show their own guide, and it changes with the workspace while it is open. Preferences has a Present tab for its keys.
+- **In Stage, 1, 2 and 3 pick which light L moves.** Key, Fill or Rim, in the order the Lighting tab lists them; Key is the pick when you enter Stage, and the status line names the light. While L is held, and for a moment after a pick, a marker for each light that is on shows around the model: orange for the one you will move, grey for the others. The markers are never in a saved image, turntable or thumbnail.
+- **Stage has a hotkey guide of its own.** Press **H** in Stage and it says "Stage hotkeys" and lists only the keys that work there, whichever workspace you came from. Armature, Sculpt, Paint and Stage each show their own guide, and it changes with the workspace while it is open. Preferences has a Stage tab for its keys.
 
 ### v0.7.23
 
@@ -351,7 +351,7 @@ The size and strength keys, symmetry, the mask, undo and redo, subdivision and t
 ### v0.7.17
 
 - **The armature's row is named for the mannequin.** In the Scene tab it says, for instance, "Male mannequin, realistic" (or the model file's name), not the scene's name, and follows a change of preset.
-- **An eye on the armature's row.** It hides and shows the mannequin in Sculpt, Paint and Present; a hidden mannequin takes no press, casts no shadow and is left out of framing. In Armature it always shows. It stays as you left it after a reload.
+- **An eye on the armature's row.** It hides and shows the mannequin in Sculpt, Paint and Stage; a hidden mannequin takes no press, casts no shadow and is left out of framing. In Armature it always shows. It stays as you left it after a reload.
 - **The mannequin has a material.** The Material tab's Surface section shows its Albedo, Roughness and Metalness in Armature, in Sculpt and Paint with no object selected, and after a tap on the armature's row. Remesh to a figure gives the figure the same material.
 
 ### v0.7.16
@@ -366,7 +366,7 @@ The size and strength keys, symmetry, the mask, undo and redo, subdivision and t
 
 - **The rings sit on the hands and feet.** Each ring is centred on its hand or foot, not off to one side.
 - **Knee and elbow targets are points you place.** Drag one anywhere on the screen and the knee or elbow turns toward it. It no longer jumps to the joint when you press it. It stays where you put it on the body, goes with the hips and the chest, and follows a joint you turn by hand.
-- **Armature in the page.** Armature is a workspace of the Sculpt page: no page change between Armature, Sculpt, Paint and Present, and no question on a switch. It shows the same working view as Sculpt with the floor on, and shares Sculpt's Material and Reference panels and the one reference board. **Remesh to a figure** makes the figure from the posed mannequin without leaving the page; until you do, the mannequin shows in every workspace, listed in the Scene tab, and a stroke on it asks once whether to remesh it.
+- **Armature in the page.** Armature is a workspace of the Sculpt page: no page change between Armature, Sculpt, Paint and Stage, and no question on a switch. It shows the same working view as Sculpt with the floor on, and shares Sculpt's Material and Reference panels and the one reference board. **Remesh to a figure** makes the figure from the posed mannequin without leaving the page; until you do, the mannequin shows in every workspace, listed in the Scene tab, and a stroke on it asks once whether to remesh it.
 
 ### v0.7.13
 
@@ -394,7 +394,7 @@ The size and strength keys, symmetry, the mask, undo and redo, subdivision and t
 - **References are not lost when another is removed.** On Safari, a picture kept from an earlier visit could lose its thumbnail when a later one was removed, and be gone after a reload. Pictures are now held apart from the device's storage once they are read back.
 - **One row of tools on a reference.** Opacity is in the row of icons over the picture. The blend mode moved to the picture's card in the Reference panel.
 - **Tapping a body part in Armature.** After a figure was posed or moved, taps on its hands, arms, feet, neck and head often selected nothing. They select the part again.
-- **Ctrl+S saves.** Signed in, it is Save to library, in Sculpt, Paint, Present and Armature. Signed out, it keeps the copy in this browser straight away instead of within the minute.
+- **Ctrl+S saves.** Signed in, it is Save to library, in Sculpt, Paint, Stage and Armature. Signed out, it keeps the copy in this browser straight away instead of within the minute.
 - **A shorter Armature panel.** The two long paragraphs on posing and the handles are gone from the panel. They are in Help.
 - **More flexible joints.** The mannequins' joints turn further, most of all the hips, ankles, shoulders and spine, so a leap or a deep back bend can be posed. The forearm also twists further.
 
@@ -421,7 +421,7 @@ The size and strength keys, symmetry, the mask, undo and redo, subdivision and t
 
 ### v0.7.5
 
-- **Workspace keys.** `Shift`+`1` to `4` go to Armature, Sculpt, Paint and Present from any of them, replacing `Shift`+`B` and `Shift`+`P`. `Esc` no longer leaves Present. Each workspace remembers its own open panels, and Paint its tool, and changing workspace asks nothing.
+- **Workspace keys.** `Shift`+`1` to `4` go to Armature, Sculpt, Paint and Stage from any of them, replacing `Shift`+`B` and `Shift`+`P`. `Esc` no longer leaves Stage. Each workspace remembers its own open panels, and Paint its tool, and changing workspace asks nothing.
 - **Albedo tints the paint.** An object's material colour multiplies its paint: unpainted objects show their albedo, and a white albedo shows paint exactly as picked. A **Colour** choice in the Material tab shows Albedo and paint, Albedo only or Paint only. Scenes saved before look as they did.
 - **Merge down keeps to the math.** The layer is composed onto the colours of the layer below, which keeps its own mode, opacity and mask.
 - **Project paints only what the camera sees.** A part behind a nearer part, or behind another object in view, no longer takes projected colour.
@@ -430,9 +430,9 @@ The size and strength keys, symmetry, the mask, undo and redo, subdivision and t
 
 ### v0.7.0
 
-- **A Paint workspace.** Painting has its own workspace between Sculpt and Present (`Shift`+`B`), with Paint, Erase, Blur, Fill, Pick and Project on `1` to `6`. Project paints a reference picture in the view onto the model.
+- **A Paint workspace.** Painting has its own workspace between Sculpt and Stage (`Shift`+`B`), with Paint, Erase, Blur, Fill, Pick and Project on `1` to `6`. Project paints a reference picture in the view onto the model.
 - **Layers.** Sculpt and Paint each have a **Layers** tab over a Base, one row per layer, with the active layer's controls at the top: a Weight for sculpt (type past 100% or below zero), a Photoshop blend mode and Opacity for paint. Layers go in groups and take a mask from the masking tool, and paint has fill layers. You can work on any subdivision level.
-- **Present gets Lighting, Camera and Render.** The look lives in Present in three tabs, and Sculpt and Armature have no Render tab. The viewer shows Lighting. Hold `L`, or use **View > Move light**, to move the key light from anywhere.
+- **Stage gets Lighting, Camera and Render.** The look lives in Stage in three tabs, and Sculpt and Armature have no Render tab. The viewer shows Lighting. Hold `L`, or use **View > Move light**, to move the key light from anywhere.
 - **Lighting rigs.** The Lighting tab has ten rigs (Key only, Three-point, Rembrandt and more). Save your own on the device and pass them on as `.bozzrig` files.
 - **References.** A **Reference** tab holds pictures to look at while you work. Drag one into the view, place it, give it a blend mode and lock it so the Pencil goes through it. Pictures stay on your device and are never uploaded.
 - **Calipers.** A new tool (`C`) measures between two points on the model in centimetres. Pin a measurement to keep it with the scene.
@@ -444,14 +444,14 @@ The size and strength keys, symmetry, the mask, undo and redo, subdivision and t
 - **Your choice about saving.** On first visit Bozzetto asks whether to keep your work on this device. Signed out, File shows **Save file** and **Sign in to save to library**.
 - **Sliders and touch.** Press anywhere on a slider's row and drag to change it. A two finger pan follows your fingers at any model size, and the view then turns around where you panned. Tab slides the interface away.
 - **Smoother shadows.** A softer shadow edge uses more blur samples, so it stays smooth, and strong iPads (eight cores) start on a higher quality tier.
-- **Present and the viewer, tidied.** Present's top bar says the size of the image Save image writes and the lens. Save image is in the Output panel only. The viewer's play bar keeps clear of an open panel, a greyed step in the path says why, and the loading screen shows only the logo.
+- **Stage and the viewer, tidied.** Stage's top bar says the size of the image Save image writes and the lens. Save image is in the Output panel only. The viewer's play bar keeps clear of an open panel, a greyed step in the path says why, and the loading screen shows only the logo.
 - **Pages and viewer.** My projects, Community, Account and the viewer share the new look. The viewer has File and Moderation menus, and Close goes back to where you came from.
 - **Smaller changes.** Create recommends New Sculpt, the hotkey guide fits and closes on Esc, the edge sliders name themselves while in use, card pictures fill their tiles, the top bar stays sharp on iPad, and the wireframe draws cleanly with ambient occlusion on.
 
 ### v0.6.4
 
 - **New interface.** The app has a dark grey, square look. Sculpt and Armature share a title strip with File, Edit, View and Help, and the paper theme is gone.
-- **Three workspaces.** Armature, Sculpt and Present are workspaces with a path between them. Present has Render and Output tabs and a Publish button.
+- **Three workspaces.** Armature, Sculpt and Stage are workspaces with a path between them. Stage has Render and Output tabs and a Publish button.
 - **Help menu.** Help topics cover every tool and option, and About and credits lists what the app uses.
 - **Rake and Clay.** The Rake stops at depth, with a Stop at depth option. Clay is gentler and follows the surface. Strength is now a length in centimetres.
 - **Brush curves.** Brush falloffs are curves you draw in the Tool panel. The tine rake is a new brush, Smooth gains a Surface mode, and brush alphas are removed.
@@ -472,9 +472,9 @@ The size and strength keys, symmetry, the mask, undo and redo, subdivision and t
 
 ### v1.4.2
 
-- **Present mode.** A Present button and `Shift`+`P` show the model alone, with a turntable and Save image.
-- **Save turntable.** Present can save the turntable as an MP4 or GIF, and `Space` starts and stops it.
-- **Publishing from Present.** The published project keeps the camera and the whole look.
+- **Stage mode.** A Stage button and `Shift`+`P` show the model alone, with a turntable and Save image.
+- **Save turntable.** Stage can save the turntable as an MP4 or GIF, and `Space` starts and stops it.
+- **Publishing from Stage.** The published project keeps the camera and the whole look.
 - **Gallery pictures.** Thumbnails are 4:5 portraits.
 - **Shadows.** Shadows are sharper because they are fitted to the subject, and the rim light now casts its shadow.
 - **Armature.** The clavicles now mirror with symmetry on.
