@@ -4,7 +4,7 @@
 
 A *bozzetto* is the small clay study a sculptor makes before the real piece, where the rough form gets worked out.
 
-Bozzetto is a studio in the browser to pose, sculpt and stage. Set up a mannequin for reference or as the start of a figure, sculpt in clay with an Apple Pencil or a mouse, then light it, render it and publish it. The four workspaces follow that order: **Armature**, **Sculpt**, **Paint**, **Stage**.
+Bozzetto is a studio in the browser to pose, sculpt and exhibit your work. Set up a mannequin for reference or as the armature for a figure, sculpt in clay with an Apple Pencil, drawing tablet or a mouse, then light it, render it and publish it. The four workspaces follow that order: **Armature**, **Sculpt**, **Paint**, **Stage**.
 
 It installs to an iPad's home screen and works offline. Built as a study and teaching tool, and as a way to render out content. Shared under MIT for anyone who finds it useful.
 
