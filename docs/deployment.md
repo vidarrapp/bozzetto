@@ -37,6 +37,15 @@ After a console run of `0003_accounts.sql`, record it the same way: `INSERT INTO
 
 `wrangler.toml` is gitignored. The committed `wrangler.toml.example` is the template, and lists every variable below.
 
+## The parity target on workers.dev
+
+Since 2026-12-18 this repository's `main` is also live at <https://bozzetto.vidar-rapp.workers.dev/>, as the parity target that bozzetto-web and Bozzetto Studio are checked against. It is the Cloudflare Worker `bozzetto`, not the Pages project above, and `bozzetto.vidarrapp.se` is not served from it.
+
+- It follows `main`: Workers Builds (repository vidarrapp/bozzetto, branch `main`) rebuilds and deploys on every push. Branch builds are off. The first build served was f558386.
+- Build command `npm run build`. Deploy command `npx wrangler deploy --assets=dist --name bozzetto --compatibility-date 2024-11-01`. Both are set in the Worker's build settings, not in this repository: with no committed wrangler config, a bare `npx wrangler deploy` configures the project itself and its build fails.
+- It serves the static files only: no Functions, D1 or R2. `/api/*` answers 404, so the app runs with accounts off (no sign-in, My projects, Community or Review), the gallery has no templates, and `/admin/` loads but none of its calls work. Work saves in the browser as usual.
+- To serve a fixed commit instead of `main`, start a build for it from the Worker's builds (`--commit-hash <sha>`).
+
 ## Turning on accounts
 
 **Accounts are off until the owner sets their secrets and turns them on with `ACCOUNTS_ENABLED=true`.** Unset, the site is 0.5.5 with templates: `/api/config` says `accounts: false`, `/api/auth/*` and `/api/me/*` answer 404, and the owner signs in through Cloudflare Access alone. The rest can be set ahead of the switch, which changes nothing until it is thrown. The design, and why each part is as it is, is in [accounts.md](accounts.md).
