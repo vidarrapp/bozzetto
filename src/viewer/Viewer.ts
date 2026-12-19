@@ -16,9 +16,9 @@ import {
   Scene,
   Sphere,
   Vector2,
-  Vector3, Vector4, Color, CanvasTexture, DataTexture, SRGBColorSpace, LinearFilter, BackSide, FrontSide, HalfFloatType, RedFormat, Quaternion, Group, MaterialBlending, UnsignedByteType } from 'three';
+  Vector3, Vector4, Color, CanvasTexture, DataTexture, SRGBColorSpace, LinearFilter, BackSide, FrontSide, HalfFloatType, RedFormat, Quaternion, Group, MaterialBlending, UnsignedByteType, FloatType, RGFormat } from 'three';
 import { MeshStandardNodeMaterial, RenderPipeline, WebGPURenderer, type Node, MeshBasicNodeMaterial, LineBasicNodeMaterial, ShadowNodeMaterial, BlendMode } from 'three/webgpu';
-import { pass, mrt, output, normalView, float, vec2, vec3, vec4, pow, uniform, uv, smoothstep, screenSize, perspectiveDepthToViewZ, positionLocal, normalLocal, rtt, materialColor, materialOpacity, texture as tslTexture, select, mix, renderOutput } from 'three/tsl';
+import { pass, mrt, output, normalView, float, vec2, vec3, vec4, pow, uniform, uv, smoothstep, screenSize, perspectiveDepthToViewZ, positionLocal, normalLocal, rtt, materialColor, materialOpacity, texture as tslTexture, select, mix, renderOutput, getViewPosition, viewZToPerspectiveDepth } from 'three/tsl';
 import { RefOverlay, turnValue, turnedSample, type OverlayPicture } from './refBlend';
 import { denoise } from 'three/examples/jsm/tsl/display/DenoiseNode.js';
 import { dof } from 'three/examples/jsm/tsl/display/DepthOfFieldNode.js';
@@ -283,7 +283,18 @@ const FIXED_FLOOR_SINK = 1e-3;
  * 0.286 of the new span) the shadow is as it was.
  */
 const SHADOW_GROUND_GROW = 1.75;
-const SHADOW_FADE_INNER = 0.3;
+/**
+ * The shadow ground fitted to the subject (layoutStage) is this many times the subject's largest side
+ * across: a metre for a 25 cm sphere (Vidar, 2026-12-18: at most a metre, probably half). It is there to
+ * catch the shadows, and its shadow fades out from SHADOW_FADE_INNER to SHADOW_FADE_OUTER of its half-width
+ * (35 to 50 cm from the middle for that sphere), so a long shadow thins to nothing before the edge. Three
+ * times faded the default key light's own shadow of the sphere before its tip (the shadows suite). It was twelve times the side plus 1, times SHADOW_GROUND_GROW:
+ * 5.3 m for the same sphere, and held (layoutHeldFloor, Sculpt on real units) it was sized from the camera's
+ * distance, at least 14.6 m. Held, it is now the same size, under the subject; SHADOW_GROUND_GROW is left for
+ * a held floor with no subject to size from.
+ */
+const SHADOW_GROUND_OF_SIZE = 4;
+const SHADOW_FADE_INNER = 0.35;
 const SHADOW_FADE_OUTER = 0.5;
 
 /** Default stage-surface PBR (the floor / pedestal share one material). */
@@ -603,6 +614,11 @@ export class Viewer {
   private aoValid = false;
   /** The denoised AO, drawn to a texture of its own so a stroke can hold it. */
   private aoRtt: ReturnType<typeof rtt> | null = null;
+  /** GTAO's and depth of field's depth with the ground plane in it (buildPipeline), and GTAO's normals. */
+  private groundDepthRtt: ReturnType<typeof rtt> | null = null;
+  private groundNormalRtt: ReturnType<typeof rtt> | null = null;
+  /** What the held shadow ground was last laid out from (layoutHeldFloor), so it is laid out again only when that changes. */
+  private heldShadowKey = '';
   /** Denoise passes drawn since boot. */
   private aoRttRenders = 0;
   /** The cavity's own target and its two blur passes (Softness above zero draws the blur). */
@@ -1741,7 +1757,8 @@ export class Viewer {
     // Ground sits at the foot of whatever stands on it (the pedestal, or the
     // subject directly). A large span so the shadow-catcher reaches the shadows.
     const standY = this.groundMode === 'pedestal' ? baseY - pedH : baseY;
-    const span = (Math.max(size.x, size.z) * 12 + 1) * this.groundGrow();
+    const span =
+      this.groundMode === 'shadow' ? Math.max(size.x, size.z, 1e-3) * SHADOW_GROUND_OF_SIZE : Math.max(size.x, size.z) * 12 + 1;
     this.ground.scale.set(span, span, 1);
     this.ground.position.set(center.x, standY - size.y * 0.001, center.z);
   }
@@ -1757,6 +1774,26 @@ export class Viewer {
   private layoutHeldFloor(): void {
     const y = this.floorHeight();
     if (y === null) return;
+    if (this.groundMode === 'shadow' && !this.subjectBox.isEmpty()) {
+      // The shadow ground is sized from the subject and lies under it, as layoutStage's does
+      // (SHADOW_GROUND_OF_SIZE), at the held height; Floor keeps its floor sized from the camera.
+      const size = this.subjectBox.getSize(new Vector3());
+      const centre = this.subjectBox.getCenter(new Vector3());
+      const span = Math.max(size.x, size.z, 1e-3) * SHADOW_GROUND_OF_SIZE;
+      const cam = this.camera.position;
+      // The far plane reaches past the plane's far edge, where its shadow has faded (SHADOW_FADE_OUTER of its span).
+      this.controls.setFarFloor(Math.hypot(cam.x - centre.x, cam.z - centre.z) + span * SHADOW_FADE_OUTER + Math.abs(cam.y - y));
+      // Laid out again only when what it is sized from changes, so a frame that moves the camera does nothing here.
+      const key = `${span} ${centre.x} ${centre.z} ${y}`;
+      if (key === this.heldShadowKey) return;
+      this.heldShadowKey = key;
+      this.heldFloorRadius = 0;
+      this.ground.scale.set(span, span, 1);
+      this.ground.position.set(centre.x, y - FIXED_FLOOR_SINK, centre.z);
+      this.invalidate();
+      return;
+    }
+    this.heldShadowKey = '';
     const radius = Math.max(FIXED_FLOOR_RADIUS, this.controls.targetDistance() * FIXED_FLOOR_OF_DISTANCE);
     // The clip planes follow the subject; the floor must not be cut short
     // by them, so the far plane reaches past the disc's farthest edge.
@@ -3504,7 +3541,62 @@ export class Viewer {
     const depthTex = scenePass.getTextureNode('depth');
     const normalTex = scenePass.getTextureNode('normal');
 
-    const aoNode = softAo(depthTex, normalTex, this.camera);
+    // The ground in what GTAO and depth of field read (Vidar, 2026-12-18). The ground writes no depth
+    // (makeShadowCatcherMaterial, makeFloorMaterial), so the cavity, which reads the scene pass's depth,
+    // never sees it: no outline at its edge, no line where the near plane cuts it. GTAO reads a depth and
+    // normals of its own: the scene's, and where the scene left a pixel empty while the ground is shown,
+    // the ground plane continued to the horizon. The ground and the background below the horizon then have
+    // one depth, so GTAO finds no step at the ground's edge and still darkens where the subject meets the
+    // ground; above the horizon the background stays at the far plane, and nothing darkens it there. Depth
+    // of field reads the plane only within the ground's own square: the depth the ground used to write.
+    const fl3 = (n: unknown): ReturnType<typeof vec3> => n as ReturnType<typeof vec3>;
+    const fl1 = (n: unknown): ReturnType<typeof float> => n as ReturnType<typeof float>;
+    const nearU = uniform(this.camera.near).onRenderUpdate(() => this.camera.near);
+    const farU = uniform(this.camera.far).onRenderUpdate(() => this.camera.far);
+    const viewMatU = uniform(this.camera.matrixWorldInverse);
+    const projInvU = uniform(this.camera.projectionMatrixInverse);
+    const groundOnU = uniform(0).onRenderUpdate(() => (this.ground.visible ? 1 : 0));
+    const groundAtU = uniform(new Vector3()).onRenderUpdate(() => this.ground.position);
+    const groundHalfU = uniform(0).onRenderUpdate(() => this.ground.scale.x / 2);
+    const sceneDepth = fl1((depthTex as unknown as { sample: (u: unknown) => { r: unknown } }).sample(uv()).r);
+    // The pixel's ray in view space (the eye at the origin), and the ground plane: its normal and a point on it.
+    const rayDir = fl3(getViewPosition(uv(), float(1), projInvU as never)).normalize();
+    const planeNormal = fl3(fl3((viewMatU as unknown as ReturnType<typeof vec4>).mul(vec4(0, 1, 0, 0) as never)).xyz).normalize();
+    const planePoint = fl3((viewMatU as unknown as ReturnType<typeof vec4>).mul(vec4(groundAtU, float(1)) as never)).xyz;
+    const across = fl1(rayDir.dot(planeNormal as never));
+    const along = fl1(fl1(planePoint.dot(planeNormal as never)).div(across.min(-1e-6) as never));
+    const hit = fl3(rayDir.mul(along as never));
+    const planeDepth = fl1(viewZToPerspectiveDepth(hit.z as never, nearU as never, farU as never));
+    // The eye above the ground, the ray going down onto it, the point short of the far plane, nothing of the scene there.
+    const onPlane = fl1(planePoint.dot(planeNormal as never))
+      .lessThan(0)
+      .and(across.lessThan(-1e-6))
+      .and(planeDepth.lessThan(1))
+      .and(sceneDepth.greaterThanEqual(1))
+      .and(fl1(groundOnU).greaterThan(0.5));
+    const local = fl3(hit.sub(planePoint as never));
+    const axisX = fl3((viewMatU as unknown as ReturnType<typeof vec4>).mul(vec4(1, 0, 0, 0) as never)).xyz;
+    const axisZ = fl3((viewMatU as unknown as ReturnType<typeof vec4>).mul(vec4(0, 0, 1, 0) as never)).xyz;
+    const inSquare = fl1(fl1(local.dot(axisX as never)).abs())
+      .lessThanEqual(groundHalfU)
+      .and(fl1(fl1(local.dot(axisZ as never)).abs()).lessThanEqual(groundHalfU));
+    // r: GTAO's depth; g: depth of field's. Full floats: near the far plane half floats cannot tell depths apart.
+    const groundDepth = rtt(
+      vec4(select(onPlane, planeDepth, sceneDepth), select(onPlane.and(inSquare), planeDepth, sceneDepth), float(0), float(1)) as unknown as Node,
+      null,
+      null,
+      { type: FloatType, format: RGFormat, depthBuffer: false } as unknown as { type: typeof FloatType },
+    );
+    const groundNormal = rtt(
+      select(onPlane, vec4(planeNormal, float(0)), (normalTex as unknown as { sample: (u: unknown) => unknown }).sample(uv()) as never) as unknown as Node,
+      null,
+      null,
+      { type: HalfFloatType, depthBuffer: false } as unknown as { type: typeof HalfFloatType },
+    );
+    this.groundDepthRtt = groundDepth;
+    this.groundNormalRtt = groundNormal;
+
+    const aoNode = softAo(groundDepth as unknown as Node, groundNormal as unknown as Node, this.camera);
     aoNode.samples.value = tier.aoSamples;
     aoNode.resolutionScale = tier.aoResolutionScale;
     // GTAO turns its slices per pixel by a 5x5 noise tile and leaves the
@@ -3512,7 +3604,7 @@ export class Viewer {
     // over every partly occluded surface, and as a black one once the
     // strength went up. three's edge-aware denoise averages it along a
     // surface and not across an edge (depth and normal weighted).
-    const aoClean = denoise(aoNode.getTextureNode(), depthTex, normalTex, this.camera);
+    const aoClean = denoise(aoNode.getTextureNode(), groundDepth as never, groundNormal as never, this.camera);
     // The denoise gets a pass and a texture of its own. Inline, its 16-tap
     // loop ran inside the output shader on every frame, so a stroke could
     // not hold the AO without paying for the denoise anyway; drawn to a
@@ -3700,7 +3792,12 @@ export class Viewer {
       viewer: { plain: withWire(colour), ao: shade(aoFactor) },
       sculpt: { plain: shade(sculptAo), ao: shade(sculptAo.mul(aoFactor as never)) },
     };
-    this.viewZNode = scenePass.getViewZNode() as unknown as Node;
+    // Depth of field's depth: the scene's, and the ground within its square (see groundDepth above).
+    this.viewZNode = perspectiveDepthToViewZ(
+      (groundDepth as unknown as { g: unknown }).g as never,
+      nearU as never,
+      farU as never,
+    ) as unknown as Node;
     // Diagnostic view for ?aodebug in sculpt: channels expose each stage so a
     // dead cavity can be blamed on depth, ramp or composite in one frame.
     this.sculptAoDebugNode = vec4(
@@ -4099,6 +4196,9 @@ export class Viewer {
     const hold = fast && kind === 'stroke' && this.aoValid && !moved;
     if (ao) ao.skip = hold;
     if (denoise) denoise.autoUpdate = !hold;
+    // GTAO's own depth and normals are held with it; depth of field reads the depth too, so it is not held while that shows.
+    if (this.groundNormalRtt) this.groundNormalRtt.autoUpdate = !hold;
+    if (this.groundDepthRtt) this.groundDepthRtt.autoUpdate = !hold || this.dofEnabled;
     // The cavity's target and its blur passes draw only while the cavity shows (and the blur only with Softness).
     const cavityOn = this.cavityStrengthU.value > 0 && this.sculptShading;
     this.cavRtts.forEach((r, i) => (r.autoUpdate = cavityOn && (i === 0 || this.cavitySoftU.value > 0)));
@@ -4694,6 +4794,8 @@ function clampOrdinal(value: number, count: number): number {
  */
 function makeShadowCatcherMaterial(): ShadowNodeMaterial {
   const m = new ShadowNodeMaterial({ opacity: 0.32 });
+  // No depth: the cavity reads the scene pass's depth and must not see the ground (buildPipeline).
+  m.depthWrite = false;
   m.opacityNode = materialOpacity.mul(float(1).sub(smoothstep(SHADOW_FADE_INNER, SHADOW_FADE_OUTER, uv().sub(0.5).length())));
   return m;
 }
@@ -4706,6 +4808,8 @@ function makeShadowCatcherMaterial(): ShadowNodeMaterial {
 function makeFloorMaterial(color: string, roughness: number): MeshStandardNodeMaterial {
   const m = new MeshStandardNodeMaterial({ color, roughness, metalness: 0 });
   m.transparent = true;
+  // No depth: the cavity reads the scene pass's depth and must not see the ground (buildPipeline).
+  m.depthWrite = false;
   const d = uv().sub(0.5).length();
   m.opacityNode = float(1).sub(smoothstep(GROUND_FADE_INNER, GROUND_FADE_OUTER, d));
   return m;
