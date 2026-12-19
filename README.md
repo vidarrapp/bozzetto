@@ -180,6 +180,11 @@ The size and strength keys, symmetry, the mask, undo and redo, subdivision and t
 
 ## Changelog
 
+### v0.7.48
+
+- **A smaller shadow ground.** With the ground set to Shadow only, it is now four times the model's largest side across, under the model: a metre for a 25 cm sphere. In Sculpt it was sized from the camera's distance instead, at least 14.6 m. A shadow keeps its full strength out to 35 percent of the ground's width from the middle and fades to nothing at its edge. Floor keeps its size.
+- **No cavity edges on the ground.** The ground no longer counts in the depth the cavity reads, so the cavity draws no line at its edge and none where the camera's near plane cuts it at a low angle. GTAO still darkens where the model meets the ground: for it, the ground and the background below the horizon have one depth, so there is no step at the ground's edge, and the background above the horizon is never darkened. Depth of field sees the ground where it did.
+
 ### v0.7.47
 
 - **The hip box stands level on the mannequins.** The box round the hips, its highlight and the turn gizmo follow the pelvis bone's frame, and the rig reader took that frame from the spine joint, which sits forward of the hip centre line: on the four mannequins it pitched the figure's frame, and the box with it, 10 to 24 degrees forward in the default pose. The root bone's tail is now a step along the bone's own axis, the direction the file itself carries, the convention the block presets and the Blender rig that builds the mannequins already use, so the figure's frame stands upright on every figure. Saved projects pick it up the same way when they load.
