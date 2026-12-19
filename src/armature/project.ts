@@ -79,8 +79,9 @@ function table<T>(v: unknown, take: (x: unknown) => T | null): Record<string, T>
 /**
  * A state as Armature.restore takes one, every field checked: the root a
  * finite position and a unit quaternion, each pose three finite angles,
- * each proportion two positive numbers, each pin a finite point, each aim a
- * finite angle. What is not so is left out, and the figure stands as it
+ * each proportion two positive numbers, each pin and each pole target a
+ * finite point, each aim a finite angle, the poles' frame 'root' or
+ * absent. What is not so is left out, and the figure stands as it
  * would without it. `plant` and `pins` stay absent when the file had none,
  * as restore reads that (an older figure, brought up to date).
  */
@@ -112,6 +113,10 @@ export function sanitizeArmatureState(raw: unknown, figure: string): ArmatureSta
   if (isRec(s.pins)) state.pins = table(s.pins, (x) => triple(x, MAX_COORD));
   if (isRec(s.aims)) state.aims = table(s.aims, (x) => (finite(x, 1e6) ? x : null));
   if (typeof s.plant === 'boolean') state.plant = s.plant;
+  // The knees' and elbows' pole targets, and the frame they are held in, go together: targets
+  // without the marker are read as a record from before they were held on the root bone.
+  if (isRec(s.poles)) state.poles = table(s.poles, (x) => triple(x, MAX_COORD));
+  if (s.polesFrame === 'root') state.polesFrame = 'root';
   const look = triple(s.look, MAX_COORD);
   if (look) state.look = look;
   return state;

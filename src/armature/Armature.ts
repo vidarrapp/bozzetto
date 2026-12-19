@@ -55,10 +55,17 @@ export interface ArmatureState {
   /** The head's look-at target, a point in the world; absent = in front of the head as it faces. */
   look?: [number, number, number];
   /**
-   * Each knee's and elbow's pole target, a point in the frame of what the limb hangs from (the pelvis
-   * for a leg, the chest for an arm), by chain id; absent = out from the joint, 50 cm away.
+   * Each knee's and elbow's pole target, a point in the frame of the root bone (the pelvis), by chain
+   * id; absent = out from the joint, 50 cm away. Read with polesFrame.
    */
   poles?: Record<string, [number, number, number]>;
+  /**
+   * Which frame `poles` is in: 'root', the root bone's, in every record written since 2026-12-19.
+   * Absent = a record from before, whose targets are each in the frame of the bone the limb hangs
+   * from (the parent of the chain's top link: the pelvis for a leg, the chest for an arm); restore
+   * moves them onto the root at the same points in the world.
+   */
+  polesFrame?: 'root';
 }
 
 export interface Proportions {
@@ -721,8 +728,9 @@ export class Armature {
   /** Where each chain's knee or elbow points, degrees around the limb. */
   private readonly aims = new Map<string, number>();
   /**
-   * Each pole target, placed by the person: a point held in the frame of the bone the limb hangs from, so
-   * it goes with the body. Set this to false to hold them in the world instead (one line).
+   * Each pole target, placed by the person: a point held in the frame of the root bone, so it goes
+   * with the figure as it is moved and turned, and keeps its place when the bone the limb hangs from
+   * (the chest, for an arm) turns. Set this to false to hold them in the world instead (one line).
    */
   private readonly poles = new Map<string, Vector3>();
   private static readonly POLES_IN_BODY_FRAME = true;
@@ -740,7 +748,7 @@ export class Armature {
 
   /**
    * Where a chain's knee or elbow is asked to point: the angle round the limb that its pole target
-   * stands at now (the target is held on the body, the limb moves under it), or, with the target
+   * stands at now (the target is held on the root bone, the limb moves under it), or, with the target
    * on the limb's line, the last angle that was good.
    */
   getAim(id: string): number {
@@ -1025,27 +1033,32 @@ export class Armature {
     return out.copy(joint).addScaledVector(off, this.len(POLE_DISTANCE));
   }
 
-  /** The bone a chain's limb hangs from: the parent of its top link (the pelvis for a leg, the chest for an arm). */
+  /**
+   * The bone a chain's limb hangs from: the parent of its top link (the pelvis for a leg, the chest
+   * for an arm). Pole targets were held in its frame until 2026-12-19; restore reads a record from
+   * then through it.
+   */
   private poleAnchor(c: IKChainDef): Bone | null {
     const top = this.bones.get(c.links[c.links.length - 1]);
     return (top?.parent as Bone | null) ?? null;
   }
 
-  /** A chain's pole target in the world, from where it is held; null with none yet. */
+  /**
+   * A chain's pole target in the world, from where it is held on the root bone; null with none yet.
+   * A chain whose limb hangs from no bone has no target.
+   */
   private poleWorld(c: IKChainDef, out: Vector3): Vector3 | null {
     const local = this.poles.get(c.id);
-    const anchor = this.poleAnchor(c);
-    if (!local || !anchor) return null;
-    return out.copy(local).applyMatrix4(Armature.POLES_IN_BODY_FRAME ? anchor.matrixWorld : _identity);
+    if (!local || !this.poleAnchor(c)) return null;
+    return out.copy(local).applyMatrix4(Armature.POLES_IN_BODY_FRAME ? this.root.matrixWorld : _identity);
   }
 
-  /** Hold a world point as a chain's pole target. */
+  /** Hold a world point as a chain's pole target, in the root bone's frame. */
   private setPoleWorld(c: IKChainDef, point: Vector3): void {
-    const anchor = this.poleAnchor(c);
-    if (!anchor) return;
+    if (!this.poleAnchor(c)) return;
     const local = this.poles.get(c.id) ?? new Vector3();
     local.copy(point);
-    if (Armature.POLES_IN_BODY_FRAME) local.applyMatrix4(_pm.copy(anchor.matrixWorld).invert());
+    if (Armature.POLES_IN_BODY_FRAME) local.applyMatrix4(_pm.copy(this.root.matrixWorld).invert());
     this.poles.set(c.id, local);
   }
 
@@ -1059,9 +1072,9 @@ export class Armature {
   }
 
   /**
-   * Where a chain's pole target sits in the world: a point the person placed, held on the body, so
-   * it goes with the hips and the chest and stays where it is on the body while a hand or foot is
-   * moved. The knee or elbow points toward it (getAim).
+   * Where a chain's pole target sits in the world: a point the person placed, held on the root bone,
+   * so it goes with the hips, keeps its place while the chest turns, and stays where it is on the
+   * root while a hand or foot is moved. The knee or elbow points toward it (getAim).
    */
   poleTarget(chainId: string, out: Vector3): Vector3 | null {
     const c = this.chain(chainId);
@@ -2172,6 +2185,7 @@ export class Armature {
       aims,
       plant: this.plantFeet,
       poles,
+      polesFrame: 'root',
       ...(look ? { look: [+look.x.toFixed(4), +look.y.toFixed(4), +look.z.toFixed(4)] as [number, number, number] } : {}),
     };
   }
@@ -2239,10 +2253,19 @@ export class Armature {
       this.lookTarget(_pb);
     }
     this.lookReached = true;
-    // The pole targets as saved, the others out from their joints.
+    // The pole targets as saved, the others out from their joints. A record from before they were
+    // held on the root bone (no polesFrame) has each in the frame of the bone its limb hangs from:
+    // read there, with the pose and the root as saved, and held on the root at the same point in
+    // the world, so no knee or elbow turns.
     this.poles.clear();
+    const onRoot = state.polesFrame === 'root' || !Armature.POLES_IN_BODY_FRAME;
+    if (!onRoot) this.mesh.updateMatrixWorld(true);
     for (const [id, v] of Object.entries(state.poles ?? {})) {
-      if (this.chain(id) && Array.isArray(v) && v.length === 3 && v.every((x) => typeof x === 'number' && Number.isFinite(x))) this.poles.set(id, new Vector3(v[0], v[1], v[2]));
+      const c = this.chain(id);
+      if (!c || !Array.isArray(v) || v.length !== 3 || !v.every((x) => typeof x === 'number' && Number.isFinite(x))) continue;
+      const anchor = onRoot ? null : this.poleAnchor(c);
+      if (anchor) this.setPoleWorld(c, _gt.set(v[0], v[1], v[2]).applyMatrix4(anchor.matrixWorld));
+      else this.poles.set(id, new Vector3(v[0], v[1], v[2]));
     }
     this.ensurePoles();
   }

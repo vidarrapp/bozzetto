@@ -11,6 +11,11 @@
 //                         hips with the move and the turn gizmo, a press that drags moves the
 //                         figure and leaves the selection (mouse, finger, pen)
 //   armatureHandlesPin    a double-click, double-tap or long press on a reach ring pins it
+//   armatureHandlesPoleFrame  the knees' and elbows' pole targets are held on the root bone:
+//                         a turn of the chest leaves the elbows' targets where they are, a
+//                         record keeps them in the root's frame and says so, and a record
+//                         from before (held on the bone each limb hangs from) reads back
+//                         with every target at the same place in the world
 //
 // Real mouse input; the finger and the Pencil go through the browser's own pointer events
 // (Input.dispatch*), as the dock's tests send them.
@@ -1085,4 +1090,87 @@ async function armatureHandlesPoint(page, base, t) {
   t.ok(dist(fresh.reset, fresh.def) < 0.05, 'Reset pose puts the target back out from the joint');
 }
 
-export const suites = { armatureHandlesLook, armatureHandlesPole, armatureHandlesHips, armatureHandlesPin, armatureHandlesRings, armatureHandlesPoint };
+/**
+ * Vidar, 2026-12-19: each knee's and elbow's pole target is held in the frame of the root bone,
+ * so it keeps its place when the bone the limb hangs from (the chest, for an arm) turns. A record
+ * says so (polesFrame: 'root'); one from before held its targets in the frame of the bone the
+ * limb hangs from, and reads back with them at the same points in the world.
+ */
+async function armatureHandlesPoleFrame(page, base, t) {
+  await boot(page, base);
+  const CHAINS = ['foot.L', 'foot.R', 'hand.L', 'hand.R'];
+  const r = await page.evaluate((chains) => {
+    const a = window.__armature;
+    const arm = a.armature;
+    const V = arm.root.position.constructor;
+    const M = arm.root.matrixWorld.constructor;
+    // The bone a limb hangs from: the parent of its chain's top link.
+    const anchor = (id) => {
+      const c = arm.chain(id);
+      return arm.bones.get(c.links[c.links.length - 1]).parent;
+    };
+    const chest = anchor('hand.L').name;
+    const world = () => chains.map((c) => arm.poleTarget(c, new V()).toArray());
+    const inRoot = (c) => arm.root.worldToLocal(arm.poleTarget(c, new V())).toArray();
+    // A pose with the pelvis and the chest turned, and two targets placed by hand.
+    arm.root.quaternion.premultiply(new arm.root.quaternion.constructor().setFromAxisAngle({ x: 0, y: 1, z: 0 }, 0.6));
+    a.moveRoot(4, -3, 2);
+    a.turn(chest, 20, 35, -15);
+    arm.mesh.updateMatrixWorld(true);
+    const e = arm.hingeWorld('hand.L', new V());
+    a.pole('hand.L', e.x + 10, e.y - 8, e.z - 40);
+    const k = arm.hingeWorld('foot.L', new V());
+    a.pole('foot.L', k.x - 12, k.y + 6, k.z + 40);
+    arm.mesh.updateMatrixWorld(true);
+    const before = world();
+
+    // A turn of the chest leaves the elbow's target where it is on the root.
+    const held0 = inRoot('hand.L');
+    a.turn(chest, -10, 50, 10);
+    const held1 = inRoot('hand.L');
+
+    // Back to the pose the targets were read in.
+    a.turn(chest, 20, 35, -15);
+    arm.mesh.updateMatrixWorld(true);
+    const now = world();
+    const s = a.state();
+    const saved = chains.map((c) => s.poles?.[c] ?? null);
+    const expect = chains.map((c) => arm.root.worldToLocal(arm.poleTarget(c, new V())).toArray());
+
+    // A new record round-trips.
+    arm.restore(JSON.parse(JSON.stringify(s)));
+    arm.mesh.updateMatrixWorld(true);
+    const round = world();
+
+    // A record from before the change: no marker, each target held on the bone its limb hangs
+    // from (the old formula: the world point through the inverse of that bone's world matrix).
+    const old = JSON.parse(JSON.stringify(s));
+    delete old.polesFrame;
+    old.poles = {};
+    chains.forEach((c, i) => {
+      const p = new V(...now[i]).applyMatrix4(new M().copy(anchor(c).matrixWorld).invert());
+      old.poles[c] = [+p.x.toFixed(4), +p.y.toFixed(4), +p.z.toFixed(4)];
+    });
+    arm.restore(old);
+    arm.mesh.updateMatrixWorld(true);
+    const fromOld = world();
+    const after = a.state();
+    return { chest, before, now, held0, held1, frame: s.polesFrame, saved, expect, round, fromOld, frameAfter: after.polesFrame };
+  }, CHAINS);
+  const worst = (xs, ys) => Math.max(...xs.map((p, i) => dist(p, ys[i])));
+  t.ok(dist(r.held0, r.held1) < 0.01, `a turn of the ${r.chest} leaves the elbow's target where it is on the root bone (${dist(r.held0, r.held1).toFixed(3)} cm)`);
+  t.ok(worst(r.before, r.now) < 0.05, `and turned back, every target is where it was (${worst(r.before, r.now).toFixed(3)} cm)`);
+  t.eq(r.frame, 'root', "the record says its targets are held on the root bone (polesFrame: 'root')");
+  t.ok(
+    r.saved.every((p) => p) && worst(r.saved, r.expect) < 0.01,
+    `and holds each one in the root bone's frame (${r.saved.every((p) => p) ? worst(r.saved, r.expect).toFixed(4) : 'missing'} cm off)`,
+  );
+  t.ok(worst(r.round, r.now) < 0.01, `a new record reads back with every target in place (${worst(r.round, r.now).toFixed(4)} cm off at worst)`);
+  t.ok(
+    worst(r.fromOld, r.now) < 0.01,
+    `a record from before, held on the bones the limbs hang from, reads back with every target at the same point in the world (${worst(r.fromOld, r.now).toFixed(4)} cm off at worst)`,
+  );
+  t.eq(r.frameAfter, 'root', 'and is written back on the root bone');
+}
+
+export const suites = { armatureHandlesLook, armatureHandlesPole, armatureHandlesHips, armatureHandlesPin, armatureHandlesRings, armatureHandlesPoint, armatureHandlesPoleFrame };
