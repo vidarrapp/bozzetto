@@ -1204,10 +1204,11 @@ each has an invisible pick circle 44 px across.
   it the target stays); the joint turns toward it. The point is held in the frame of the root bone
   (the pelvis), not in the world, so it goes with the figure when the hips are moved or turned,
   keeps its place when the bone the limb hangs from (the chest, for an arm) turns, and stays put
-  while a hand or foot moves (Armature.POLES_IN_BODY_FRAME; Vidar, 2026-12-19). A record says so
-  (polesFrame 'root'); one from before, which held each point in the frame of the bone the limb
-  hangs from, reads back with every target at the same place in the world. It is kept in the
-  record, in every undo step, mirrored by Mirror pose and symmetry, put back out from the joint by Reset pose; turning a joint of the limb by hand,
+  while a hand or foot moves (Armature.POLES_IN_BODY_FRAME; owner call, 2026-12-19). A record
+  says so (polesFrame 'root'); one from before, which held each point in the frame of the bone
+  the limb hangs from, reads back with every target at the same place in the world. It is kept
+  in the record, in every undo step, mirrored by Mirror pose and symmetry, put back out from the
+  joint by Reset pose; turning a joint of the limb by hand,
   or the panel's Aim, carries it out along the way the joint now points, at its distance. Tapped it is
   selected, and its move gizmo moves it. Dimmer while the joint cannot bend toward it.
 - **Look-at** (head): the same arrowhead and dashed line, to a point in the
