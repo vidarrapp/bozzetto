@@ -1,9 +1,9 @@
 // Armature mode's panel on the left, its undo and redo, and armature
 // projects in the library (docs/accounts.md §4-5). The `armatureProjects`
-// suite runs the panel, the history and the project file's format on the
-// static build; the panel's side runs again in `panelSides`, on its
-// screens; the library runs inside the `accounts` suite, against the real
-// Functions.
+// suite runs the panel, the history and the project file's format (its
+// pole targets included) on the static build; the panel's side runs again
+// in `panelSides`, on its screens; the library runs inside the `accounts`
+// suite, against the real Functions.
 
 const meets = (a, b) => !!a && !!b && a.l < b.r - 0.5 && b.l < a.r - 0.5 && a.t < b.b - 0.5 && b.t < a.b - 0.5;
 
@@ -633,6 +633,83 @@ export async function armatureSendThumb(page, base, t) {
   t.ok(card.spread > 8, `and is not blank (tonal spread ${Math.round(card.spread ?? 0)})`);
 }
 
+/**
+ * Vidar, 2026-12-19: the knees' and elbows' pole targets go to the library
+ * and come back from it at the same points in the world. A project file
+ * read back (the same sanitiser an opened library project goes through)
+ * keeps the targets and the frame they are held in (polesFrame: 'root');
+ * one from before that marker, its targets held on the bone each limb
+ * hangs from, reads back with them where they were too.
+ */
+export async function armatureProjectPoles(page, base, t) {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await boot(page, base);
+  const CHAINS = ['foot.L', 'foot.R', 'hand.L', 'hand.R'];
+  const dist = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+  const worst = (xs, ys) => Math.max(...xs.map((p, i) => (p && ys[i] ? dist(p, ys[i]) : Infinity)));
+  const placed = await page.evaluate(async (chains) => {
+    const a = window.__armature;
+    const arm = a.armature;
+    const V = arm.root.position.constructor;
+    const M = arm.root.matrixWorld.constructor;
+    const anchor = (id) => {
+      const c = arm.chain(id);
+      return arm.bones.get(c.links[c.links.length - 1]).parent;
+    };
+    // The pelvis moved and turned, the chest turned, and two targets placed by hand.
+    arm.root.quaternion.premultiply(new arm.root.quaternion.constructor().setFromAxisAngle({ x: 0, y: 1, z: 0 }, 0.6));
+    a.moveRoot(4, -3, 2);
+    a.turn(anchor('hand.L').name, 20, 35, -15);
+    arm.mesh.updateMatrixWorld(true);
+    const e = arm.hingeWorld('hand.L', new V());
+    a.pole('hand.L', e.x + 10, e.y - 8, e.z - 40);
+    const k = arm.hingeWorld('foot.L', new V());
+    a.pole('foot.L', k.x - 12, k.y + 6, k.z + 40);
+    arm.mesh.updateMatrixWorld(true);
+    const world = chains.map((c) => arm.poleTarget(c, new V())?.toArray() ?? null);
+    const text = await a.projectText();
+    // The same file as a build from before the marker wrote it: each target held in the frame
+    // of the bone its limb hangs from (the world point through that bone's inverse world matrix).
+    const rec = JSON.parse(text);
+    delete rec.state.polesFrame;
+    rec.state.poles = {};
+    chains.forEach((c, i) => {
+      if (!world[i]) return;
+      const p = new V(...world[i]).applyMatrix4(new M().copy(anchor(c).matrixWorld).invert());
+      rec.state.poles[c] = [+p.x.toFixed(4), +p.y.toFixed(4), +p.z.toFixed(4)];
+    });
+    return { world, text, old: JSON.stringify(rec) };
+  }, CHAINS);
+  const rec = JSON.parse(placed.text);
+  t.ok(
+    rec.state?.polesFrame === 'root' && CHAINS.every((c) => Array.isArray(rec.state?.poles?.[c])),
+    `the project file holds every pole target and says they are on the root bone (polesFrame ${rec.state?.polesFrame})`,
+  );
+  const reopen = (text) =>
+    page.evaluate(
+      async ([body, chains]) => {
+        const a = window.__armature;
+        // Something else first, so the open is seen to bring the targets back.
+        a.armature.restore({ ...a.state(), poles: {} });
+        await a.open(new File([body], 'figure.json', { type: 'application/json' }));
+        const arm = a.armature;
+        arm.mesh.updateMatrixWorld(true);
+        const V = arm.root.position.constructor;
+        return { world: chains.map((c) => arm.poleTarget(c, new V())?.toArray() ?? null), frame: a.state().polesFrame ?? null };
+      },
+      [text, CHAINS],
+    );
+  const back = await reopen(placed.text);
+  const off = worst(back.world, placed.world);
+  t.ok(off < 0.01 && back.frame === 'root', `read back from the library, every pole target is where it was (${off.toFixed(4)} cm off at worst, polesFrame ${back.frame})`);
+  const old = await reopen(placed.old);
+  const offOld = worst(old.world, placed.world);
+  t.ok(
+    offOld < 0.01 && old.frame === 'root',
+    `a library project from before, its targets on the bones the limbs hang from, reads back with every target at the same point in the world (${offOld.toFixed(4)} cm off at worst)`,
+  );
+}
+
 export const suites = {
   async armatureSendThumb(page, base, t) {
     await armatureSendThumb(page, base, t);
@@ -641,5 +718,6 @@ export const suites = {
     await armaturePanelSide(page, base, t);
     await armatureHistory(page, base, t);
     await armatureProjectFile(page, base, t);
+    await armatureProjectPoles(page, base, t);
   },
 };
