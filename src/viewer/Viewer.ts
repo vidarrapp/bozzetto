@@ -285,15 +285,16 @@ const FIXED_FLOOR_SINK = 1e-3;
 const SHADOW_GROUND_GROW = 1.75;
 /**
  * The shadow ground fitted to the subject (layoutStage) is this many times the subject's largest side
- * across: about 75 cm for a 25 cm sphere (Vidar, 2026-12-18: at most a metre, probably half). It is there
- * to catch the shadows, and its shadow fades out from SHADOW_FADE_INNER to SHADOW_FADE_OUTER, so a long
- * shadow thins to nothing before the edge. It was twelve times the side plus 1, times SHADOW_GROUND_GROW:
+ * across: a metre for a 25 cm sphere (Vidar, 2026-12-18: at most a metre, probably half). It is there to
+ * catch the shadows, and its shadow fades out from SHADOW_FADE_INNER to SHADOW_FADE_OUTER of its half-width
+ * (35 to 50 cm from the middle for that sphere), so a long shadow thins to nothing before the edge. Three
+ * times faded the default key light's own shadow of the sphere before its tip (the shadows suite). It was twelve times the side plus 1, times SHADOW_GROUND_GROW:
  * 5.3 m for the same sphere, and held (layoutHeldFloor, Sculpt on real units) it was sized from the camera's
  * distance, at least 14.6 m. Held, it is now the same size, under the subject; SHADOW_GROUND_GROW is left for
  * a held floor with no subject to size from.
  */
-const SHADOW_GROUND_OF_SIZE = 3;
-const SHADOW_FADE_INNER = 0.3;
+const SHADOW_GROUND_OF_SIZE = 4;
+const SHADOW_FADE_INNER = 0.35;
 const SHADOW_FADE_OUTER = 0.5;
 
 /** Default stage-surface PBR (the floor / pedestal share one material). */

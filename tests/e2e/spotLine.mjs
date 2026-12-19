@@ -164,8 +164,11 @@ export const suites = {
     t.eq(bareOff.n, 0, `and none with the spot off (${bareOff.n})`);
     await subjectShown(true);
 
-    // The plane itself: the shadow-only ground is three times the subject's largest side across
-    // (Vidar, 2026-12-18: about 75 cm for the 25 cm sphere, where it was 5.3 m).
+    // The plane itself: the shadow-only ground is four times the subject's largest side across
+    // (Vidar, 2026-12-18: a metre for the 25 cm sphere, where it was 5.3 m). Floor and back lays it out
+    // again, after the size set by hand above.
+    await page.evaluate(() => window.__bozzetto.setGround('floor'));
+    await frames(page, 3);
     await page.evaluate(() => window.__bozzetto.setGround('shadow'));
     await frames(page, 3);
     const sized = await page.evaluate(() => {
@@ -173,7 +176,7 @@ export const suites = {
       const size = v.subjectBox.getSize(v.ground.position.clone());
       return { span: v.ground.scale.x, side: Math.max(size.x, size.z) };
     });
-    t.ok(Math.abs(sized.span - sized.side * 3) < 0.01, `the shadow ground is three times the subject's largest side (${sized.span.toFixed(1)} cm for ${sized.side.toFixed(1)} cm)`);
+    t.ok(Math.abs(sized.span - sized.side * 4) < 0.01, `the shadow ground is four times the subject's largest side (${sized.span.toFixed(1)} cm for ${sized.side.toFixed(1)} cm)`);
     t.eq(await page.evaluate(() => window.__bozzetto.ground.material.depthWrite), false, 'and it writes no depth, so the cavity does not see it');
 
     t.eq(errors.length, 0, `no page errors (${errors.join('; ').slice(0, 200)})`);
