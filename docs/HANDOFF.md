@@ -2,6 +2,7 @@
 
 ## Open questions for Vidar
 
+- [x] 2026-12-19: Where the knee and elbow targets are held. Decided 2026-12-19: in the frame of the root bone (the pelvis), so they keep their place when the chest turns and still travel with the figure; records carry polesFrame 'root', and a record from before reads back with every target at the same place in the world. This replaces the frame named in the 2026-11-24 entry (the pelvis for a leg, the chest for an arm)
 - [x] 2026-12-13: The Stage workspace now has Scene and Camera at the left and Light, Render, Output at the right; Frames and Project stayed at the right. Should Frames and Project move to the left with Scene and Camera, or stay put? (blocks: nothing; a layout choice) Decided 2026-12-13: move Frames and Project to the left with Scene and Camera.
 - [x] 2026-12-13: The Light panel shows the picked light only and drops the Rig section, so "Rotate rig" (turning the whole rig around the model) is gone from Stage. Intended, or should there still be a way to rotate the rig? (blocks: nothing) Decided 2026-12-13: intended; Rotate rig is no longer needed.
 - [x] 2026-12-13: Should Sculpt's Stage follow the same layout (Light at the right, no Material tab), or keep its current Material tab and left-side Lighting? (blocks: nothing; the two Stages now differ) Decided 2026-12-13: yes, all of it was intended for Sculpt's Stage, so it now matches the workspace Stage.
