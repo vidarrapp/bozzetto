@@ -2,7 +2,8 @@ import type { LookState } from '../../viewer/Viewer';
 import { FLOOR_OFFSET_LIMIT, isUnits } from '../../viewer/units';
 import { hexColor } from '../../viewer/color';
 import { isProjectId } from '../../net/ids';
-import type { SavedLevel, SavedMesh, SavedScene, SceneLink, SculptSettings } from './ScenePersist';
+import type { SavedArmature, SavedLevel, SavedMesh, SavedScene, SceneLink, SculptSettings } from './ScenePersist';
+import { sanitizeArmatureState } from '../../armature/sanitizeState';
 import { DEFAULT_MATERIAL, MATERIAL_ID, type SculptMaterial } from './materials';
 import { isCurveId } from './dynamics';
 import { parseStoredCurve, parseV1Points, serializeAnchors, type StoredCurve } from './profile';
@@ -535,9 +536,41 @@ function sanitizeReferences(v: unknown): FileReferences | undefined {
   return { items };
 }
 
+function sanitizeArmature(v: unknown): SavedArmature | undefined {
+  if (!isRec(v) || v.v !== 1 || !isRec(v.state)) return undefined;
+  const preset = typeof v.state.preset === 'string' && v.state.preset.length >= 1 && v.state.preset.length <= 64 ? v.state.preset : undefined;
+  if (!preset) return undefined;
+  let mannequin: SavedArmature['mannequin'];
+  if (isRec(v.mannequin)) {
+    const hidden = bool(v.mannequin.hidden);
+    let material: { albedo: string; roughness: number; metalness: number } | undefined;
+    if (isRec(v.mannequin.material)) {
+      const albedo = color(v.mannequin.material.albedo);
+      const roughness = num(v.mannequin.material.roughness, 0, 1);
+      const metalness = num(v.mannequin.material.metalness, 0, 1);
+      if (albedo !== undefined && roughness !== undefined && metalness !== undefined) {
+        material = { albedo, roughness, metalness };
+      }
+    }
+    const mq = defined({ hidden, material });
+    if (Object.keys(mq).length) mannequin = mq;
+  }
+  return defined({
+    v: 1 as const,
+    name: str(v.name),
+    state: sanitizeArmatureState(v.state, preset),
+    symmetry: bool(v.symmetry),
+    units: isUnits(v.units) ? v.units : undefined,
+    figured: v.figured === true ? true : undefined,
+    mannequin,
+  });
+}
+
 export function sanitizeScene(scene: SavedScene): SavedScene {
   const meshes = scene.meshes.map(sanitizeMesh);
-  if (!Number.isInteger(scene.active)) fail('no object is selected');
+  if (!Number.isInteger(scene.active) || (meshes.length > 0 ? scene.active < 0 || scene.active >= meshes.length : scene.active !== 0)) {
+    fail('no object is selected');
+  }
   return defined({
     v: scene.v,
     savedAt: num(scene.savedAt, 0) ?? Date.now(),
@@ -551,6 +584,7 @@ export function sanitizeScene(scene: SavedScene): SavedScene {
     // before real units, which is what it would have been read as.
     units: isUnits(scene.units) ? scene.units : undefined,
     scaleDismissed: !isUnits(scene.units) && scene.scaleDismissed === true ? true : undefined,
+    armature: sanitizeArmature(scene.armature),
     armatureMeasures: sanitizeMeasures(scene.armatureMeasures),
     guide: sanitizeGuide(scene.guide),
     cameras: sanitizeCameras(scene.cameras),
