@@ -283,14 +283,16 @@ export const suites = {
       list = await gallery(p, base, TEMPLATE);
       t.ok(titled(list, 'Study 25 November').length === 1 && titled(list, 'Study B').length === 1 && !list.some((c) => c.kind === 'progress'), `both projects are in the gallery once each, with no In progress card (${list.map((c) => `${c.kind}:${c.title}`).join(' | ')})`);
 
-      // Open the first: its own name, objects and nothing of the second's.
+      // Open the first: its own name, objects and its saved armature (nothing of the second's).
       const words3 = await openCard(p, `#landing-grid .card[data-project="${idA}"] a.card__thumb`, true);
       t.eq(words3, null, 'with the second saved as it stands, opening the first asks nothing');
       await sculptUp(p);
+      await p.waitForFunction(() => !!window.__armature, null, { timeout: 60_000 });
       let a = await scene(p);
       t.ok(a.objects === 1 && a.name === 'Study 25 November' && a.link === idA, `the first project opens as itself (${show(a)})`);
       t.eq(await status(p), null, "opening a library scene clears the old autosave slot immediately (before the new scene's grace flush)");
-      t.eq(await armatureRec(p), null, 'with no armature of the second one in it');
+      const armA = await armatureRec(p);
+      t.ok(!!armA && armA.posed >= 1, `its own posed armature came back with the scene (${show(armA)})`);
 
       // Edited since its save: one card, saying the latest is on this device, and opening that copy.
       await p.evaluate(() => {
@@ -331,6 +333,7 @@ export const suites = {
       await sculptUp(p);
       const b = await scene(p);
       t.ok(b.objects === 4 && b.name === 'Study B' && b.link === idB, `the second project opens as itself (${show(b)})`);
+      t.eq(await armatureRec(p), null, 'with no armature of the first one in it');
       await p.evaluate(() => {
         window.__sculpt.persist.markDirty(false);
         return window.__sculpt.persist.flush();
@@ -508,6 +511,105 @@ export const suites = {
       await q.waitForTimeout(3000);
       const imp = await scene(q);
       t.ok(imp.objects === 1 && (await armatureRec(q)) === null && !(await q.evaluate(() => !!window.__armature)), `the imported model is a new scene with no armature (${show(imp)})`);
+
+      // --- 6. armature-only (0-mesh) scene: File menu, .bozz round-trip, and library save/open -----------------
+      await chooseFile(q, 'New scene');
+      await q.waitForSelector('.bz-ask', { timeout: 5000 }).then(() => q.click('.bz-ask-yes')).catch(() => undefined);
+      await q.waitForFunction(() => window.__sculpt.session.getMeshes().length === 0, null, { timeout: 10_000 });
+      await goKey(q, 'Armature');
+      const armOnlyPose = await q.evaluate(() => {
+        window.__armature.turn('upperarm.R', -35, 10, 25);
+        window.__armature.commit();
+        window.__sculpt.armature.setSurface({ albedo: '#b04030', roughness: 0.35, metalness: 0.15 });
+        return JSON.stringify(window.__armature.state());
+      });
+      await q.evaluate(() => window.__armature.save());
+      await goKey(q, 'Sculpt');
+      await setPanel(q, 'scene', true);
+      await q.waitForFunction(() => !!document.querySelector('.panel--scene [data-role="armature-row"]'), null, { timeout: 30_000 });
+      const armOnlyFlags = await q.evaluate(() => {
+        const { fileActions, fileMenu, session } = window.__sculpt;
+        const menu = fileMenu.menu;
+        menu.open();
+        const items = [...menu.pop.querySelectorAll('.file-menu__item')].map((b) => ({
+          label: (b.querySelector('.file-menu__label') ?? b).textContent,
+          disabled: b.disabled,
+        }));
+        menu.close();
+        return {
+          meshes: session.getMeshes().length,
+          empty: fileActions.isEmpty(),
+          hasMeshes: fileActions.hasMeshes(),
+          saveFile: !items.find((i) => i.label === 'Save file')?.disabled,
+          keepDevice: !items.find((i) => i.label === 'Keep on this device')?.disabled,
+          exportObjDisabled: !!items.find((i) => i.label === 'Export OBJ')?.disabled,
+        };
+      });
+      t.ok(
+        armOnlyFlags.meshes === 0 && !armOnlyFlags.empty && !armOnlyFlags.hasMeshes && armOnlyFlags.saveFile && armOnlyFlags.keepDevice && armOnlyFlags.exportObjDisabled,
+        `armature-only scene enables scene saves while keeping Export OBJ disabled (${show(armOnlyFlags)})`,
+      );
+      // Pack as .bozz and unpack: 0 meshes, active 0, and the armature inside.
+      const packedArmOnly = await q.evaluate(async () => {
+        const bytes = await window.__sculpt.file.pack();
+        const rec = await window.__sculpt.file.unpack(bytes);
+        const buf = new Uint8Array(bytes);
+        let bin = '';
+        for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+        return {
+          b64: btoa(bin),
+          meshes: rec.meshes.length,
+          active: rec.active,
+          preset: rec.armature?.state?.preset ?? null,
+          albedo: rec.armature?.mannequin?.material?.albedo ?? null,
+          poseKeys: Object.keys(rec.armature?.state?.pose ?? {}).length,
+        };
+      });
+      t.ok(
+        packedArmOnly.meshes === 0 && packedArmOnly.active === 0 && !!packedArmOnly.preset && packedArmOnly.albedo === '#b04030' && packedArmOnly.poseKeys >= 1,
+        `.bozz carries the armature with 0 meshes (${show({ ...packedArmOnly, b64: undefined })})`,
+      );
+      // Save armature-only scene to library and reopen it after clearing to a new scene.
+      await q.evaluate(() => window.__sculpt.fileActions.rename('Armature Study'));
+      const savedArmOnly = await saveToLibrary(q);
+      const idArmOnly = await q.evaluate(() => window.__sculpt.fileActions.link?.id ?? null);
+      t.ok(savedArmOnly.state === 'done' && !!idArmOnly, `Save to library saves an armature-only scene (${savedArmOnly.state}, ${idArmOnly})`);
+      // Replace with a fresh empty scene, then reopen the .bozz via replaceWith.
+      await q.evaluate(() => window.__sculpt.fileActions.newScene());
+      await q.waitForFunction(() => !window.__armature, null, { timeout: 10_000 });
+      await q.evaluate(async (b64) => {
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        await window.__sculpt.file.open(bytes.buffer);
+      }, packedArmOnly.b64);
+      await q.waitForFunction(() => !!window.__armature && !!document.querySelector('.panel--scene [data-role="armature-row"]'), null, { timeout: 60_000 });
+      const reopenedFile = await q.evaluate(() => ({
+        meshes: window.__sculpt.session.getMeshes().length,
+        pose: JSON.stringify(window.__armature.state()),
+        albedo: window.__sculpt.armature.surface()?.albedo ?? null,
+      }));
+      t.ok(
+        reopenedFile.meshes === 0 && reopenedFile.pose === armOnlyPose && reopenedFile.albedo?.toLowerCase() === '#b04030',
+        `opening the 0-mesh .bozz file restores the armature with its pose and material (${show({ meshes: reopenedFile.meshes, albedo: reopenedFile.albedo })})`,
+      );
+      // Reopen the armature-only project from its URL (?sculpt=1&project=...).
+      await q.evaluate(() => window.__sculpt.fileActions.newScene());
+      await q.waitForFunction(() => !window.__armature, null, { timeout: 10_000 });
+      await q.goto(`${base}/?sculpt=1&project=${encodeURIComponent(idArmOnly)}`, { waitUntil: 'domcontentloaded' });
+      await sculptUp(q);
+      await q.waitForFunction(() => !!window.__armature && !!document.querySelector('.panel--scene [data-role="armature-row"]'), null, { timeout: 60_000 });
+      const reopenedProj = await q.evaluate(() => ({
+        meshes: window.__sculpt.session.getMeshes().length,
+        name: window.__sculpt.fileActions.sceneName,
+        link: window.__sculpt.fileActions.link?.id ?? null,
+        pose: JSON.stringify(window.__armature.state()),
+        albedo: window.__sculpt.armature.surface()?.albedo ?? null,
+      }));
+      t.ok(
+        reopenedProj.meshes === 0 && reopenedProj.name === 'Armature Study' && reopenedProj.link === idArmOnly && reopenedProj.pose === armOnlyPose && reopenedProj.albedo?.toLowerCase() === '#b04030',
+        `opening the 0-mesh library project restores its identity and armature (${show({ meshes: reopenedProj.meshes, name: reopenedProj.name, albedo: reopenedProj.albedo })})`,
+      );
       t.eq(errors.length, 0, `no page error (${errors.join(' | ')})`);
     } finally {
       await ctx.close();

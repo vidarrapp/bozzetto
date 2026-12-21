@@ -138,6 +138,26 @@ const withCameras = (h, edit) => {
   edit?.(cameras, h);
 };
 
+/** Give the scene an armature (SavedScene.armature): version 1, posed mannequin on centimetres. */
+const withArmature = (h, edit) => {
+  const armature = {
+    v: 1,
+    name: 'Armature',
+    state: {
+      v: 1,
+      preset: 'mannequin-male-realistic',
+      root: { position: [0, 95, 0], quaternion: [0, 0, 0, 1] },
+      pose: { 'upperarm.L': [30, 0, -40] },
+      proportions: {},
+    },
+    symmetry: false,
+    units: 'cm',
+    mannequin: { hidden: false, material: { albedo: '#8b917c', roughness: 0.55, metalness: 0 } },
+  };
+  h.scene.armature = armature;
+  edit?.(armature, h);
+};
+
 export async function run({ checks, on, off, compileShared, repo }) {
   const member = new Browser(on, { ip: '198.51.100.60', clock: { now: T + 60_000 } });
   member.jar.set('__Host-bz_session', seededToken('cn-member'));
@@ -182,7 +202,8 @@ export async function run({ checks, on, off, compileShared, repo }) {
     [bozz({ edit: (h) => (h.scene.look = { pad: 'x'.repeat(MiB + 10) }) }), /over the 1 MiB/, 'a header over the 1 MiB the server reads'],
     [bozz({ raw: true }).subarray(0, 40), /cut short/, 'a header cut short'],
     [bozz({ edit: (h) => (h.scene.v = 6) }), /version/, 'a version the app does not read'],
-    [bozz({ edit: (h) => (h.scene.meshes = []) }), /no objects/, 'no objects'],
+    [bozz({ edit: (h) => (h.scene.meshes = null) }), /no objects/, 'meshes is not a list'],
+    [bozz({ edit: (h) => { h.scene.meshes = []; h.buffers = []; h.scene.active = 1; } }), /no object is selected/, 'an empty scene selecting object 1'],
     [bozz({ edit: (h) => (h.scene.active = 1) }), /no object is selected/, 'a selected object past the last'],
     [bozz({ edit: (h) => (h.buffers[0].t = 'f32') }), /faces of the wrong kind or size/, 'faces that are floats'],
     [bozz({ edit: (h) => (h.scene.meshes[0].nbBaseFaces = 2) }), /faces of the wrong kind or size/, 'fewer faces than it says'],
@@ -255,6 +276,12 @@ export async function run({ checks, on, off, compileShared, repo }) {
     [bozz({ edit: (h) => withCameras(h, (c) => (c.active = 'c9')) }), /bad cameras \(a camera in use that is not in the list/, 'a camera in use that is not in the list'],
     [bozz({ edit: (h) => withCameras(h, (c) => (c.working.position = [0, 0, 0])) }), /bad cameras \(the working view looks from where it looks at/, 'a working view that looks at where it stands'],
     [bozz({ edit: (h) => withCameras(h, (c) => (c.working = 'free')) }), /bad cameras \(a working view that is not one/, 'a working view that is text'],
+    // The armature (SavedScene.armature), one thing wrong at a time.
+    [bozz({ edit: (h) => withArmature(h, (a) => (a.v = 2)) }), /bad armature \(a version this app does not read/, 'an armature of a version there is not'],
+    [bozz({ edit: (h) => withArmature(h, (a) => delete a.state) }), /bad armature \(no pose state/, 'an armature with no pose state'],
+    [bozz({ edit: (h) => withArmature(h, (a) => (a.state.preset = '')) }), /bad armature \(no figure preset/, 'an armature with an empty preset'],
+    [bozz({ edit: (h) => withArmature(h, (a) => (a.units = 'ft')) }), /bad armature \(units this app does not read/, 'an armature in feet'],
+    [bozz({ edit: (h) => withArmature(h, (a) => (a.mannequin.material.roughness = 2)) }), /bad armature \(a mannequin roughness/, 'an armature with roughness past 1'],
     [bozz({ edit: (h) => (h.buffers[0].t = 'u16') }), /a bad buffer entry/, 'a buffer of sixteen-bit numbers'],
   ];
   for (const [file, reason, what] of cases) {
@@ -428,5 +455,11 @@ export async function run({ checks, on, off, compileShared, repo }) {
   t.ok(freeView.status === 201, `and one with no camera in use, so no working view kept (${freeView.status} ${freeView.json?.reason ?? ''})`);
   const { r: noCameras } = await send(bozz());
   t.ok(noCameras.status === 201, `and a scene from before cameras still is (${noCameras.status} ${noCameras.json?.reason ?? ''})`);
+  const { r: zeroMeshes } = await send(bozz({ edit: (h) => { h.scene.meshes = []; h.buffers = []; h.scene.active = 0; } }));
+  t.ok(zeroMeshes.status === 201, `a 0-mesh scene is taken (${zeroMeshes.status} ${zeroMeshes.json?.reason ?? ''})`);
+  const { r: armatureOnly } = await send(bozz({ edit: (h) => { h.scene.meshes = []; h.buffers = []; h.scene.active = 0; withArmature(h); } }));
+  t.ok(armatureOnly.status === 201, `a 0-mesh scene with an armature is taken (${armatureOnly.status} ${armatureOnly.json?.reason ?? ''})`);
+  const { r: meshAndArmature } = await send(bozz({ edit: (h) => withArmature(h) }));
+  t.ok(meshAndArmature.status === 201, `a scene with meshes and an armature is taken (${meshAndArmature.status} ${meshAndArmature.json?.reason ?? ''})`);
   t.report();
 }
