@@ -289,6 +289,7 @@ export const suites = {
       await sculptUp(p);
       let a = await scene(p);
       t.ok(a.objects === 1 && a.name === 'Study 25 November' && a.link === idA, `the first project opens as itself (${show(a)})`);
+      t.eq(await status(p), null, "opening a library scene clears the old autosave slot immediately (before the new scene's grace flush)");
       t.eq(await armatureRec(p), null, 'with no armature of the second one in it');
 
       // Edited since its save: one card, saying the latest is on this device, and opening that copy.
@@ -347,6 +348,28 @@ export const suites = {
       await p.goto(`${base}/?sculpt=1`, { waitUntil: 'domcontentloaded' });
       await sculptUp(p);
       t.eq((await scene(p)).name, 'Study B renamed', 'and the scene opens under the new name');
+
+      // Opening another scene in place via FileActions.replaceWith clears the old autosave slot
+      // and switches identity so the next autosave writes to the opened scene's slot.
+      const packedA = fake.projects.get(idA).file.toString('base64');
+      await p.evaluate(
+        async ([b64, id]) => {
+          const bin = atob(b64);
+          const bytes = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          await window.__sculpt.fileActions.replaceWith(bytes.buffer, undefined, { id, title: 'Study 25 November' });
+        },
+        [packedA, idA],
+      );
+      const switched = await scene(p);
+      t.ok(switched.name === 'Study 25 November' && switched.link === idA, `replaceWith switches scene identity (${show(switched)})`);
+      t.eq(await status(p), null, 'replaceWith clears the old autosave slot immediately');
+      await p.evaluate(() => window.__sculpt.persist.flush());
+      const stAfterSwitch = await status(p);
+      t.ok(
+        stAfterSwitch?.project?.id === idA && stAfterSwitch?.name === 'Study 25 November',
+        `the next autosave writes to the opened scene's slot, not the old one (${show(stAfterSwitch)})`,
+      );
 
       // --- 4. the armature's Delete ---------------------------------------------------------------------------------------
       // A scene of its own, with a posed armature.
