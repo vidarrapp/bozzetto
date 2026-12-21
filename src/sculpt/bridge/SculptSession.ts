@@ -2363,7 +2363,6 @@ export class SculptSession {
    * stroke. Dynamic-topology meshes save as a single level, static.
    */
   serializeScene(): SavedScene | null {
-    if (this.meshes.length === 0 || !this.mesh) return null;
     const savedMeshes: SavedMesh[] = [];
     for (const mesh of this.meshes) {
       const one = this.serializeMesh(mesh);
@@ -2374,7 +2373,7 @@ export class SculptSession {
       v: 5,
       savedAt: Date.now(),
       meshes: savedMeshes,
-      active: Math.max(0, this.meshes.indexOf(this.mesh)),
+      active: this.mesh ? Math.max(0, this.meshes.indexOf(this.mesh)) : 0,
       symmetry: this.sculptManager._symmetry,
       // The marker, where the scene has one: a record without it opens as
       // a scene from before real units, as one written before it did.
@@ -2447,7 +2446,7 @@ export class SculptSession {
    * mount adopts its geometry). Throws on any shape mismatch; the caller
    * falls back to a fresh sphere.
    */
-  restoreScene(saved: SavedScene): Multimesh {
+  restoreScene(saved: SavedScene): Multimesh | null {
     this.sceneEpoch++;
     this.measure.reset();
     this.measure.restore(null, saved.armatureMeasures);
@@ -2462,8 +2461,9 @@ export class SculptSession {
     }
     // The scene-wide flag is legacy now (symmetry is per brush); the mount
     // seeds the brushes from it when the record carries no per-brush table.
-    const active = built[Math.min(saved.active, built.length - 1)];
+    const active = built.length ? built[Math.min(saved.active, built.length - 1)] : null;
     this.setMesh(active);
+    if (!active) this.activeChanged();
     return active;
   }
 
@@ -2624,13 +2624,23 @@ export class SculptSession {
     return mesh;
   }
 
+  /** Drop temporary boot meshes without resetting restored cameras, guide, measures, units or pushing undo. */
+  clearMeshes(): void {
+    this.setSolo(false);
+    this.meshes.length = 0;
+    this.selectMeshes.length = 0;
+    this.mesh = null;
+    this.activeChanged();
+    this.clearHistory();
+  }
+
   /**
    * Swap the whole scene for a loaded file (Open). The current objects are
    * dropped, the loaded ones become the new history floor, and the active
    * mesh change fans out through the usual callback (display reconcile,
    * outliner, stats).
    */
-  replaceScene(saved: SavedScene): Multimesh {
+  replaceScene(saved: SavedScene): Multimesh | null {
     // Solo ends first: it was about one of the old objects, and the new
     // ones must arrive with the eyes their file gives them.
     this.setSolo(false);

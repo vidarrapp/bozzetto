@@ -2931,7 +2931,7 @@ body:has(.transport) .chrome-hint {
   opacity: 1;
 }
 
-/* Restored-session notice (sculpt reload persistence). */
+/* Transient status and boot notices. */
 .sculpt-toast {
   position: fixed;
   left: 50%;

@@ -17,6 +17,7 @@ import type { SavedGuide } from './guide';
 import type { SavedCameras } from './cameras';
 import type { SavedToolTable } from '../tools/toolSettings';
 import type { FileReferences } from '../../reference/board';
+import type { ArmatureState } from '../../armature/Armature';
 import { deviceStore, mayStore, onDeviceChoice, DeviceStorageOff } from '../../ui/deviceStorage';
 
 /**
@@ -240,6 +241,23 @@ export interface SavedMesh {
   measures?: SavedMeasure[];
 }
 
+/**
+ * The scene's armature, carried inside the scene record and .bozz files so an
+ * armature (with or without meshes) comes back when the scene opens.
+ */
+export interface SavedArmature {
+  v: 1;
+  name?: string;
+  state: ArmatureState;
+  symmetry?: boolean;
+  units?: UnitsMarker;
+  figured?: boolean;
+  mannequin?: {
+    hidden?: boolean;
+    material?: { albedo: string; roughness: number; metalness: number };
+  };
+}
+
 export interface SavedScene {
   /**
    * 4 adds the material library; 3 records load unchanged, without one. 5 is
@@ -283,6 +301,8 @@ export interface SavedScene {
    * only), so it does not come back on the next open.
    */
   scaleDismissed?: boolean;
+  /** The scene's armature (pose, proportions, mannequin state), carried inside the scene. */
+  armature?: SavedArmature;
   /** The pinned calipers placed on the armature's mannequin (measure.ts): each end tied to a part. */
   armatureMeasures?: SavedMeasure[];
   /** The proportion guide (guide.ts): whether it is on, the head height in centimetres, the canon. */
@@ -759,17 +779,17 @@ function upgradeSaved(rec: SavedScene | SavedSceneV2 | SavedSceneV1): SavedScene
   return validSavedScene(rec) ? rec : null;
 }
 
-/** Structural check for a v3/v4 record (shared with the .bozz file loader). */
+/** Structural check for a v3/v4/v5 record (shared with the .bozz file loader). */
 export function validSavedScene(rec: unknown): rec is SavedScene {
   const r = rec as SavedScene | undefined;
   return (
     !!r &&
     (r.v === 3 || r.v === 4 || r.v === 5) &&
     Array.isArray(r.meshes) &&
-    r.meshes.length > 0 &&
     r.meshes.every(validMesh) &&
-    r.active >= 0 &&
-    r.active < r.meshes.length
+    typeof r.active === 'number' &&
+    Number.isInteger(r.active) &&
+    (r.meshes.length === 0 ? r.active === 0 : r.active >= 0 && r.active < r.meshes.length)
   );
 }
 
@@ -874,6 +894,8 @@ export class ScenePersist {
    * knows nothing about it.
    */
   decorate: ((scene: SavedScene) => void) | null = null;
+  /** Whether the scene currently holds an armature (so a 0-mesh scene with one still autosaves). */
+  hasArmature: (() => boolean) | null = null;
 
   constructor(private readonly session: SculptSession) {}
 
@@ -1033,6 +1055,11 @@ export class ScenePersist {
     this.syncedAt = -1;
   }
 
+  /** Forget any earlier file-save mark when another scene replaces this one. */
+  clearFiled(): void {
+    this.filedAt = -1;
+  }
+
   /**
    * The boot scene is its project's as saved (a synced autosave, an opened
    * project): taken without a write, as the record already says so or the
@@ -1055,11 +1082,11 @@ export class ScenePersist {
     // write follows the stroke rather than waiting out another grace.
     if (this.session._action === Enums.Action.SCULPT_EDIT) return;
     if (this.session.topLevelTriangles() > SKIP_SAVE_TRIS) return;
-    // An empty scene (the last object deleted) is not written: the record
+    // A truly empty scene (no objects and no armature) is not written: the record
     // keeps the last scene that had something in it, which a reload brings
     // back, and nothing here is at stake (owner call, 2026-11-01). The next
-    // object made is an edit, and saves as usual.
-    if (this.session.getMeshes().length === 0) {
+    // object or armature made is an edit, and saves as usual.
+    if (this.session.getMeshes().length === 0 && !this.hasArmature?.()) {
       this.dirty = false;
       return;
     }

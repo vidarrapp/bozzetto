@@ -49,11 +49,15 @@ export interface ArmatureSlot {
   /** Armature has been loaded into this page: the scene has an armature, and its mannequin is drawn. */
   present(): boolean;
   /**
-   * The page has started: when the device keeps an armature record, load Armature now, put away, so
-   * the mannequin stands in the scene without the workspace having been entered. Nothing is fetched
-   * when there is no record.
+   * The page has started: when the device keeps an armature record (or the opened scene carried
+   * one), load Armature now, put away, so the mannequin stands in the scene without the workspace
+   * having been entered. Nothing is fetched when there is no record.
    */
-  preload(): Promise<void>;
+  preload(fromScene?: ArmatureFile | null): Promise<void>;
+  /** Mark an armature from the opened scene as pending before preload begins, so saves keep it immediately. */
+  seed(file: ArmatureFile): void;
+  /** The armature's current record, or the one queued to load; null when the scene has none. */
+  record(): ArmatureFile | null;
   /** A start-up load found a record and has not ended: the scene is not empty, it is waiting for its armature. */
   pending(): boolean;
   /** Resolves once the load a first entry began has ended (at once when none began). */
@@ -110,6 +114,8 @@ export function armatureWorkspace(page: ArmaturePage): ArmatureSlot {
 
   /** The device's record being cleared by a remove: the one thing a restore waits for. */
   let clearing: Promise<void> = Promise.resolve();
+  /** Record handed in from an opened scene or Undo, held until mount finishes so saves never drop it. */
+  let pendingFile: ArmatureFile | null = null;
   let quietTimer = 0;
   let waiting = false;
   const showNotice = (): void => {
@@ -123,6 +129,7 @@ export function armatureWorkspace(page: ArmaturePage): ArmatureSlot {
     try {
       const { mountArmatureMode } = await import('./mode');
       mount = await mountArmatureMode(host.viewer, host);
+      pendingFile = null;
       window.clearTimeout(quietTimer);
       waiting = false;
       notice?.clear();
@@ -139,6 +146,7 @@ export function armatureWorkspace(page: ArmaturePage): ArmatureSlot {
       page.changed();
     } catch (err) {
       console.error(err);
+      pendingFile = null;
       window.clearTimeout(quietTimer);
       waiting = false;
       page.changed();
@@ -185,8 +193,23 @@ export function armatureWorkspace(page: ArmaturePage): ArmatureSlot {
   return {
     workspace,
     present: () => mount !== null,
-    preload: async () => {
+    seed: (file) => {
+      pendingFile = file;
+      waiting = true;
+      page.figured(file.figured === true);
+    },
+    record: () => mount?.record() ?? pendingFile,
+    preload: async (fromScene) => {
       if (loading) return;
+      if (fromScene) {
+        pendingFile = fromScene;
+        handArmature(fromScene);
+        page.figured(fromScene.figured === true);
+        waiting = true;
+        page.changed();
+        loading = load(true);
+        return;
+      }
       const figured = await armatureFigured();
       if (figured === null || loading) return;
       page.figured(figured);
@@ -223,14 +246,19 @@ export function armatureWorkspace(page: ArmaturePage): ArmatureSlot {
       // A load still running finishes first: its mount is what goes.
       if (loading) await loading.catch(() => undefined);
       const gone = mount;
-      if (!gone) return null;
+      pendingFile = null;
+      waiting = false;
+      handArmature(null);
+      if (!gone) {
+        clearing = clearArmature();
+        await clearing;
+        return null;
+      }
       const file = gone.record();
       wanted = false;
       gone.discard();
       mount = null;
       loading = null;
-      waiting = false;
-      handArmature(null);
       // The panels follow at once: the store is the autosave's too, and a write of the scene in it can
       // take seconds. The record goes before this resolves, so a reload cannot find it again.
       host.studio.refresh();
@@ -240,6 +268,7 @@ export function armatureWorkspace(page: ArmaturePage): ArmatureSlot {
       return file;
     },
     restore: async (file) => {
+      pendingFile = file;
       await clearing;
       if (loading) await loading.catch(() => undefined);
       if (mount) {

@@ -1744,7 +1744,10 @@ export async function mountArmatureMode(viewer: Viewer, host: ArmatureHost): Pro
     await saveArmature(currentFile());
   };
   const scheduleSave = (edit = true): void => {
-    if (edit) edits++;
+    if (edit) {
+      edits++;
+      host.edited?.();
+    }
     if (saveTimer) clearTimeout(saveTimer);
     saveTimer = window.setTimeout(() => void flushSave(), SAVE_GAP_MS);
   };

@@ -78,6 +78,7 @@ export async function packScene(scene: SavedScene, keepReferences = false): Prom
     ...portable,
     meshes: rest.meshes.map(capName),
     ...(rest.materials ? { materials: rest.materials.map(capName) } : {}),
+    ...(rest.armature ? { armature: capName(rest.armature) } : {}),
   };
   const header = new TextEncoder().encode(JSON.stringify({ scene: strip(named), buffers: table }));
   const headPad = pad4(header.length);

@@ -177,8 +177,12 @@ const isRec = (v: unknown): v is Rec => !!v && typeof v === 'object' && !Array.i
  * - every value at most MAX_DEPTH deep, and no field called `__proto__`;
  * - every array reference an integer naming an entry of the table, and no
  *   entry named twice;
- * - a version the app reads (3, 4 or 5), at least one object, and a selected
- *   object among them;
+ * - a version the app reads (3, 4 or 5), zero or more objects, and a selected
+ *   object among them (0 when there are no objects);
+ * - an armature (`armature`), where the scene has one: version 1, a pose
+ *   state of version 1 with a preset name, optional name up to MAX_NAME
+ *   characters, optional units ('cm' or 'm'), symmetry, figured flag and
+ *   mannequin display settings;
  * - per object: its faces a u32 array of four a face, at least one level
  *   and a selected level among them, a matrix of 16; per level: at least
  *   one vertex, positions, colours and materials f32 arrays of three a
@@ -378,12 +382,63 @@ export function checkHeader(layout: Layout): void {
     }
   };
 
+  /**
+   * The scene's armature (SavedScene.armature): version 1, a pose state of version 1 with a
+   * figure preset name, an optional name up to MAX_NAME characters, optional units ('cm' or 'm'),
+   * symmetry and figured flags, and optional mannequin settings (hidden flag and surface values).
+   */
+  const checkArmature = (a: unknown): void => {
+    const bad = (what: string): never => {
+      throw damaged(`the scene has a bad armature (${what})`);
+    };
+    if (!isRec(a) || a.v !== 1) bad('a version this app does not read');
+    const r = a as Rec;
+    if (r.name !== undefined && (typeof r.name !== 'string' || r.name.length > MAX_NAME)) {
+      bad(`a name that is not text of up to ${MAX_NAME} characters`);
+    }
+    if (!isRec(r.state)) bad('no pose state');
+    const st = r.state as Rec;
+    if (st.v !== 1) bad('a pose version this app does not read');
+    if (typeof st.preset !== 'string' || st.preset.length < 1 || st.preset.length > 64) {
+      bad('no figure preset');
+    }
+    if (r.units !== undefined && r.units !== 'cm' && r.units !== 'm') {
+      bad('units this app does not read');
+    }
+    if (r.symmetry !== undefined && typeof r.symmetry !== 'boolean') {
+      bad('a symmetry flag that is neither on nor off');
+    }
+    if (r.figured !== undefined && typeof r.figured !== 'boolean') {
+      bad('a figured flag that is neither on nor off');
+    }
+    if (r.mannequin !== undefined) {
+      if (!isRec(r.mannequin)) bad('mannequin settings that are not an object');
+      const mq = r.mannequin as Rec;
+      if (mq.hidden !== undefined && typeof mq.hidden !== 'boolean') bad('a hidden flag that is neither on nor off');
+      if (mq.material !== undefined) {
+        if (!isRec(mq.material)) bad('a mannequin material that is not an object');
+        const mat = mq.material as Rec;
+        if (typeof mat.albedo !== 'string' || mat.albedo.length > 32) bad('a mannequin albedo that is not a colour');
+        if (typeof mat.roughness !== 'number' || !Number.isFinite(mat.roughness) || mat.roughness < 0 || mat.roughness > 1) {
+          bad('a mannequin roughness outside 0 to 1');
+        }
+        if (typeof mat.metalness !== 'number' || !Number.isFinite(mat.metalness) || mat.metalness < 0 || mat.metalness > 1) {
+          bad('a mannequin metalness outside 0 to 1');
+        }
+      }
+    }
+  };
+
   const scene = layout.scene;
   if (!isRec(scene)) throw damaged('it holds no scene');
   if (scene.v !== 3 && scene.v !== 4 && scene.v !== 5) throw damaged('a version this app does not read');
   const meshes = scene.meshes;
-  if (!Array.isArray(meshes) || meshes.length === 0) throw damaged('it has no objects');
-  if (typeof scene.active !== 'number' || !Number.isInteger(scene.active) || scene.active < 0 || scene.active >= meshes.length) {
+  if (!Array.isArray(meshes)) throw damaged('it has no objects');
+  if (
+    typeof scene.active !== 'number' ||
+    !Number.isInteger(scene.active) ||
+    (meshes.length > 0 ? scene.active < 0 || scene.active >= meshes.length : scene.active !== 0)
+  ) {
     throw damaged('no object is selected');
   }
   meshes.forEach((m: unknown, i: number) => {
@@ -429,6 +484,7 @@ export function checkHeader(layout: Layout): void {
   });
   if (scene.units !== undefined && scene.units !== 'cm' && scene.units !== 'm') throw damaged('units this app does not read');
   if (scene.cameras !== undefined) checkCameras(scene.cameras);
+  if (scene.armature !== undefined) checkArmature(scene.armature);
   const materials = scene.materials;
   if (Array.isArray(materials)) {
     if (materials.length > MAX_MATERIALS) throw damaged(`more than ${MAX_MATERIALS} materials`);

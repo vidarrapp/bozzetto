@@ -1,7 +1,8 @@
-import { withNamedStore } from '../sculpt/bridge/ScenePersist';
+import { withNamedStore, type SavedArmature } from '../sculpt/bridge/ScenePersist';
 import type { LookState } from '../viewer/Viewer';
 import type { ArmatureState } from './Armature';
-import type { UnitsMarker } from '../viewer/units';
+import { onCentimetres } from './units';
+import { UNITS, type UnitsMarker } from '../viewer/units';
 
 /**
  * What an armature keeps between sessions: its state (preset, root, pose,
@@ -222,6 +223,35 @@ export async function armatureSafe(): Promise<boolean | null> {
   } catch {
     return null;
   }
+}
+
+/** Pack an armature record into the portable form a .bozz scene carries (always on centimetres). */
+export function toSavedArmature(file: ArmatureFile): SavedArmature {
+  const cm = onCentimetres(file);
+  return {
+    v: 1,
+    ...(cm.name ? { name: cm.name } : {}),
+    state: cm.state,
+    ...(cm.symmetry !== undefined ? { symmetry: cm.symmetry } : {}),
+    units: cm.units ?? UNITS,
+    ...(cm.figured ? { figured: true } : {}),
+    ...(cm.mannequin ? { mannequin: cm.mannequin } : {}),
+  };
+}
+
+/** Unpack a scene's stored armature into the record Armature mode loads. */
+export function fromSavedArmature(saved: SavedArmature, savedAt = Date.now()): ArmatureFile {
+  return {
+    kind: 'bozzetto-armature',
+    v: 1,
+    name: saved.name || 'Armature',
+    state: saved.state,
+    savedAt,
+    ...(saved.symmetry !== undefined ? { symmetry: saved.symmetry } : {}),
+    ...(saved.units ? { units: saved.units } : {}),
+    ...(saved.figured ? { figured: true } : {}),
+    ...(saved.mannequin ? { mannequin: saved.mannequin } : {}),
+  };
 }
 
 /** A project of the library was renamed: the kept armature, if it is that project's, takes the new name. */
