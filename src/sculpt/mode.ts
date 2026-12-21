@@ -1959,6 +1959,11 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
       // A new or opened scene is not the old one's: its armature goes unless it is the same project's.
       if (!sameProject) void dropArmature();
     },
+    clearAutosave: async () => {
+      persist.clearFiled();
+      await persist.idle();
+      await clearSavedScene();
+    },
     cleanPoint: () => session.getStateManager().getCurrentState(),
     onSceneClean: markSceneClean,
     // The old scene's view would leave the new sphere off screen or tiny.
@@ -1989,6 +1994,7 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
       // The pictures are kept under the project's id too, so reopening it here brings them back.
       referenceBoard.bindProject(link?.id ?? null);
       referencePanel.setLinked(() => !!link);
+      refreshReadout();
     },
     references: () => toFileReferences(referenceBoard),
     adoptReferences: (refs) => {
@@ -2000,9 +2006,15 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
       }
     },
     onUnsentChange: () => persist.markDirty(false),
-    onNameChange: () => persist.markDirty(false),
+    onNameChange: () => {
+      persist.markDirty(false);
+      refreshReadout();
+    },
     syncPoint: () => persist.editCount(),
-    onSynced: (at) => persist.markSynced(at),
+    onSynced: (at) => {
+      persist.markSynced(at);
+      refreshReadout();
+    },
     onFiled: (at) => persist.markFiled(at),
   });
   strip.onRename = (name) => fileActions.rename(name);
@@ -2015,6 +2027,10 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
   // the old one must not stand in it (and so be saved with it, or drawn in it). The same project opened
   // again keeps its own. Cleared before the page's own load of it (below) can find it.
   if ((openedExplicitly || objMesh) && !reopened) await clearArmature();
+  // An opened scene replaces the autosave slot: clear the old record, status and snapshot now
+  // (before the grace period writes the new scene into it), so the old scene's record, status or
+  // thumbnail never outlives the switch.
+  if (openedExplicitly) await clearSavedScene();
   // What this device kept for the scene that opened: the autosave's pictures on a reload, a
   // library project's by its id (none when they were added on another device), nothing for a
   // template, an OBJ or anything else that opened as a new scene.
@@ -2592,8 +2608,7 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
   document.addEventListener('visibilitychange', onLookHide);
   window.addEventListener('pagehide', onLookHide);
 
-  // Autosave from here on; if a session was restored, say so and offer a
-  // way back to a clean sphere.
+  // Autosave from here on.
   const persist = new ScenePersist(session);
   // Autosave giving up must be visible: it used to disable itself on the
   // first storage hiccup with only a console line, and sculpting carried on

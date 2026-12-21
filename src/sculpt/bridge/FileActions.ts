@@ -55,6 +55,11 @@ export interface FileActionHooks {
    * the old one goes with it, unless `sameProject` (the one opened is the project already on screen).
    */
   onSceneReplaced?(sameProject: boolean): void;
+  /**
+   * Clear the autosave slot (record, status and snapshot) after any in-flight write of the old
+   * scene lands, so the next autosave writes the newly opened scene into a clean slot.
+   */
+  clearAutosave?(): Promise<void>;
   /** The scene as it stands, as a token onSceneClean can be handed later. */
   cleanPoint(): unknown;
   /**
@@ -341,6 +346,7 @@ export class FileActions {
     this.hooks.adoptReferences?.(scene.references);
     this.generation++;
     this.hooks.onSceneReplaced?.(!!link && link.id === this.linked?.id && link.scope === this.linked?.scope);
+    await this.hooks.clearAutosave?.();
     this.setLink(link);
     this.setUnsent(null);
     // A project is named by itself; a file has no name of its own to keep.

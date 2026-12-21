@@ -1033,6 +1033,11 @@ export class ScenePersist {
     this.syncedAt = -1;
   }
 
+  /** Forget any earlier file-save mark when another scene replaces this one. */
+  clearFiled(): void {
+    this.filedAt = -1;
+  }
+
   /**
    * The boot scene is its project's as saved (a synced autosave, an opened
    * project): taken without a write, as the record already says so or the
