@@ -37,8 +37,12 @@ export interface Risk {
 export async function workAtRisk(keepsArmature = false): Promise<Risk> {
   const store = await import('../sculpt/bridge/ScenePersist');
   const kept = await import('../armature/persist');
-  const scene = (await store.hasSavedScene().catch(() => false)) && !(await sceneSafe(store).catch(() => false));
-  const armature = !keepsArmature && (await kept.armatureSafe().catch(() => null)) === false;
+  const hasScene = await store.hasSavedScene().catch(() => false);
+  const safeScene = hasScene && (await sceneSafe(store).catch(() => false));
+  const scene = hasScene && !safeScene;
+  // When the scene carrying the armature is saved as it stands (safeScene), its armature
+  // was saved inside the .bozz scene too and is not at risk.
+  const armature = !keepsArmature && !safeScene && (await kept.armatureSafe().catch(() => null)) === false;
   return { scene, armature };
 }
 

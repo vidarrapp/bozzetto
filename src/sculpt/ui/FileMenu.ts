@@ -82,8 +82,9 @@ export class FileMenu {
    * to the library instead of a second item that only downloads.
    */
   items(): MenuItem[] {
-    // An empty scene (the last object deleted) has nothing to save or export.
+    // An empty scene (no objects and no armature) has nothing to save; OBJ export needs sculpt objects.
     const full = (): boolean => !this.actions.isEmpty();
+    const hasMeshes = (): boolean => this.actions.hasMeshes();
     return fileMenuItems({
       start: [
         {
@@ -150,7 +151,7 @@ export class FileMenu {
           // the triangles of every object as before (owner decision). The
           // hint says which, before the click.
           label: 'Export OBJ',
-          enabled: full,
+          enabled: hasMeshes,
           hint: () => this.exportHint(),
           action: () => {
             const out = this.actions.exportObj(stampName('obj'));
@@ -254,6 +255,7 @@ export class FileMenu {
 
   private exportHint(): string {
     if (this.actions.isEmpty()) return 'The scene is empty';
+    if (!this.actions.hasMeshes()) return 'No objects to export: remesh the armature to a figure first';
     const status = this.actions.originalStatus();
     if (status === 'valid') return `Level 0 of "${this.actions.activeName()}", numbered as the imported file`;
     if (status === 'stale') return 'Every object as triangles: the topology has changed since the import';

@@ -1,5 +1,5 @@
 import type { OriginalNumbering, SculptSession } from './SculptSession';
-import type { SavedScene, SceneLink } from './ScenePersist';
+import type { SavedArmature, SavedScene, SceneLink } from './ScenePersist';
 import type { FileReferences } from '../../reference/board';
 import type { LookState } from '../../viewer/Viewer';
 import { packScene, sceneToOBJ, unpackScene } from './SceneFile';
@@ -45,16 +45,18 @@ export interface FileActionHooks {
    * autosave, or edits since the last save or open.
    */
   hasWork(): boolean;
+  /** Whether the scene currently holds an armature (so a 0-mesh scene with one is not empty). */
+  hasArmature?(): boolean;
   /**
    * The scene's armature has changes that exist nowhere else (no Save to library has it as it
    * stands). A scene made or opened in place replaces it, so it counts with the work to lose.
    */
   armatureAtRisk?(): boolean;
   /**
-   * A new scene or an opened file or project replaced the scene: the armature the device kept for
-   * the old one goes with it, unless `sameProject` (the one opened is the project already on screen).
+   * A new scene or an opened file or project replaced the scene: when the opened scene carries
+   * an armature it is restored; otherwise the old scene's armature goes, unless `sameProject`.
    */
-  onSceneReplaced?(sameProject: boolean): void;
+  onSceneReplaced?(sameProject: boolean, armature?: SavedArmature, savedAt?: number): void | Promise<void>;
   /**
    * Clear the autosave slot (record, status and snapshot) after any in-flight write of the old
    * scene lands, so the next autosave writes the newly opened scene into a clean slot.
@@ -267,7 +269,7 @@ export class FileActions {
     this.session.newScene(opts);
     this.generation++;
     // The armature of the scene before goes with it, without waiting for the autosave's record to be cleared.
-    this.hooks.onSceneReplaced?.(false);
+    await this.hooks.onSceneReplaced?.(false);
     // A new scene is nobody's project: saving it must not overwrite one.
     // Nor is the old one's unsent copy its own; that stays on the shelf.
     this.setLink(null);
@@ -279,15 +281,21 @@ export class FileActions {
     this.hooks.adoptReferences?.(undefined);
   }
 
-  /** Whether the scene has no objects (the last one deleted): nothing to save. */
+  /** Whether the scene has neither objects nor an armature: nothing to save. */
   isEmpty(): boolean {
-    return this.session.getMeshes().length === 0;
+    return this.session.getMeshes().length === 0 && !(this.hooks.hasArmature?.() ?? false);
   }
 
-  /** The live scene as a record: objects, look, materials, settings. */
+  /** Whether the scene has at least one sculpt mesh (what OBJ export needs). */
+  hasMeshes(): boolean {
+    return this.session.getMeshes().length > 0;
+  }
+
+  /** The live scene as a record: objects, armature, look, materials, settings. */
   serialize(): SavedScene {
+    if (this.isEmpty()) throw new Error(EMPTY_SCENE);
     const scene = this.session.serializeScene();
-    if (!scene) throw new Error(this.isEmpty() ? EMPTY_SCENE : 'Nothing to save');
+    if (!scene) throw new Error('Nothing to save');
     // The look travels with the file: reopening it puts the work back
     // under the lighting, material and camera it was saved in.
     if (this.hooks.look) scene.look = this.hooks.look.get();
@@ -345,7 +353,11 @@ export class FileActions {
     this.hooks.adopt(scene);
     this.hooks.adoptReferences?.(scene.references);
     this.generation++;
-    this.hooks.onSceneReplaced?.(!!link && link.id === this.linked?.id && link.scope === this.linked?.scope);
+    await this.hooks.onSceneReplaced?.(
+      !!link && link.id === this.linked?.id && link.scope === this.linked?.scope,
+      scene.armature,
+      scene.savedAt,
+    );
     await this.hooks.clearAutosave?.();
     this.setLink(link);
     this.setUnsent(null);

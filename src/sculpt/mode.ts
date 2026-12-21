@@ -1,7 +1,7 @@
 import { Box3, Color as ThreeColor, Euler, Matrix4, Quaternion, Raycaster, Sphere, Vector2, Vector3 } from 'three';
 import { mat4 } from 'gl-matrix';
 import { CM_PER_M, formatLength, LEGACY_ARMATURE_SCALE, UNITS, type UnitsMarker } from '../viewer/units';
-import { clearArmature, markFigured } from '../armature/persist';
+import { clearArmature, fromSavedArmature, handArmature, markFigured, saveArmature, toSavedArmature } from '../armature/persist';
 import { replaceText, workAtRisk } from '../ui/workAtRisk';
 import { lookTimes } from '../viewer/lookUnits';
 import { armatureWorkspace, type ArmatureSlot } from '../armature/workspace';
@@ -373,9 +373,10 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
     }
   }
   // A new scene is empty (the Scene panel's Create choices are where it starts). The display
-  // binds to an object while it is built, so one stands until the mount is up (dropBootSphere);
-  // `?start=sphere` keeps it, as the tests ask for.
-  const bootEmpty = !session.getMesh() && query.get('start') !== 'sphere';
+  // binds to an object while it is built, so one stands until the mount is up; a restored
+  // 0-mesh scene also uses one briefly, then drops only the temporary sphere without clearing
+  // its cameras, guide, measures or units. `?start=sphere` keeps it for a fresh scene.
+  const bootEmpty = !session.getMesh() && (!!saved || query.get('start') !== 'sphere');
   if (!session.getMesh()) session.addSphere();
   const multimesh = session.getMesh()!;
   // The boot scene is the floor of history: its add-states must not be
@@ -1899,11 +1900,26 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
   // a template is the template as it is: nothing to lose yet.
   let sceneOnDisk = !saved || !!opened?.from;
   let cleanState: unknown = session.getStateManager().getCurrentState();
-  const markSceneClean = (at: unknown = session.getStateManager().getCurrentState()): void => {
+  let armatureEditSeq = 0;
+  let armatureCleanSeq = 0;
+  let sceneSavedArmature = !saved || !!opened?.from || bootSynced || saved?.filed === true;
+  const cleanPoint = (): { state: unknown; arm: number } => ({
+    state: session.getStateManager().getCurrentState(),
+    arm: armatureEditSeq,
+  });
+  const markSceneClean = (at: unknown = cleanPoint()): void => {
     sceneOnDisk = true;
-    cleanState = at;
+    if (at && typeof at === 'object' && 'state' in at && 'arm' in at) {
+      cleanState = (at as { state: unknown }).state;
+      armatureCleanSeq = (at as { arm: number }).arm;
+    } else {
+      cleanState = at;
+      armatureCleanSeq = armatureEditSeq;
+    }
+    sceneSavedArmature = true;
   };
   const hasWork = (): boolean => !sceneOnDisk || session.getStateManager().getCurrentState() !== cleanState;
+  const hasSceneArmature = (): boolean => !!armatureSlot?.record();
   // The reference pictures: on this device only, never part of the scene that
   // is saved to the library or published (reference/board.ts).
   const referenceBoard = studio.reference.board;
@@ -1945,6 +1961,8 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
     decorate: (scene) => {
       library.saveInto(scene);
       scene.settings = collectSettings();
+      const arm = armatureSlot?.record();
+      if (arm) scene.armature = toSavedArmature(arm);
     },
     prepare: () => library.beginRestore(),
     abandon: () => library.endRestore(),
@@ -1954,17 +1972,29 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
       session.render();
     },
     hasWork,
-    armatureAtRisk: () => !!armatureSlot?.atRisk(),
-    onSceneReplaced: (sameProject) => {
-      // A new or opened scene is not the old one's: its armature goes unless it is the same project's.
-      if (!sameProject) void dropArmature();
+    hasArmature: hasSceneArmature,
+    armatureAtRisk: () => {
+      if (!armatureSlot?.atRisk()) return false;
+      return !sceneSavedArmature || armatureEditSeq !== armatureCleanSeq;
+    },
+    onSceneReplaced: async (sameProject, armature, savedAt) => {
+      // A scene carrying its own armature restores it; otherwise the old scene's armature goes
+      // unless it is the same project reopened.
+      if (armature) {
+        await armatureSlot?.restore(fromSavedArmature(armature, savedAt));
+        scenePanel?.refresh();
+        modelPanel?.refreshFigure();
+        studio.material.refreshSurface();
+      } else if (!sameProject) {
+        await dropArmature();
+      }
     },
     clearAutosave: async () => {
       persist.clearFiled();
       await persist.idle();
       await clearSavedScene();
     },
-    cleanPoint: () => session.getStateManager().getCurrentState(),
+    cleanPoint,
     onSceneClean: markSceneClean,
     // The old scene's view would leave the new sphere off screen or tiny.
     onNewScene: async () => {
@@ -2022,11 +2052,15 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
   // the autosave's, or today's study.
   fileActions.adoptName(openedName ?? bootLink?.title ?? saved?.name ?? (saved?.savedAt ? defaultSceneName(new Date(saved.savedAt)) : await newSceneName()));
   fileActions.adoptLink(bootLink);
-  // The armature the device keeps is the scene in progress's. A scene opened on purpose - a template's
-  // copy, another project, a device copy, an imported model - is another scene, and starts with none:
-  // the old one must not stand in it (and so be saved with it, or drawn in it). The same project opened
-  // again keeps its own. Cleared before the page's own load of it (below) can find it.
-  if ((openedExplicitly || objMesh) && !reopened) await clearArmature();
+  // The armature lives inside the .bozz scene: if the opened scene carries one, keep it for the
+  // preload below; otherwise a scene opened on purpose (template, another project, device copy,
+  // imported model) starts with none so an old armature never carries across scenes.
+  const bootArmature = saved?.armature ? fromSavedArmature(saved.armature, saved.savedAt) : null;
+  if (bootArmature) {
+    if (mayStore()) await saveArmature(bootArmature);
+  } else if ((openedExplicitly || objMesh) && !reopened) {
+    await clearArmature();
+  }
   // An opened scene replaces the autosave slot: clear the old record, status and snapshot now
   // (before the grace period writes the new scene into it), so the old scene's record, status or
   // thumbnail never outlives the switch.
@@ -2610,6 +2644,7 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
 
   // Autosave from here on.
   const persist = new ScenePersist(session);
+  persist.hasArmature = hasSceneArmature;
   // Autosave giving up must be visible: it used to disable itself on the
   // first storage hiccup with only a console line, and sculpting carried on
   // for hours saving nothing into a scene the user believed was safe. Said
@@ -2757,9 +2792,9 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
   const snapshot = async (): Promise<void> => {
     try {
       const meshes = session.getMeshes();
-      // An empty scene is not autosaved (ScenePersist.flush): the card keeps
+      // A truly empty scene is not autosaved (ScenePersist.flush): the card keeps
       // the picture of the scene the record still holds.
-      if (!meshes.length) return;
+      if (!meshes.length && !hasSceneArmature()) return;
       await saveSculptSnapshot({
         thumb: await viewer.captureThumbnail(),
         savedAt: Date.now(),
@@ -2888,6 +2923,11 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
       scenePanel?.refresh();
       studio.material.refreshSurface();
     },
+    edited: () => {
+      armatureEditSeq++;
+      persist.markDirty();
+      refreshReadout();
+    },
     figureMade,
     figure: figureSettings,
     proportionGuide: { get: () => session.guide.on, toggle: () => session.guide.setOn(!session.guide.on) },
@@ -2957,6 +2997,7 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
       studio.material.refreshSurface();
     },
   });
+  if (bootArmature) armatureSlot.seed(bootArmature);
   /** The mannequin stands in the scene: Armature is loaded and no figure has been made from it. */
   const mannequinStands = (): boolean => !!armatureSlot?.present() && !figureMade();
   // The proportion guide stands beside the active object, or the mannequin: in Armature, with its row selected,
@@ -3169,10 +3210,16 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
   refreshReadout = () => studio.repaint();
   stage!.onChange = paintPath;
   studio.start('sculpt');
-  // The empty scene: the sphere that stood for the display is gone, and the Scene panel is open on Create.
+  // The empty scene: the sphere that stood for the display is gone. For a restored 0-mesh scene
+  // (e.g. an armature-only scene) keep its cameras, guide, measures and units; for a fresh empty
+  // scene reset everything and open the Scene panel on Create.
   if (bootEmpty) {
-    session.newScene();
-    scenePanel?.setCollapsed(false);
+    if (saved) {
+      session.clearMeshes();
+    } else {
+      session.newScene();
+      scenePanel?.setCollapsed(false);
+    }
   }
   // /?sculpt=1&paint=1 reopens in Paint, as the address Paint keeps while it is up.
   if (new URLSearchParams(window.location.search).get('paint') === '1') studio.go('paint');
@@ -3182,13 +3229,14 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
   // /?armature=1 opens the page on Armature: the code is fetched now and the page waits for it, so
   // the first frame the person sees is Armature's.
   if (armatureAddress) {
+    if (bootArmature) handArmature(bootArmature);
     studio.go('armature');
     await armatureSlot.ready();
   } else {
     // A scene that has an armature shows its mannequin from the start: loaded once the first frame
     // is on screen, so the sculpt appears as fast as it does without one.
     const slot = armatureSlot;
-    requestAnimationFrame(() => window.setTimeout(() => void slot.preload().catch(() => {}), 0));
+    requestAnimationFrame(() => window.setTimeout(() => void slot.preload(bootArmature).catch(() => {}), 0));
   }
 
   return () => {
