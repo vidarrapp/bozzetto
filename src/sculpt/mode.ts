@@ -435,13 +435,22 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
   let armatureSelected = false;
   /** Whether a figure stood in the scene when the mannequin was last shown or hidden for it. */
   let figureWas = false;
+  /** What the armature's kept record was last told of that; null before it was, and once the armature has gone. */
+  let figureMarked: boolean | null = null;
+  /** Tell it, once a change: this is asked every frame, and a write a frame would keep every save of the scene waiting. */
+  const markFigure = (on: boolean): void => {
+    if (figureMarked === on) return;
+    figureMarked = on;
+    void markFigured(on);
+  };
   /** The mannequin goes or comes back when a figure stands in the scene or does not (a remesh, its undo, its redo). */
   const syncFigure = (): void => {
     if (armatureSlot?.present() && figureMade() !== figureWas) {
       figureWas = !figureWas;
       armatureSlot.figureChanged();
     }
-    if (armatureSlot?.present()) void markFigured(figureMade());
+    if (armatureSlot?.present()) markFigure(figureMade());
+    else figureMarked = null;
   };
   /** The marks that a figure was made from the armature, forgotten with the armature. */
   const forgetFigure = (): void => {
@@ -2918,7 +2927,7 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
     persist.markDirty();
     figureWas = true;
     armatureSlot?.figureChanged();
-    void markFigured(true);
+    markFigure(true);
     const ms = performance.now() - t0;
     perfLog.record('figure remesh', ms, `resolution ${Math.round(resolution)}`);
     status.done(`Figure made (${(ms / 1000).toFixed(1)} s)`);
@@ -3009,6 +3018,7 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
     host: armatureHost,
     hold: (on) => holdForArmature(on),
     figured: (on) => {
+      figureMarked = null; // another record
       figureKept = on;
       figureWas = on;
     },
@@ -3098,7 +3108,7 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
       if (figureKept || figureMesh) {
         figureKept = false;
         figureMesh = null;
-        void markFigured(false);
+        markFigure(false);
       }
       studio.go('armature');
       await slot.ready();
