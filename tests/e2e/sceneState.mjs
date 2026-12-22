@@ -21,13 +21,13 @@ import { openSculpt, SELECT_ALL } from './lib.mjs';
 import { chooseFile, fakeProjects, savedToast } from './smoke.mjs';
 
 const KEYS = { Armature: 'Shift+1', Sculpt: 'Shift+2' };
-const show = (o) => JSON.stringify(o);
+export const show = (o) => JSON.stringify(o);
 
 const waitHere = (page, name) =>
   page.waitForFunction((n) => document.querySelector('.bz-ws__step[aria-current="step"]')?.textContent === n, name, { timeout: 20_000 });
 const armatureUp = (page) =>
   page.waitForFunction(() => !!window.__armature && !window.__armature.isSuspended() && !document.querySelector('.sculpt-toast[data-state="running"]'), null, { timeout: 60_000 });
-async function goKey(page, name) {
+export async function goKey(page, name) {
   await page.keyboard.press(KEYS[name]);
   await waitHere(page, name);
   if (name === 'Armature') await armatureUp(page);
@@ -35,7 +35,7 @@ async function goKey(page, name) {
 }
 
 /** One record of the device's store, without its bytes: what a check reads of it. */
-const read = (page, store, key) =>
+export const read = (page, store, key) =>
   page.evaluate(
     ([s, k]) =>
       new Promise((ok) => {
@@ -57,7 +57,7 @@ const read = (page, store, key) =>
       }),
     [store, key],
   );
-const armatureRec = async (page) => {
+export const armatureRec = async (page) => {
   const r = await read(page, 'scene', 'currentArmature');
   return r ? { name: r.name, project: r.project ?? null, synced: r.synced === true, posed: Object.keys(r.state?.pose ?? {}).length } : null;
 };
@@ -69,9 +69,9 @@ const armatureGone = async (page) => {
   }
   return false;
 };
-const status = (page) => read(page, 'scene', 'currentStatus');
+export const status = (page) => read(page, 'scene', 'currentStatus');
 /** Write fields into the kept armature record (a library project it is, say) from a page that does not hold it. */
-const patchArmature = (page, patch) =>
+export const patchArmature = (page, patch) =>
   page.evaluate(
     (p) =>
       new Promise((ok, fail) => {
@@ -97,7 +97,7 @@ const patchArmature = (page, patch) =>
   );
 
 /** File > Save to library, once the sign-in probe has said who is here (the item is not there before). */
-async function saveToLibrary(page) {
+export async function saveToLibrary(page) {
   for (let i = 0; i < 60; i++) {
     try {
       await chooseFile(page, 'Save to library');
@@ -114,12 +114,12 @@ const scene = (page) =>
     const s = window.__sculpt;
     return { objects: s.session.getMeshes().length, name: s.fileActions.sceneName, link: s.fileActions.link?.id ?? null, search: location.search };
   });
-const hasRow = (page) => page.evaluate(() => !!document.querySelector('.panel--scene [data-role="armature-row"]'));
+export const hasRow = (page) => page.evaluate(() => !!document.querySelector('.panel--scene [data-role="armature-row"]'));
 const asking = (page) => page.evaluate(() => document.querySelector('.bz-ask .bz-ask__card')?.textContent ?? null).catch(() => null);
-const setPanel = (page, id, open) => page.evaluate(([i, o]) => window.dispatchEvent(new CustomEvent('bozzetto:panel-set', { detail: { id: i, open: o } })), [id, open]);
+export const setPanel = (page, id, open) => page.evaluate(([i, o]) => window.dispatchEvent(new CustomEvent('bozzetto:panel-set', { detail: { id: i, open: o } })), [id, open]);
 
 /** The gallery once it has drawn: every card it has, as the page shows them. */
-async function gallery(page, base, last) {
+export async function gallery(page, base, last) {
   await page.goto(`${base}/`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('#landing-grid .card--new', { timeout: 30_000 });
   await page.waitForSelector(last, { timeout: 30_000 });
@@ -139,7 +139,7 @@ const cards = (page) =>
 const titled = (list, title) => list.filter((c) => c.title === title);
 
 /** A click on a card's picture; the question it asks, if any, is read and answered (`answer`: true to go on). */
-async function openCard(page, selector, answer) {
+export async function openCard(page, selector, answer) {
   await page.click(selector);
   let words = null;
   for (let i = 0; i < 12 && !words; i++) {
@@ -150,7 +150,7 @@ async function openCard(page, selector, answer) {
   if (words) await page.click(answer ? '.bz-ask-yes' : '.bz-ask-cancel');
   return words;
 }
-const sculptUp = async (page) => {
+export const sculptUp = async (page) => {
   await page.waitForFunction(() => !!window.__sculpt, null, { timeout: 90_000 });
   await page.waitForTimeout(400);
 };
