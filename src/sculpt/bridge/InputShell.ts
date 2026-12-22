@@ -987,9 +987,12 @@ export class InputShell {
     const out: Record<string, unknown> = {};
     const tool = def.engine === null ? undefined : (this.session.getSculptManager().getTool(def.engine) as unknown as EngineTool | undefined);
     if (!tool) return out;
+    // A stroke turned over (Alt, the Carve button) turns the brush only while it lasts: that is not how it is set.
+    const over = this.negativeOverride;
+    const turned = over && over.tool === this.session.getSculptManager().getTool(def.engine as number) ? over : null;
     for (const spec of def.settings) {
       if (!spec.saved) continue;
-      const v = readOwn(tool, spec);
+      const v = spec.prop === '_negative' && turned ? turned.prev : readOwn(tool, spec);
       // The Rake's preset is null once a row has been edited: nothing to keep then.
       if (v !== null && v !== undefined) out[spec.key] = v;
     }
@@ -2607,6 +2610,12 @@ export class InputShell {
     if (document.body.classList.contains('has-modal')) return;
     // A tool lifted off the tool bar (the dock's drag) owns the keys: Esc puts it back, the digits wait.
     if (toolBars.lifted) return;
+    // Keep the browser from opening its menu bar on the modifier that turns a stroke over, wherever a
+    // press on a panel left the focus: Alt by itself means nothing to a field or a slider.
+    if (e.key === 'Alt') {
+      e.preventDefault();
+      return;
+    }
     // Save is the one key that also works from a text field: the browser's own answer to it is to save the page.
     if (isTextEntryTarget(e)) {
       if (keymap.actionFor(e, 'sculpt')?.id === 'file.save') {
@@ -2646,12 +2655,6 @@ export class InputShell {
     // Esc lets go of an armed Move light.
     if (this.lightArmed && e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('.bz-menuname.is-open')) {
       this.armLight(false);
-      e.preventDefault();
-      return;
-    }
-
-    // Keep Firefox from opening the menu bar on the negative modifier.
-    if (e.key === 'Alt') {
       e.preventDefault();
       return;
     }

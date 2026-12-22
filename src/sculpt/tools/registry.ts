@@ -189,7 +189,7 @@ const brushRows = (cm: boolean): SettingSpec[] => [...sizeRows(), ...strengthRow
 
 /**
  * Which way a brush that adds or takes away goes by itself: off it adds, on it carves. The brush's
- * own setting, saved with the scene; Alt, the Carve button and its key turn whichever it is over.
+ * own setting, saved with the scene; Alt and the Carve button turn whichever it is over.
  */
 const carves = (on: boolean): SettingSpec => own('carve', 'Carve (negative)', 'toggle', { prop: '_negative', default: on, block: 'brush', data: { setting: 'carve' } });
 
