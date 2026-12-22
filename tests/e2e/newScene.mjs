@@ -311,11 +311,14 @@ export const suites = {
     t.ok(await page.evaluate(() => Object.keys(window.__armature.armature.serialize().pose).length === 0), 'Replace changes the mannequin, in its rest pose');
 
     // --- the start option and an old scene -----------------------------------------------------------------
-    await page.evaluate(() => {
-      try {
-        indexedDB.databases?.().then((dbs) => dbs.forEach((d) => indexedDB.deleteDatabase(d.name)));
-      } catch {
-        // none
+    // From a page without the app: leaving it, the app keeps its scene, which since 2026-12-21 may be an armature alone.
+    await page.goto(`${base}/manifest.webmanifest`);
+    await page.evaluate(async () => {
+      for (const d of await indexedDB.databases()) {
+        await new Promise((ok) => {
+          const r = indexedDB.deleteDatabase(d.name);
+          r.onsuccess = r.onerror = ok;
+        });
       }
     });
     await openSculpt(page, base);
