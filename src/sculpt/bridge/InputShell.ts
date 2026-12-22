@@ -2842,15 +2842,6 @@ export class InputShell {
       case 'brush.symmetry':
         s.toggleSymmetry();
         return this.claim(e);
-      case 'brush.carve':
-        // The Carve button's long press, by key: on for every stroke until the key (or a tap) lets go.
-        // Not under a stroke, which keeps the direction it began with.
-        if (this.pointerId === -1) {
-          this.setNegativeArmed(false);
-          this.setNegativeBase(!this.negativeBase);
-          this.onNegativeChange?.();
-        }
-        return this.claim(e);
       case 'stage.light1':
       case 'stage.light2':
       case 'stage.light3':

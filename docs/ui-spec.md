@@ -1118,9 +1118,9 @@ Tool, with Material before it.
   (the same orange) until a tap. A stroke then goes as if the key were held when it began;
   Mask with Carve on unmasks. They let go of each other, a held key wins, nothing is saved.
   In Paint, Smooth is named Blur and shows with the Paint tool only; Mask stays; Carve is
-  away. In Stage and Armature none shows. N latches Carve and lets go of it, as its long
-  press and a tap do (owner request, 2026-12-22). Carve turns a stroke over: which way the brush
-  goes by itself is its own setting, Carve (negative) in the Tool panel, off for Clay and
+  away. In Stage and Armature none shows. Alt held (Option on a Mac) does the
+  same as Carve for as long as it is held; Carve has no key of its own (owner call, 2026-12-22).
+  Carve turns a stroke over: which way the brush goes by itself is its own setting, Carve (negative) in the Tool panel, off for Clay and
   Inflate and on for Crease, and saved with the scene. No box behind them; each is black or white
   from the brightness of the picture behind it.
 - Size and strength show only while the Tool panel is closed, and for a

@@ -22,13 +22,13 @@ import { toolById } from '../sculpt/tools/registry';
 export type KeyMode = 'sculpt' | 'view' | 'armature' | 'paint' | 'stage';
 
 /**
- * What the Paint workspace leaves out of Sculpt's keys: Calipers, the
- * transform gizmo and Carve (the tool bar's places answer there too, and pick what
+ * What the Paint workspace leaves out of Sculpt's keys: Calipers and the
+ * transform gizmo (the tool bar's places answer there too, and pick what
  * Paint's bar holds). Everything else in Sculpt's table answers there as it
  * does in Sculpt: undo, size and strength, symmetry, masks, the levels, the
  * scene and the view.
  */
-const PAINT_LEAVES_OUT = /^(tool\.(?!select$)|gizmo\.|brush\.carve$)/;
+const PAINT_LEAVES_OUT = /^(tool\.(?!select$)|gizmo\.)/;
 
 export interface ActionDef {
   id: string;
@@ -73,7 +73,6 @@ export const ACTIONS: ActionDef[] = [
   // --- sculpt: sculpting ---
   { id: 'gesture.sculpt', label: 'Sculpt with the Pencil or the mouse (a finger orbits unless Preferences lets it sculpt)', group: 'Sculpting', mode: 'sculpt', chord: null, gesture: true, note: 'Drag on mesh' },
   { id: 'gesture.negative', label: 'Negative (carve, or add with a brush set to carve). The toolbar button: a tap turns the next stroke over, a long press every stroke until a tap', group: 'Sculpting', mode: 'sculpt', chord: null, gesture: true, note: `${ALT_KEY} + drag` },
-  { id: 'brush.carve', label: 'Negative on / off: every stroke turned over until pressed again', group: 'Sculpting', mode: 'sculpt', chord: 'n' },
   { id: 'gesture.smooth', label: 'Smooth', group: 'Sculpting', mode: 'sculpt', chord: null, gesture: true, note: 'Shift + drag' },
   { id: 'brush.size', label: 'Brush size (hold, then drag with the pen down)', group: 'Sculpting', mode: 'sculpt', chord: 'b', hold: true },
   { id: 'brush.strength', label: 'Brush strength (hold, then drag up/down with the pen down)', group: 'Sculpting', mode: 'sculpt', chord: 's', hold: true },
@@ -489,15 +488,6 @@ export class Keymap {
         if (!this.byId.has(id) || this.byId.get(id)?.sameKeyAs) continue;
         if (chord !== null && typeof chord !== 'string') continue;
         this.overrides.set(id, chord);
-      }
-      // A key given to an action here before another action came with it by default stays where the person put it.
-      for (const [id, chord] of [...this.overrides]) {
-        const mine = this.byId.get(id);
-        if (!chord || !mine) continue;
-        for (const other of ACTIONS) {
-          if (other.id === id || other.sameKeyAs || this.overrides.has(other.id) || other.chord !== chord || !this.sharesMode(mine, other)) continue;
-          this.overrides.set(other.id, null);
-        }
       }
     } catch {
       // A blocked or corrupt store: the defaults stand.

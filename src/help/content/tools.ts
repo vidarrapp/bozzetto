@@ -80,7 +80,7 @@ export const TOOLS: Topic[] = [
         ['Profile', 'The shape of the strip, with the presets Plateau, Soft, Flat and Round. **Plateau**, the default, keeps a flat-topped strip with a firm edge. **Soft** gives a rounded build that goes about half as high for the same Strength.'],
       ),
       p('**Strength** is a length in centimetres: about how much one stroke at full pressure builds. One stroke cannot build taller than about two thirds of the brush radius, so with a small brush a high Strength changes nothing past that point. Go over the place again, or use a bigger brush. Strength 0 does nothing.'),
-      p('Hold **Alt** (**Option** on a Mac) to carve instead of building, use the Carve button, or press **N** to carve until you press it again. **Carve (negative)** in the Tool panel makes it the brush\'s own way: strokes then carve by themselves, and Alt builds.'),
+      p('Hold **Alt** (**Option** on a Mac) to carve instead of building, or use the Carve button. **Carve (negative)** in the Tool panel makes it the brush\'s own way: strokes then carve by themselves, and Alt builds.'),
     ],
   },
   {
