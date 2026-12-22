@@ -22,6 +22,7 @@ import { suites as armatureScene } from './armatureScene.mjs';
 import { suites as newScene } from './newScene.mjs';
 import { suites as sceneState } from './sceneState.mjs';
 import { suites as savedWork } from './savedWork.mjs';
+import { suites as carve } from './carve.mjs';
 import { suites as matcapInScene } from './matcapInScene.mjs';
 import { suites as armatureHandles } from './armatureHandles.mjs';
 import { suites as armatureHipFrame } from './armatureHipFrame.mjs';
@@ -109,6 +110,7 @@ const suites = {
   ...newScene,
   ...sceneState,
   ...savedWork,
+  ...carve,
   ...matcapInScene,
   ...armatureHandles,
   ...armatureHipFrame,

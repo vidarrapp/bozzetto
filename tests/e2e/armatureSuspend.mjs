@@ -21,7 +21,7 @@
 // owns on the page is its own tab and scene things; the viewer "as it was" is Sculpt's working view,
 // and what Armature asks of it on top is the fixed floor, the ground shown and the pose probe.
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { openArmature } from './lib.mjs';
+import { openArmature, withDetails } from './lib.mjs';
 
 const SHOTS = '/tmp/claude-0/-home-user-bozzetto/6fb1e4da-2bbc-5c1e-9aed-93e15a9835c4/scratchpad/app/armature-suspend';
 
@@ -172,6 +172,7 @@ const drag = async (page, from, to) => {
 };
 
 async function armatureSuspend(page, base, t) {
+  await withDetails(page);
   mkdirSync(SHOTS, { recursive: true });
   await page.setViewportSize({ width: 1180, height: 820 });
   const requests = [];

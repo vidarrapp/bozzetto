@@ -3,8 +3,9 @@
 // View > Details switch. The strip keeps only the scene's name and its state.
 //
 // detailsOverlay:
-// - on by default; View > Details (and its key) hides and shows it; the
-//   choice is remembered after a reload;
+// - hidden until it is asked for (carve.mjs, detailsDefault), so every suite here
+//   begins with it switched on, as the device keeps it; View > Details (and its key)
+//   hides and shows it; the choice is remembered after a reload;
 // - for a fresh sphere: name, Tris, Verts, Level, Size in cm; text only (no
 //   box, no background), Familjen Grotesk for names and Martian Mono for
 //   numbers, 11 to 13px; it takes no input;
@@ -17,7 +18,7 @@
 //   at 1180 wide (a phone is not a target; it only must not throw);
 // - Armature: name, height, Tris, the selected joint, symmetry;
 // - the strip shows only the name and state in Sculpt and in Armature.
-import { openArmature, openSculpt } from './lib.mjs';
+import { openArmature, openSculpt, withDetails } from './lib.mjs';
 import { devices, line, meshSum, openForInput, settle } from './smoke.mjs';
 
 const fact = (page, id) =>
@@ -109,9 +110,10 @@ async function clearOfEverything(page, t, label) {
 
 export const suites = {
   async detailsOverlay(page, base, t) {
+    await withDetails(page);
     await page.setViewportSize({ width: 1180, height: 820 });
     await openSculpt(page, base);
-    t.ok(await seen(page), 'the details overlay is on by default');
+    t.ok(await seen(page), 'the details overlay is up');
     const f = await page.evaluate(() => {
       const { session } = window.__sculpt;
       const mesh = session.getMesh();
@@ -187,6 +189,7 @@ export const suites = {
   },
 
   async detailsRemembered(page, base, t) {
+    await withDetails(page);
     await page.setViewportSize({ width: 1180, height: 820 });
     await openSculpt(page, base);
     await page.evaluate(() => document.activeElement?.blur?.());
@@ -203,6 +206,7 @@ export const suites = {
   },
 
   async detailsFollows(page, base, t) {
+    await withDetails(page);
     await page.setViewportSize({ width: 1180, height: 820 });
     await openSculpt(page, base);
     const before = { tris: await fact(page, 'tris'), verts: await fact(page, 'verts'), level: await fact(page, 'level') };
@@ -314,6 +318,7 @@ export const suites = {
   },
 
   async detailsTab(page, base, t) {
+    await withDetails(page);
     await page.setViewportSize({ width: 1180, height: 820 });
     await openSculpt(page, base);
     await page.evaluate(() => document.activeElement?.blur?.());
@@ -328,6 +333,7 @@ export const suites = {
   },
 
   async detailsThrough(page, base, t) {
+    await withDetails(page);
     await page.setViewportSize({ width: 1180, height: 820 });
     await openForInput(page, base);
     // Zoom in until the sphere fills the view, so the overlay's text lies over the model.
@@ -364,6 +370,7 @@ export const suites = {
   },
 
   async detailsPlace(page, base, t) {
+    await withDetails(page);
     await page.setViewportSize({ width: 1180, height: 820 });
     await openSculpt(page, base);
     await page.waitForTimeout(300);
@@ -396,6 +403,7 @@ export const suites = {
   },
 
   async detailsArmature(page, base, t) {
+    await withDetails(page);
     await page.setViewportSize({ width: 1180, height: 820 });
     await openArmature(page, base);
     await page.waitForTimeout(800);
@@ -425,6 +433,7 @@ export const suites = {
   },
 
   async detailsStrip(page, base, t) {
+    await withDetails(page);
     await page.setViewportSize({ width: 1180, height: 820 });
     const strip = () =>
       page.evaluate(() => ({

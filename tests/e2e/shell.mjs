@@ -2,7 +2,7 @@
 // title strip with its four menus, its readout, Publish and the hide
 // button; the folder tabs and one open panel a side; the tool bar; and the
 // edge controls with the brush fields. Each gets (page, base, t).
-import { openArmature, openSculpt } from './lib.mjs';
+import { openArmature, openSculpt, withDetails } from './lib.mjs';
 
 /** Open a strip menu by its name and return its item labels (hotkeys and hints left out). */
 const openMenu = async (page, name) => {
@@ -50,6 +50,7 @@ const box = (page, sel) =>
 export const suites = {
   /** The strip: four menus in order, each with its items, the readout, Publish and the hide button. */
   async shellStrip(page, base, t) {
+    await withDetails(page);
     await openSculpt(page, base);
     const strip = await box(page, '.bz-strip');
     t.ok(strip.top === 0 && strip.left === 0 && Math.round(strip.width) === 1280 && strip.height === 24, `the strip is 24px tall and runs edge to edge (${JSON.stringify(strip)})`);

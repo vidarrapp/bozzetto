@@ -211,6 +211,21 @@ export async function openSculpt(page, base, query = '') {
   await page.waitForTimeout(250);
 }
 
+/** The details overlay switched on, as a device that has chosen it keeps it: it is hidden until then. Before the page is opened. */
+export function withDetails(page) {
+  return page.addInitScript(() => {
+    try {
+      const at = JSON.parse(localStorage.getItem('bozzetto-settings') ?? '{}');
+      // Once a page, so that a suite can switch it off and reload.
+      if (sessionStorage.getItem('e2e-details')) return;
+      sessionStorage.setItem('e2e-details', '1');
+      localStorage.setItem('bozzetto-settings', JSON.stringify({ ...at, details: 'on' }));
+    } catch {
+      /* no storage on this page */
+    }
+  });
+}
+
 /**
  * A tool bar button by the tool's word id ("bz.clay"): the by-name twin of
  * finding one by the digit on its badge, which follows the bar's order and

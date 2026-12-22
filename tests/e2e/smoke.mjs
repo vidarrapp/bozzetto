@@ -22,7 +22,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
-import { chromeChecks, openArmature, openSculpt, serve } from './lib.mjs';
+import { chromeChecks, openArmature, openSculpt, serve, withDetails } from './lib.mjs';
 import { armaturePanelSide } from './armatureProjects.mjs';
 
 const count = (page) => page.evaluate(() => window.__sculpt.session.getMeshes().length);
@@ -3944,6 +3944,7 @@ export const suites = {
   },
 
   async outliner(page, base, t) {
+    await withDetails(page);
     await openSculpt(page, base);
     // Three objects, the torus active as the last one added, and the Scene
     // panel open, where the rows are.
@@ -6968,6 +6969,7 @@ export const suites = {
   // detail, and redo deletes it again; the level slider and the triangle
   // count follow, and with one level left the button is disabled.
   async deleteLevel(page, base, t) {
+    await withDetails(page);
     page.on('dialog', (d) => void d.accept()); // a subdivision past the soft line asks first
     await openSculpt(page, base, '&q=low');
     await page.evaluate(() => window.__sculpt.modelPanel.setCollapsed(false));

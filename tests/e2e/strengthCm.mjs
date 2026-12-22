@@ -273,7 +273,7 @@ export const suites = {
     for (const [name, tool, key] of [
       ['Clay', CLAY, 'rise'],
       ['Inflate', INFLATE, 'rise'],
-      ['Crease', CREASE, 'rise'],
+      ['Crease', CREASE, 'cut'],
       ['Rake', RAKE, 'cut'],
     ]) {
       const got = [];
