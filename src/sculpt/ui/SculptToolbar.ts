@@ -152,7 +152,7 @@ export class SculptToolbar {
     // until a tap (see the class comment for why there is no hold).
     this.negativeBtn = toolButton(
       '',
-      'Carve (negative): tap to carve the next stroke, long-press to keep carving until a tap. Alt + drag does the opposite of the button',
+      'Carve (negative): tap to turn the next stroke over, long-press to keep it so until a tap. A brush that adds carves, and one set to carve adds. Alt + drag does the opposite of the button',
       'negative',
       'fi-ss-circle-half-stroke',
       'Negative',

@@ -55,8 +55,8 @@ export interface SettingsValues {
   toolKeys: OnOff;
   /**
    * The details overlay at the top left of the view in Sculpt and Armature
-   * (View > Details): the object's numbers as plain text. On by default, as
-   * the stats it replaced were always there.
+   * (View > Details): the object's numbers as plain text. Off by default
+   * (owner call, 2026-12-22): on an iPad or a phone it takes room from the model.
    */
   details: OnOff;
 }
@@ -80,7 +80,7 @@ const DEFAULTS: SettingsValues = {
   stallLog: 'off',
   inputLog: 'off',
   toolKeys: finePointer() ? 'on' : 'off',
-  details: 'on',
+  details: 'off',
 };
 
 const ON_OFF = ['on', 'off'] as const;

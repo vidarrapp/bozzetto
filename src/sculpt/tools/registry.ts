@@ -187,6 +187,12 @@ const own = (key: string, label: string, kind: 'range' | 'toggle' | 'select', re
 /** What most sculpting brushes have: size, strength, pressure on both, spacing. */
 const brushRows = (cm: boolean): SettingSpec[] => [...sizeRows(), ...strengthRows(cm), spacing()];
 
+/**
+ * Which way a brush that adds or takes away goes by itself: off it adds, on it carves. The brush's
+ * own setting, saved with the scene; Alt, the Carve button and its key turn whichever it is over.
+ */
+const carves = (on: boolean): SettingSpec => own('carve', 'Carve (negative)', 'toggle', { prop: '_negative', default: on, block: 'brush', data: { setting: 'carve' } });
+
 const SMOOTH_MODE_OPTIONS = [
   ['average', 'Average'],
   ['surface', 'Surface'],
@@ -218,6 +224,8 @@ export const TOOLS: readonly ToolDef[] = [
     help: 'tool-crease',
     shiftSmooths: true,
     settings: [
+      // A crease cuts: that is what it is for (owner request, 2026-12-22; it raised a ridge by default before).
+      carves(true),
       ...brushRows(true),
       curve('Profile', 'Crease profile'),
       own('pinch', 'Pinch', 'range', { prop: 'pinch', min: 0, max: 2.5, step: 0.1, limits: { min: 0 }, default: 0.625 }),
@@ -253,7 +261,7 @@ export const TOOLS: readonly ToolDef[] = [
     description: 'Builds up strips of clay',
     help: 'tool-clay',
     shiftSmooths: true,
-    settings: [...brushRows(true), curve('Profile', 'Clay profile')],
+    settings: [carves(false), ...brushRows(true), curve('Profile', 'Clay profile')],
   },
   {
     id: 'bz.inflate',
@@ -267,7 +275,7 @@ export const TOOLS: readonly ToolDef[] = [
     description: 'Swells the surface out',
     help: 'tool-inflate',
     shiftSmooths: true,
-    settings: brushRows(true),
+    settings: [carves(false), ...brushRows(true)],
   },
   {
     id: 'bz.pinch',

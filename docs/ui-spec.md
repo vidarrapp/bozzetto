@@ -561,7 +561,8 @@ document itself scrolls, and there is no CSS switch to turn that off.
   to the right of the panel. Tab hides it with the left side of the interface.
 - It never takes input (pointer-events none): the Pencil and fingers reach
   the model through it. View > Details (key Shift + I) shows and hides it;
-  on by default, kept on the device. It is not the frame meter (P).
+  hidden by default (owner call, 2026-12-22: it takes room from the model on an iPad
+  and a phone), and the choice is kept on the device. It is not the frame meter (P).
 - Numbers are written when they change (selection, stroke end, subdivide,
   level change, mask change, layer change; read twice a second), not per frame.
 
@@ -1117,7 +1118,10 @@ Tool, with Material before it.
   (the same orange) until a tap. A stroke then goes as if the key were held when it began;
   Mask with Carve on unmasks. They let go of each other, a held key wins, nothing is saved.
   In Paint, Smooth is named Blur and shows with the Paint tool only; Mask stays; Carve is
-  away. In Stage and Armature none shows. No box behind them; each is black or white
+  away. In Stage and Armature none shows. N latches Carve and lets go of it, as its long
+  press and a tap do (owner request, 2026-12-22). Carve turns a stroke over: which way the brush
+  goes by itself is its own setting, Carve (negative) in the Tool panel, off for Clay and
+  Inflate and on for Crease, and saved with the scene. No box behind them; each is black or white
   from the brightness of the picture behind it.
 - Size and strength show only while the Tool panel is closed, and for a
   moment when changed by a hotkey while it is open.

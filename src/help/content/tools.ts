@@ -51,6 +51,7 @@ export const TOOLS: Topic[] = [
     blocks: [
       p('Cuts a sharp groove and gathers the surface toward it. Use it for folds, wrinkles and lines between forms. ' + placeKey('bz.crease')),
       options(
+        ['Carve (negative)', 'On by default: the stroke cuts a groove. Off, it raises a sharp ridge instead. **Alt** does the opposite of whichever it is.'],
         ['Profile', 'The shape of the cut across the stroke, with the presets Sharp, Medium and Soft. See Profile curves in the Brush settings topic.'],
         ['Pinch', 'How much the surface is gathered in toward the groove, from 0 to 2.5. At 0 the stroke only carves a groove.'],
       ),
@@ -79,7 +80,7 @@ export const TOOLS: Topic[] = [
         ['Profile', 'The shape of the strip, with the presets Plateau, Soft, Flat and Round. **Plateau**, the default, keeps a flat-topped strip with a firm edge. **Soft** gives a rounded build that goes about half as high for the same Strength.'],
       ),
       p('**Strength** is a length in centimetres: about how much one stroke at full pressure builds. One stroke cannot build taller than about two thirds of the brush radius, so with a small brush a high Strength changes nothing past that point. Go over the place again, or use a bigger brush. Strength 0 does nothing.'),
-      p('Hold **Alt** to carve instead of building, or use the Carve button.'),
+      p('Hold **Alt** (**Option** on a Mac) to carve instead of building, use the Carve button, or press **N** to carve until you press it again. **Carve (negative)** in the Tool panel makes it the brush\'s own way: strokes then carve by themselves, and Alt builds.'),
     ],
   },
   {
@@ -88,7 +89,7 @@ export const TOOLS: Topic[] = [
     group: G,
     tools: ['Inflate'],
     blocks: [
-      p('Pushes the surface out along its own direction, so a region swells like a balloon. Carve (Alt, or the Carve button) deflates it. ' + placeKey('bz.inflate')),
+      p('Pushes the surface out along its own direction, so a region swells like a balloon. Carve (Alt, the Carve button, or **Carve (negative)** in the Tool panel) deflates it. ' + placeKey('bz.inflate')),
       p('**Strength** is a length in centimetres. It has no settings of its own beyond the shared brush rows.'),
     ],
   },

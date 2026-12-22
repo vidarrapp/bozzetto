@@ -406,9 +406,10 @@ results log for the exact per-brush mapping and substitutions.
 Attribution ("Uicons by Flaticon") lives in the README credits. Built from the house tokens with 44px touch targets;
 it sits above the transport bar when sculpting over a loaded project.
 
-Tool-default deviation (round 6): the Crease brush defaults to the
-raised ridge (upstream ships negative, the carving valley); alt or the
-Negative button carves.
+Tool default (round 6, taken back 2026-12-22 by owner request): the Crease
+brush defaulted to the raised ridge. It carves by default again, as upstream
+ships it; Clay, Inflate and Crease each have Carve (negative) in the Tool
+panel, and alt or the Negative button turns a stroke over.
 
 ### 7.3 Hotkeys `[Proposal, resolve in WS4]`
 

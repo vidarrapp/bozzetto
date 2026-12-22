@@ -378,7 +378,7 @@ function appInstall(E, session) {
   const T = E.Enums.Tools;
   const dynamics = new E.DynamicsStore(() => m.getToolIndex());
   dynamics.install(); // InputShell.install
-  m.getTool(T.CREASE)._negative = false; // InputShell.install: raised ridge by default
+  m.getTool(T.CREASE)._negative = false; // Carve (negative) off: the fixtures record the raised ridge
   const paint = m.getTool(T.PAINT);
   paint._writeRoughness = false; // mode.ts: paint owns colour only
   paint._writeMetalness = false;

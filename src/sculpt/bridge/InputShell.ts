@@ -35,6 +35,7 @@ import type { BrushCursor } from './BrushCursor';
 import { MeasureTool } from './measureTool';
 import { placeOfAction, toolBars } from '../tools/bars';
 import { ENGINE_TOOLS, toolById, type ToolDef } from '../tools/registry';
+import { onApple } from '../../ui/platform';
 import { cleanOwn, readOwn, writeOwn, type EngineTool } from '../tools/toolSettings';
 
 /**
@@ -280,6 +281,14 @@ const ZOOM_DRAG_RATE = 0.004;
  * Generous enough for a Pencil, which never lands perfectly still.
  */
 const CTRL_DRAG_SLOP = 8;
+
+/**
+ * Whether a press is the main button's. On a Mac, Firefox reports Ctrl and the left button as the right
+ * one (the system's right click), so there that press is the main button's too: Ctrl is the mask's.
+ */
+function mainButton(e: PointerEvent): boolean {
+  return e.button === 0 || (e.button === 2 && e.ctrlKey && onApple());
+}
 
 export class InputShell {
   /** Set when the current stroke is an eyedropper, so the UI can re-read. */
@@ -586,11 +595,6 @@ export class InputShell {
     this.rectObserver = new ResizeObserver(this.forgetRect);
     this.rectObserver.observe(this.session.getCanvas());
     this.syncCursorBrush();
-    // Review decision: invert the Crease default (upstream ships _negative
-    // true, a carving valley; Bozzetto defaults to the raised ridge, and alt
-    // or the Negative button carves).
-    const crease = this.session.getSculptManager().getTool(Enums.Tools.CREASE);
-    if (crease && '_negative' in crease) crease._negative = false;
     // Hint that keyboard modifiers matter here (and match SculptGL's feel).
     this.session.setCanvasCursor('crosshair');
   }
@@ -1434,7 +1438,7 @@ export class InputShell {
     this.rect = null;
     // A hover pick owed from before the press must not land mid-stroke.
     this.hoverDue = false;
-    if (e.button !== 0) return; // middle/right stay with OrbitControls
+    if (!mainButton(e)) return; // middle/right stay with OrbitControls
     if (this.stageActive) {
       this.stagePress(e);
       return;
@@ -1527,7 +1531,7 @@ export class InputShell {
     // The Select tool: a press picks or marquees; alt keeps the orbit.
     if (this.selectMode) {
       if (e.altKey) return; // unclaimed: OrbitControls takes it
-      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (e.pointerType === 'mouse' && !mainButton(e)) return;
       this.beginSelectPress(e);
       // A marquee dragged past the canvas edge must still end on release
       // (the same capture the strokes take, and for the same touch caveat).
@@ -1547,7 +1551,7 @@ export class InputShell {
     // model is the camera's, as a press that missed it is with any tool.
     if (this.measureMode) {
       if (e.altKey) return; // unclaimed: OrbitControls takes it
-      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (e.pointerType === 'mouse' && !mainButton(e)) return;
       if (this.measureTool.begin(e.clientX, e.clientY, e.pointerType === 'touch') === 'drag') {
         this.measureDrag = { pointerId: e.pointerId };
         this.verdict?.('calipers: a point');
@@ -2837,6 +2841,15 @@ export class InputShell {
         return this.claim(e);
       case 'brush.symmetry':
         s.toggleSymmetry();
+        return this.claim(e);
+      case 'brush.carve':
+        // The Carve button's long press, by key: on for every stroke until the key (or a tap) lets go.
+        // Not under a stroke, which keeps the direction it began with.
+        if (this.pointerId === -1) {
+          this.setNegativeArmed(false);
+          this.setNegativeBase(!this.negativeBase);
+          this.onNegativeChange?.();
+        }
         return this.claim(e);
       case 'stage.light1':
       case 'stage.light2':

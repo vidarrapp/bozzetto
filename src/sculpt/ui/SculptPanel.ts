@@ -340,7 +340,11 @@ export class SculptPanel extends SidePanel {
       on.changed();
     };
     const read = readOwn(engine, spec);
-    if (spec.kind === 'toggle') return [checkbox(spec.label, read === true, (checked) => write(checked))];
+    if (spec.kind === 'toggle') {
+      const box = checkbox(spec.label, read === true, (checked) => write(checked));
+      if (spec.data) Object.assign(box.dataset, spec.data);
+      return [box];
+    }
     if (spec.kind === 'select') {
       const sel = selectEl(spec.options ?? [], String(read));
       if (aria) sel.setAttribute('aria-label', aria);
