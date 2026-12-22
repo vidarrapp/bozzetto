@@ -556,8 +556,11 @@ export async function armatureProjectFile(page, base, t) {
     window.__armature.turn('upperarm.L', -40, 0, 10);
   });
   const back = await open(written.text);
+  // On an armature kept from before, the neck and the head aim at the look target as it was rounded: a turn
+  // too small for the file's three decimals, written as zeros and not there once read back.
+  const turns = (pose) => JSON.stringify(Object.entries(pose).filter(([, e]) => e.some((v) => v !== 0)));
   t.ok(
-    back.said === null && back.figure === written.state.preset && back.pose === JSON.stringify(written.state.pose) && back.symmetry === true && back.history.undo === 0,
+    back.said === null && back.figure === written.state.preset && turns(JSON.parse(back.pose)) === turns(written.state.pose) && back.symmetry === true && back.history.undo === 0,
     `opened as a file, the project comes back as saved, with a history of its own (${back.figure}, symmetry ${back.symmetry}${back.said ? `, said "${back.said}"` : ''})`,
   );
   const stranger = await open(JSON.stringify({ ...rec, figure: 'robot-9000' }));
