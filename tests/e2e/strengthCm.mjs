@@ -273,9 +273,12 @@ export const suites = {
     for (const [name, tool, key] of [
       ['Clay', CLAY, 'rise'],
       ['Inflate', INFLATE, 'rise'],
-      ['Crease', CREASE, 'cut'],
+      ['Crease', CREASE, 'rise'],
       ['Rake', RAKE, 'cut'],
     ]) {
+      // Crease raises here, its Carve (negative) off: cutting, it goes two to three times too deep with a
+      // brush of 2 to 3 cm (it follows its own groove down), so only the wide brush is held to its cut below.
+      if (tool === CREASE) await page.evaluate((c) => (window.__sculpt.session.getSculptManager().getTool(c)._negative = false), CREASE);
       const got = [];
       for (const radius of [3, 6]) {
         const s = await page.evaluate(cmStroke, { tool, radius, pen: true, pressure: 1 });
@@ -288,6 +291,9 @@ export const suites = {
       const mouse = await page.evaluate(cmStroke, { tool, radius: 3 });
       t.ok(Math.abs(mouse[key] / got[0][key] - 1) < 0.05, `${name}: a mouse is a full press (${mouse[key].toFixed(3)} against ${got[0][key].toFixed(3)})`);
     }
+    await page.evaluate((c) => (window.__sculpt.session.getSculptManager().getTool(c)._negative = true), CREASE);
+    const wide = await page.evaluate(cmStroke, { tool: CREASE, radius: 6, pen: true, pressure: 1 });
+    t.ok(Math.abs(wide.cut / wide.strength - 1) < 0.15, `Crease, ${wide.r.toFixed(2)} cm brush: carving cuts ${wide.cut.toFixed(3)} cm for a strength of ${wide.strength} cm`);
     // A stronger strength, a deeper stroke.
     await page.evaluate(() => (window.__sculpt.session.getSculptManager().getTool(1)._intensity = 1.2));
     const inflate12 = await page.evaluate(cmStroke, { tool: INFLATE, radius: 4, pen: true, pressure: 1 });

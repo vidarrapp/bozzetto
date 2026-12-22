@@ -3,8 +3,8 @@
 // - carveSetting: every brush that adds or takes away has a Carve (negative) switch in the Tool panel,
 //   off for Clay and Inflate, on for Crease; the stroke follows it, Alt turns it over, and it is saved
 //   with the scene. A scene from before the switch opens with the brushes' own defaults.
-// - carveKey: N keeps every stroke turned over until it is pressed again, as the Carve button's long
-//   press does, and the button shows it.
+// - carveAlt: Alt held turns a stroke over on Windows, Linux and a Mac (where it is Option, and the
+//   guide says so), and pressed alone it does not open the browser's menu bar.
 // - ctrlMask: Ctrl and the left button held paint the mask, with any brush, and Ctrl + Alt takes it
 //   away; the same press as Firefox on a Mac sends it (button 2, as a right click) masks too.
 // - detailsDefault: the details overlay is hidden until View > Details or its key shows it.
@@ -105,38 +105,32 @@ export const suites = {
     t.eq((await box(page))?.on, true, "with the panel's switch following");
   },
 
-  async carveKey(page, base, t) {
-    await openSculpt(page, base);
-    await pickTool(page, 'bz.clay');
-    const lit = () => page.evaluate(() => document.querySelector('.bz-edge .sculpt-toolbar__neg').classList.contains('sculpt-toolbar__btn--active'));
-    t.ok(!(await lit()), 'Carve starts off');
-    await page.keyboard.press('n');
-    t.ok(await lit(), 'N turns it on, and the button shows it');
-    for (let i = 0; i < 2; i++) {
-      const r = await stroke(page, { y: 380 + i * 40 });
-      t.ok(inward(r), `every stroke carves until it is let go (${said(r)})`);
-      await undo(page);
+  async carveAlt(page, base, t) {
+    for (const [platform, key] of [['Win32', 'Alt'], ['Linux x86_64', 'Alt'], ['MacIntel', 'Option']]) {
+      const q = await page.context().newPage();
+      await q.addInitScript((p) => Object.defineProperty(Navigator.prototype, 'platform', { get: () => p, configurable: true }), platform);
+      await openSculpt(q, base);
+      for (const id of ['bz.clay', 'bz.inflate', 'bz.crease']) {
+        await pickTool(q, id);
+        const plain = await stroke(q);
+        await undo(q);
+        const alt = await stroke(q, { keys: ['Alt'] });
+        await undo(q);
+        t.ok(id === 'bz.crease' ? inward(plain) && out(alt) : out(plain) && inward(alt), `${platform}, ${id}: Alt held turns the stroke over (${said(plain)}, then ${said(alt)})`);
+      }
+      // A lone Alt, down and up, would open the menu bar of Firefox and of Chromium on Windows: the page keeps both.
+      await q.evaluate(() => {
+        window.__alt = [];
+        for (const type of ['keydown', 'keyup']) window.addEventListener(type, (e) => setTimeout(() => window.__alt.push(`${e.key} ${type} ${e.defaultPrevented}`)), true);
+      });
+      await q.keyboard.press('Alt');
+      await q.waitForTimeout(200);
+      t.eq(show(await q.evaluate(() => window.__alt)), show(['Alt keydown true', 'Alt keyup true']), `${platform}: a lone Alt does not go to the browser`);
+      await q.keyboard.press('h');
+      const row = await q.waitForFunction(() => [...document.querySelectorAll('.help-guide .help-row')].map((x) => x.textContent.trim()).find((x) => /Negative \(carve/.test(x)), null, { timeout: 10_000 }).then((h) => h.jsonValue()).catch(() => null);
+      t.ok(!!row?.includes(`${key} + drag`), `${platform}: the hotkey guide says ${key} (${row})`);
+      await q.close();
     }
-    const alt = await stroke(page, { keys: ['Alt'] });
-    await undo(page);
-    t.ok(out(alt), `Alt does the opposite of it (${said(alt)})`);
-    await page.keyboard.press('n');
-    t.ok(!(await lit()), 'N again lets go');
-    const r = await stroke(page);
-    t.ok(out(r), `and a stroke adds again (${said(r)})`);
-    const row = await page.evaluate(async () => {
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'h', code: 'KeyH', bubbles: true }));
-      await new Promise((ok) => setTimeout(ok, 600));
-      return [...document.querySelectorAll('.help-guide .help-row')].map((x) => x.textContent.trim()).find((x) => /Negative on \/ off/.test(x)) ?? null;
-    });
-    t.ok(/^N/.test(row ?? ''), `the hotkey guide lists it (${row})`);
-    // N given to something else before Carve came with it: that is what it still does.
-    await page.evaluate(() => localStorage.setItem('bozzetto-keymap', JSON.stringify({ 'brush.symmetry': 'n' })));
-    await openSculpt(page, base);
-    const sym = () => page.evaluate(() => window.__sculpt.session.getSymmetry());
-    const was = await sym();
-    await page.keyboard.press('n');
-    t.ok((await sym()) !== was && !(await lit()), 'a key the person gave to another action keeps its meaning');
   },
 
   async ctrlMask(page, base, t) {
