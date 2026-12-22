@@ -4,7 +4,9 @@
 //   off for Clay and Inflate, on for Crease; the stroke follows it, Alt turns it over, and it is saved
 //   with the scene. A scene from before the switch opens with the brushes' own defaults.
 // - carveAlt: Alt held turns a stroke over on Windows, Linux and a Mac (where it is Option, and the
-//   guide says so), and pressed alone it does not open the browser's menu bar.
+//   guide says so), and pressed alone it does not open the browser's menu bar, wherever the focus is.
+// - carveKeys: Carve has no key of its own, and the keys a person saved are read as they were.
+// - carveMidStroke: a save made while a stroke is turned over keeps the brush as it was set.
 // - ctrlMask: Ctrl and the left button held paint the mask, with any brush, and Ctrl + Alt takes it
 //   away; the same press as Firefox on a Mac sends it (button 2, as a right click) masks too.
 // - detailsDefault: the details overlay is hidden until View > Details or its key shows it.
@@ -106,10 +108,18 @@ export const suites = {
   },
 
   async carveAlt(page, base, t) {
-    for (const [platform, key] of [['Win32', 'Alt'], ['Linux x86_64', 'Alt'], ['MacIntel', 'Option']]) {
+    const version = page.context().browser().version();
+    for (const [platform, key, system] of [
+      ['Win32', 'Alt', 'Windows NT 10.0; Win64; x64'],
+      ['Linux x86_64', 'Alt', 'X11; Linux x86_64'],
+      ['MacIntel', 'Option', 'Macintosh; Intel Mac OS X 10_15_7'],
+    ]) {
       const q = await page.context().newPage();
-      await q.addInitScript((p) => Object.defineProperty(Navigator.prototype, 'platform', { get: () => p, configurable: true }), platform);
+      const cdp = await page.context().newCDPSession(q);
+      const userAgent = `Mozilla/5.0 (${system}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${version} Safari/537.36`;
+      await cdp.send('Emulation.setUserAgentOverride', { userAgent, platform });
       await openSculpt(q, base);
+      t.eq(await q.evaluate(() => `${navigator.platform} ${navigator.userAgent}`), `${platform} ${userAgent}`, `${platform}: the page is told so`);
       for (const id of ['bz.clay', 'bz.inflate', 'bz.crease']) {
         await pickTool(q, id);
         const plain = await stroke(q);
@@ -123,14 +133,93 @@ export const suites = {
         window.__alt = [];
         for (const type of ['keydown', 'keyup']) window.addEventListener(type, (e) => setTimeout(() => window.__alt.push(`${e.key} ${type} ${e.defaultPrevented}`)), true);
       });
-      await q.keyboard.press('Alt');
-      await q.waitForTimeout(200);
-      t.eq(show(await q.evaluate(() => window.__alt)), show(['Alt keydown true', 'Alt keyup true']), `${platform}: a lone Alt does not go to the browser`);
+      // And with the focus where a press on the Tool panel leaves it: its switch, a slider, a field typed into.
+      const focus = {
+        'the page': () => q.evaluate(() => (document.activeElement?.blur?.(), document.activeElement === document.body)),
+        'the Carve switch': async () => {
+          await q.click('.panel--sculpt [data-setting="carve"] input');
+          return q.evaluate(() => document.activeElement?.type === 'checkbox');
+        },
+        'a slider': async () => {
+          await q.focus('.panel--sculpt input[type="range"]');
+          return q.evaluate(() => document.activeElement?.type === 'range');
+        },
+        'a field typed into': async () => {
+          await q.dblclick('.panel--sculpt input[type="range"]');
+          await q.waitForTimeout(300);
+          return q.evaluate(() => document.activeElement?.type === 'text');
+        },
+      };
+      await q.evaluate(() => {
+        const panel = document.querySelector('.panel--sculpt');
+        if (panel.classList.contains('panel--collapsed')) panel.querySelector('.panel__handle').click();
+      });
+      await q.waitForTimeout(400);
+      for (const [where, put] of Object.entries(focus)) {
+        // Where the focus is does not hang on the platform: all of them once, the page's own on each.
+        if (where !== 'the page' && platform !== 'Win32') continue;
+        const there = await put();
+        await q.evaluate(() => (window.__alt = []));
+        await q.keyboard.press('Alt');
+        await q.waitForTimeout(200);
+        t.eq(show([there, await q.evaluate(() => window.__alt)]), show([true, ['Alt keydown true', 'Alt keyup true']]), `${platform}: a lone Alt with the focus on ${where} does not go to the browser`);
+      }
+      await q.evaluate(() => document.activeElement?.blur?.());
       await q.keyboard.press('h');
       const row = await q.waitForFunction(() => [...document.querySelectorAll('.help-guide .help-row')].map((x) => x.textContent.trim()).find((x) => /Negative \(carve/.test(x)), null, { timeout: 10_000 }).then((h) => h.jsonValue()).catch(() => null);
       t.ok(!!row?.includes(`${key} + drag`), `${platform}: the hotkey guide says ${key} (${row})`);
       await q.close();
     }
+  },
+
+  async carveKeys(page, base, t) {
+    const boot = async (keys) => {
+      await openSculpt(page, base);
+      await page.evaluate((k) => (k ? localStorage.setItem('bozzetto-keymap', JSON.stringify(k)) : localStorage.removeItem('bozzetto-keymap')), keys);
+      await openSculpt(page, base);
+      await pickTool(page, 'bz.clay');
+    };
+    const latched = () => page.evaluate(() => document.querySelector('.sculpt-toolbar__neg').className.replace(/.*sculpt-toolbar__neg/, '').trim());
+    await boot(null);
+    await page.keyboard.press('n');
+    const plain = await stroke(page);
+    await undo(page);
+    t.ok((await latched()) === '' && out(plain), `N is nobody's: the Carve button stays up and the stroke adds (${show(await latched())}, ${said(plain)})`);
+    // Saved keys: one given to N, one of an action there is no more, one taken away, one of a shared kind.
+    const mine = { 'edit.undo': 'n', 'brush.carve': 'j', 'brush.size': null, 'mask.invert': 'alt+n' };
+    await boot(mine);
+    const from = await page.evaluate(() => window.__sculpt.session.getMesh().getVertices().slice(0, 3000).join());
+    await stroke(page);
+    await page.keyboard.press('j');
+    const cut = await latched();
+    await page.keyboard.press('n');
+    const back = await page.evaluate(() => window.__sculpt.session.getMesh().getVertices().slice(0, 3000).join());
+    t.ok(from === back, 'a person who gave N to Undo undoes with it');
+    t.eq(cut, '', 'and a key saved for an action there is no more does nothing');
+    await page.keyboard.press('h');
+    await page.waitForSelector('.help-guide .help-row', { timeout: 10_000 });
+    const rows = await page.evaluate(() => [...document.querySelectorAll('.help-guide .help-row')].map((x) => x.textContent.trim()));
+    t.ok(rows.includes('NUndo'), `the guide lists it (${rows.filter((x) => /undo/i.test(x)).join(' | ')})`);
+    t.eq(rows.filter((x) => /carve/i.test(x) && !/drag/i.test(x)).join(' | '), '', 'and no key for Carve');
+    await page.evaluate(() => localStorage.removeItem('bozzetto-keymap'));
+  },
+
+  async carveMidStroke(page, base, t) {
+    await openSculpt(page, base);
+    await pickTool(page, 'bz.clay');
+    await page.keyboard.down('Alt');
+    await page.mouse.move(600, 400);
+    await page.mouse.down();
+    await page.mouse.move(620, 400);
+    const during = await page.evaluate(async () => {
+      const { file, session, input } = window.__sculpt;
+      const rec = await file.unpack(await file.pack());
+      return { stroking: input.isStroking(), turned: session.getSculptManager().getTool(0)._negative, saved: rec.settings.tools['bz.clay'].own.carve };
+    });
+    await page.mouse.up();
+    await page.keyboard.up('Alt');
+    t.eq(show(during), show({ stroking: true, turned: true, saved: false }), 'a save under an Alt stroke keeps Clay as it is set');
+    t.eq(await page.evaluate(() => window.__sculpt.session.getSculptManager().getTool(0)._negative), false, 'and the brush is itself again after it');
   },
 
   async ctrlMask(page, base, t) {
