@@ -7,6 +7,7 @@ import { IMPORT_SIZE } from './SculptSession';
 import { formatLength } from '../../viewer/units';
 import {
   cacheProjectScene,
+  defaultSceneName,
   deleteLibraryScene,
   findSentCopy,
   getLibraryEntry,
@@ -52,6 +53,17 @@ export interface FileActionHooks {
    * stands). A scene made or opened in place replaces it, so it counts with the work to lose.
    */
   armatureAtRisk?(): boolean;
+  /**
+   * The name of the file the scene's armature was made from, while it stands on a model of its own
+   * (Armature > Load model). Its bytes do not travel in a scene yet, so a save leaves that armature
+   * out: `decorate` writes none, the save says so, and the armature stays work that is only here.
+   */
+  armatureModel?(): string | null;
+  /**
+   * Resolves once the page knows what the scene holds: the armature this device keeps for it has
+   * been read, whether or not Armature itself has loaded. A save waits for it.
+   */
+  known?(): Promise<void>;
   /**
    * A new scene or an opened file or project replaced the scene: when the opened scene carries
    * an armature it is restored; otherwise the old scene's armature goes, unless `sameProject`.
@@ -101,10 +113,11 @@ export interface FileActionHooks {
    * A Save to library went up: the scene as it stood at `at` is its
    * project's now, so the autosave record can say so (SavedScene.synced).
    * Called after onLinkChange, never for a save kept on the device.
+   * `armature` false: the scene's armature was left out of it (armatureModel).
    */
-  onSynced?(at: number): void;
-  /** A Save file wrote the scene as it stood at `at` (a syncPoint taken as it was packed): the autosave record says so (SavedScene.filed). */
-  onFiled?(at: number): void;
+  onSynced?(at: number, armature: boolean): void;
+  /** A Save file wrote the scene as it stood at `at` (a syncPoint taken as it was packed): the autosave record says so (SavedScene.filed). `armature` as in onSynced. */
+  onFiled?(at: number, armature: boolean): void;
 }
 
 /**
@@ -171,6 +184,12 @@ export class FileActions {
    * with unrelated work.
    */
   private generation = 0;
+  /**
+   * The scene being replaced (New, Open), from the moment the new geometry is on screen until the
+   * rest of it is: the autosave's slot cleared, the armature loaded or gone. A save asked for
+   * meanwhile waits for it, and so does another New or Open.
+   */
+  private replacing: Promise<void> | null = null;
 
   constructor(
     private readonly session: SculptSession,
@@ -255,30 +274,85 @@ export class FileActions {
     this.unsent = id;
   }
 
-  /** The scene was just written somewhere: it is no longer at risk. */
+  /** The scene was just written somewhere: it is no longer at risk, as of the moment it was packed. */
   markClean(): void {
-    this.hooks.onSceneClean();
-    if (this.packedAt !== undefined) this.hooks.onFiled?.(this.packedAt);
+    this.hooks.onSceneClean(this.packed?.clean);
+    if (this.packed?.at !== undefined) this.hooks.onFiled?.(this.packed.at, this.packed.armature);
   }
 
-  /** Where the edits stood as the last file was packed (markClean's, for the autosave record's `filed`). */
-  private packedAt: number | undefined;
+  /** Where the scene stood as the last file was packed, and whether its armature went in (markClean's). */
+  private packed: { at: number | undefined; clean: unknown; armature: boolean } | null = null;
+
+  /** The scene as a record, with where it stood noted for markClean: one step, so the two agree. */
+  private serializeForFile(): SavedScene {
+    const scene = this.serialize();
+    this.packed = { at: this.hooks.syncPoint?.(), clean: this.hooks.cleanPoint(), armature: this.wholeSave() };
+    return scene;
+  }
+
+  /** Whether a save made now holds everything the scene has: false when its armature cannot travel (FileActionHooks.armatureModel). */
+  private wholeSave(): boolean {
+    return !this.hooks.armatureModel?.();
+  }
+
+  /** What a save of the scene leaves out, as a sentence for whoever saved it; null when it holds everything. */
+  leftOut(): string | null {
+    const model = this.hooks.armatureModel?.();
+    return model ? `The armature made from "${model}" is not in it: a loaded model stays on this device. Keep the model's file.` : null;
+  }
+
+  /** Resolves when the scene on screen is all there to be saved: no open or new scene under way, its armature known. */
+  private async whole(): Promise<void> {
+    while (this.replacing) await this.replacing;
+    await this.hooks.known?.();
+    // An open may have begun meanwhile.
+    if (this.replacing) await this.whole();
+  }
+
+  /** Run a replacement of the scene, one at a time (`replacing`). */
+  private async replace(step: () => Promise<void>): Promise<void> {
+    while (this.replacing) await this.replacing;
+    let done = (): void => {};
+    this.replacing = new Promise((resolve) => (done = resolve));
+    try {
+      await step();
+    } finally {
+      this.replacing = null;
+      done();
+    }
+  }
+
+  /**
+   * The scene on screen is another one now: whose it is and what it is called change in the same step
+   * as its geometry, with nothing awaited in between, so that no save and no autosave can pair the new
+   * scene with the old one's project.
+   */
+  private become(link: SceneLink | null, name: string): void {
+    this.generation++;
+    this.name = name;
+    this.setLink(link);
+    // The old one's unsent copy is not the new one's own; it stays on the shelf.
+    this.setUnsent(null);
+  }
 
   /** Start over from an empty scene (`sphere`: from the default sphere, for the tests). */
   async newScene(opts: { sphere?: boolean } = {}): Promise<void> {
-    this.session.newScene(opts);
-    this.generation++;
-    // The armature of the scene before goes with it, without waiting for the autosave's record to be cleared.
-    await this.hooks.onSceneReplaced?.(false);
-    // A new scene is nobody's project: saving it must not overwrite one.
-    // Nor is the old one's unsent copy its own; that stays on the shelf.
-    this.setLink(null);
-    this.setUnsent(null);
-    this.name = await newSceneName();
-    this.hooks.onNameChange?.();
-    this.hooks.onSceneClean();
-    await this.hooks.onNewScene?.();
-    this.hooks.adoptReferences?.(undefined);
+    await this.replace(async () => {
+      this.session.newScene(opts);
+      // A new scene is nobody's project: saving it must not overwrite one.
+      const name = defaultSceneName(new Date());
+      this.become(null, name);
+      const clean = this.hooks.cleanPoint();
+      // The armature of the scene before goes with it, without waiting for the autosave's record to be cleared.
+      await this.hooks.onSceneReplaced?.(false);
+      await this.hooks.clearAutosave?.();
+      const free = await newSceneName();
+      if (this.name === name) this.name = free;
+      this.hooks.onNameChange?.();
+      this.hooks.onSceneClean(clean);
+      await this.hooks.onNewScene?.();
+      this.hooks.adoptReferences?.(undefined);
+    });
   }
 
   /** Whether the scene has neither objects nor an armature: nothing to save. */
@@ -300,13 +374,17 @@ export class FileActions {
     // under the lighting, material and camera it was saved in.
     if (this.hooks.look) scene.look = this.hooks.look.get();
     this.hooks.decorate(scene);
+    // An armature that cannot travel, and nothing beside it: there is nothing to write.
+    if (!scene.meshes.length && !scene.armature) {
+      throw new Error(`There is nothing in this scene a file can hold. ${this.leftOut() ?? EMPTY_SCENE}`);
+    }
     return scene;
   }
 
   /** The scene as .bozz bytes: the scene alone, with no reference pictures. */
   async pack(): Promise<Blob> {
-    this.packedAt = this.hooks.syncPoint?.();
-    return packScene(this.serialize());
+    await this.whole();
+    return packScene(this.serializeForFile());
   }
 
   /**
@@ -315,8 +393,8 @@ export class FileActions {
    * path may carry them; Save to library and Publish use pack().
    */
   async packFile(references: boolean): Promise<Blob> {
-    this.packedAt = this.hooks.syncPoint?.();
-    const scene = this.serialize();
+    await this.whole();
+    const scene = this.serializeForFile();
     if (references && this.hooks.references) {
       const refs = await this.hooks.references();
       if (refs) scene.references = refs;
@@ -342,30 +420,32 @@ export class FileActions {
     link: SceneLink | null = null,
   ): Promise<boolean> {
     const scene = await unpackScene(bytes);
-    if (ask && !(await ask())) return false;
-    this.hooks.prepare();
-    try {
-      this.session.replaceScene(scene);
-    } catch (err) {
-      this.hooks.abandon(); // the session rolled the old scene back; so do we
-      throw err;
-    }
-    this.hooks.adopt(scene);
-    this.hooks.adoptReferences?.(scene.references);
-    this.generation++;
-    await this.hooks.onSceneReplaced?.(
-      !!link && link.id === this.linked?.id && link.scope === this.linked?.scope,
-      scene.armature,
-      scene.savedAt,
-    );
-    await this.hooks.clearAutosave?.();
-    this.setLink(link);
-    this.setUnsent(null);
     // A project is named by itself; a file has no name of its own to keep.
-    this.name = link?.title ?? (await newSceneName());
-    this.hooks.onNameChange?.();
-    if (scene.look && this.hooks.look) await this.hooks.look.apply(scene.look);
-    this.hooks.onSceneClean();
+    const name = link?.title ?? (await newSceneName());
+    if (ask && !(await ask())) return false;
+    await this.replace(async () => {
+      this.hooks.prepare();
+      try {
+        this.session.replaceScene(scene);
+      } catch (err) {
+        this.hooks.abandon(); // the session rolled the old scene back; so do we
+        throw err;
+      }
+      this.hooks.adopt(scene);
+      const sameProject = !!link && link.id === this.linked?.id && link.scope === this.linked?.scope;
+      this.become(link, name);
+      // Where the opened scene stands: what is edited while the rest of the open runs is not in its file.
+      const clean = this.hooks.cleanPoint();
+      const at = this.hooks.syncPoint?.();
+      this.hooks.adoptReferences?.(scene.references);
+      // The old scene's record goes first: it is the one thing left that says the old scene is here.
+      await this.hooks.clearAutosave?.();
+      await this.hooks.onSceneReplaced?.(sameProject, scene.armature, scene.savedAt);
+      this.hooks.onNameChange?.();
+      if (scene.look && this.hooks.look) await this.hooks.look.apply(scene.look);
+      this.hooks.onSceneClean(clean);
+      if (link && at !== undefined) this.hooks.onSynced?.(at, this.wholeSave());
+    });
     return true;
   }
 
@@ -391,6 +471,7 @@ export class FileActions {
    * live in the browser, and the autosave still owns it.
    */
   async keepOnDevice(): Promise<LibraryEntry> {
+    await this.whole();
     const scene = this.serialize();
     const counts = this.counts();
     return saveToLibrary(scene, { name: this.sceneName, thumb: await this.thumb(), ...counts });
@@ -414,6 +495,7 @@ export class FileActions {
     if (this.uploading) throw new Error('Already saving to Projects');
     this.uploading = true;
     try {
+      await this.whole();
       const generation = this.generation;
       const at = this.hooks.cleanPoint();
       const synced = this.hooks.syncPoint?.();
@@ -422,6 +504,7 @@ export class FileActions {
       let target = this.linked;
       const unsent = this.unsent;
       const scene = this.serialize();
+      const armature = this.wholeSave();
       const presentation = this.hooks.presentation?.() ?? undefined;
       const counts = this.counts();
       const thumb = await this.thumb();
@@ -466,7 +549,7 @@ export class FileActions {
         this.setLink(link);
         this.setUnsent(null);
         this.hooks.onSceneClean(at);
-        if (synced !== undefined) this.hooks.onSynced?.(synced);
+        if (synced !== undefined) this.hooks.onSynced?.(synced, armature);
       }
       return link;
     } finally {

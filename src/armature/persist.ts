@@ -149,14 +149,19 @@ export async function loadArmature(): Promise<ArmatureFile | null> {
   }
 }
 
-/** The kept record's figured mark, or null when the device keeps no armature. Cheaper than loading it whole for the page's start. */
-export async function armatureFigured(): Promise<boolean | null> {
+/** The record this device keeps, read without taking one that was handed over (loadArmature's); null when it keeps none. */
+export async function peekArmature(): Promise<ArmatureFile | null> {
   try {
     const rec = (await withNamedStore(STORE, 'readonly', (s) => s.get(KEY))) as ArmatureFile | undefined;
-    return rec && rec.kind === 'bozzetto-armature' && rec.state ? rec.figured === true : null;
+    return rec && rec.kind === 'bozzetto-armature' && rec.state ? rec : null;
   } catch {
     return null;
   }
+}
+
+/** The file an armature was made from, while its bytes are what the figure is built of; null for the built-in ones, which any device has. */
+export function armatureModel(file: ArmatureFile | null): string | null {
+  return file?.model ? (file.modelName ?? 'Model') : null;
 }
 
 /** Write the figured mark into the kept record (nothing when there is none). */
@@ -216,16 +221,15 @@ export async function takeHandoff(): Promise<SculptHandoff | null> {
  * none. A new scene replaces the armature, so it asks only about one that is not safe.
  */
 export async function armatureSafe(): Promise<boolean | null> {
-  try {
-    const rec = (await withNamedStore(STORE, 'readonly', (s) => s.get(KEY))) as ArmatureFile | undefined;
-    if (!rec || rec.kind !== 'bozzetto-armature' || !rec.state) return null;
-    return !!rec.project && rec.synced === true;
-  } catch {
-    return null;
-  }
+  const rec = await peekArmature();
+  return rec ? !!rec.project && rec.synced === true : null;
 }
 
-/** Pack an armature record into the portable form a .bozz scene carries (always on centimetres). */
+/**
+ * Pack an armature record into the portable form a .bozz scene carries (always on centimetres). Not for
+ * one that stands on a loaded model (armatureModel): the form has no room for the model, and without it
+ * the armature would come back as another figure.
+ */
 export function toSavedArmature(file: ArmatureFile): SavedArmature {
   const cm = onCentimetres(file);
   return {

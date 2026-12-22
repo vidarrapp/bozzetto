@@ -11,12 +11,15 @@
  *
  * A scene written to a .bozz file (File > Save file) with nothing edited since counts as safe too
  * (SceneStatus.filed). "Unsaved" is what is left: edits made since the last save to the library or to
- * a file, and an armature no Save to library holds as it stands.
+ * a file, and an armature no save holds as it stands. Armatures are saved inside the scene, so a scene
+ * that is safe keeps its armature too, when the save says it held it (SceneStatus.armatureKept): one from
+ * before that, or one whose armature stands on a model of its own, does not, and the armature is asked about.
  */
 
+type Status = Awaited<ReturnType<typeof import('../sculpt/bridge/ScenePersist').loadSceneStatus>>;
+
 /** The scene's autosave is its project's as saved: the project's own card opens the same work. */
-export async function sceneSafe(store: typeof import('../sculpt/bridge/ScenePersist')): Promise<boolean> {
-  const status = await store.loadSceneStatus();
+export function sceneSafe(status: Status): boolean {
   if (!status) return false;
   // Written to a file, with nothing edited since: it exists off the browser too.
   if (status.filed) return true;
@@ -38,11 +41,11 @@ export async function workAtRisk(keepsArmature = false): Promise<Risk> {
   const store = await import('../sculpt/bridge/ScenePersist');
   const kept = await import('../armature/persist');
   const hasScene = await store.hasSavedScene().catch(() => false);
-  const safeScene = hasScene && (await sceneSafe(store).catch(() => false));
+  const status = hasScene ? await store.loadSceneStatus().catch(() => null) : null;
+  const safeScene = sceneSafe(status);
   const scene = hasScene && !safeScene;
-  // When the scene carrying the armature is saved as it stands (safeScene), its armature
-  // was saved inside the .bozz scene too and is not at risk.
-  const armature = !keepsArmature && !safeScene && (await kept.armatureSafe().catch(() => null)) === false;
+  const inScene = safeScene && status?.armatureKept === true;
+  const armature = !keepsArmature && !inScene && (await kept.armatureSafe().catch(() => null)) === false;
   return { scene, armature };
 }
 

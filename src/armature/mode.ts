@@ -1915,6 +1915,8 @@ export async function mountArmatureMode(viewer: Viewer, host: ArmatureHost): Pro
       window.dispatchEvent(new CustomEvent('bozzetto:look-restored'));
     }
     frame();
+    // The gallery card's picture was of the figure before.
+    thumb = null;
     link = null;
     syncedAt = -1;
     clearHistory();

@@ -5,7 +5,7 @@ import type { SidePanel } from '../sculpt/ui/SidePanel';
 import { statusToast, type StatusToast } from '../sculpt/ui/statusToast';
 import type { ArmatureHost } from './host';
 import type { ArmatureMount } from './mode';
-import { armatureFigured, clearArmature, handArmature, saveArmature, type ArmatureFile } from './persist';
+import { clearArmature, handArmature, peekArmature, saveArmature, type ArmatureFile } from './persist';
 import { mayStore } from '../ui/deviceStorage';
 
 /**
@@ -56,8 +56,14 @@ export interface ArmatureSlot {
   preload(fromScene?: ArmatureFile | null): Promise<void>;
   /** Mark an armature from the opened scene as pending before preload begins, so saves keep it immediately. */
   seed(file: ArmatureFile): void;
-  /** The armature's current record, or the one queued to load; null when the scene has none. */
+  /**
+   * The armature's current record, or the one waiting to load - which it stays when the load fails, so
+   * that no save made without Armature's code leaves the armature out. Null when the scene has none;
+   * complete once `known` has resolved.
+   */
   record(): ArmatureFile | null;
+  /** Resolves once the record this device keeps for the scene has been read: soon after the page starts, whatever becomes of the load. */
+  known(): Promise<void>;
   /** A start-up load found a record and has not ended: the scene is not empty, it is waiting for its armature. */
   pending(): boolean;
   /** Resolves once the load a first entry began has ended (at once when none began). */
@@ -114,8 +120,13 @@ export function armatureWorkspace(page: ArmaturePage): ArmatureSlot {
 
   /** The device's record being cleared by a remove: the one thing a restore waits for. */
   let clearing: Promise<void> = Promise.resolve();
-  /** Record handed in from an opened scene or Undo, held until mount finishes so saves never drop it. */
+  /** The scene's armature while it is not mounted: the device's record, an opened scene's or an Undo's, held until a mount has it so that saves never drop it. */
   let pendingFile: ArmatureFile | null = null;
+  /** The device's record is read at once, and held as the scene's: a save can come before the load, or without one. */
+  const known = peekArmature().then((file) => {
+    if (file && !mount) pendingFile ??= file;
+  });
+  const posed = (file: ArmatureFile): boolean => Object.keys(file.state.pose ?? {}).length > 0 || Object.keys(file.state.proportions ?? {}).length > 0;
   let quietTimer = 0;
   let waiting = false;
   const showNotice = (): void => {
@@ -127,6 +138,7 @@ export function armatureWorkspace(page: ArmaturePage): ArmatureSlot {
     if (quiet) quietTimer = window.setTimeout(showNotice, 500);
     else showNotice();
     try {
+      await known;
       const { mountArmatureMode } = await import('./mode');
       mount = await mountArmatureMode(host.viewer, host);
       pendingFile = null;
@@ -146,7 +158,8 @@ export function armatureWorkspace(page: ArmaturePage): ArmatureSlot {
       page.changed();
     } catch (err) {
       console.error(err);
-      pendingFile = null;
+      // The armature is still the scene's: pendingFile stays, for the saves and for the next try.
+      if (pendingFile) handArmature({ ...pendingFile, state: { ...pendingFile.state } });
       window.clearTimeout(quietTimer);
       waiting = false;
       page.changed();
@@ -198,7 +211,9 @@ export function armatureWorkspace(page: ArmaturePage): ArmatureSlot {
       waiting = true;
       page.figured(file.figured === true);
     },
-    record: () => mount?.record() ?? pendingFile,
+    // A record that waits is newer than the mount it is to replace (restore).
+    record: () => pendingFile ?? mount?.record() ?? null,
+    known: () => known,
     preload: async (fromScene) => {
       if (loading) return;
       if (fromScene) {
@@ -210,9 +225,9 @@ export function armatureWorkspace(page: ArmaturePage): ArmatureSlot {
         loading = load(true);
         return;
       }
-      const figured = await armatureFigured();
-      if (figured === null || loading) return;
-      page.figured(figured);
+      await known;
+      if (!pendingFile || loading) return;
+      page.figured(pendingFile.figured === true);
       waiting = true;
       page.changed();
       loading = load(true);
@@ -244,6 +259,7 @@ export function armatureWorkspace(page: ArmaturePage): ArmatureSlot {
     bake: () => mount?.bake() ?? null,
     remove: async () => {
       // A load still running finishes first: its mount is what goes.
+      await known;
       if (loading) await loading.catch(() => undefined);
       const gone = mount;
       pendingFile = null;
@@ -268,6 +284,7 @@ export function armatureWorkspace(page: ArmaturePage): ArmatureSlot {
       return file;
     },
     restore: async (file) => {
+      await known;
       pendingFile = file;
       await clearing;
       if (loading) await loading.catch(() => undefined);
@@ -287,8 +304,11 @@ export function armatureWorkspace(page: ArmaturePage): ArmatureSlot {
       await loading;
     },
     atRisk: () => {
-      if (!mount || !mount.altered()) return false;
-      const file = mount.record();
+      const file = pendingFile ?? mount?.record() ?? null;
+      if (!file) return false;
+      // A model read from a file is in no library and in no scene: this is the only copy the app has.
+      if (file.model) return true;
+      if (!(pendingFile ? posed(pendingFile) : mount?.altered())) return false;
       return !(file.project && file.synced);
     },
   };

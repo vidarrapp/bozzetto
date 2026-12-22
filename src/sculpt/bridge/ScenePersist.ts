@@ -347,6 +347,13 @@ export interface SavedScene {
    */
   filed?: boolean;
   /**
+   * Beside `synced` or `filed`: the save they speak of was made with the scene's armature in it, or
+   * the scene had none. Absent where the armature was left out (it stands on a model of its own) and in
+   * every record from before armatures were saved with the scene, whose armature may then exist
+   * nowhere else (ui/workAtRisk). Only the autosave writes it; never in a .bozz file either.
+   */
+  armatureKept?: boolean;
+  /**
    * The scene's name, as the title strip shows it ("Study 14 Nov"). The
    * autosave keeps it; a .bozz file leaves it out, as it does the link.
    */
@@ -375,6 +382,8 @@ export interface SceneStatus {
   synced: boolean;
   /** SavedScene.filed. */
   filed?: boolean;
+  /** SavedScene.armatureKept. */
+  armatureKept?: boolean;
   /** The scene's name, for the card's title; absent in a record from before names. */
   name?: string;
 }
@@ -887,6 +896,8 @@ export class ScenePersist {
   private syncedAt = -1;
   /** The edit count the scene was last written to a file at, or -1 (SavedScene.filed). */
   private filedAt = -1;
+  /** Whether the save those two speak of held the scene's armature (SavedScene.armatureKept). */
+  private armatureKept = false;
 
   /**
    * Last chance to add to a record before it is written - the material
@@ -1016,15 +1027,18 @@ export class ScenePersist {
    * The scene as it stood at `at` (an editCount) is in its project now:
    * a Save to library went up. The record is written again to say so,
    * unless an edit has come since, which it then says instead.
+   * `armature`: the save held the scene's armature, or it had none.
    */
-  markSynced(at: number): void {
+  markSynced(at: number, armature: boolean): void {
     this.syncedAt = at;
+    this.armatureKept = armature;
     this.markDirty(false);
   }
 
   /** The scene as it stood at `at` (an editCount) was written to a file: the record says so, unless an edit has come since. */
-  markFiled(at: number): void {
+  markFiled(at: number, armature: boolean): void {
     this.filedAt = at;
+    this.armatureKept = armature;
     this.markDirty(false);
   }
 
@@ -1041,8 +1055,9 @@ export class ScenePersist {
   }
 
   /** The boot scene is as it was when last written to a file (an autosave that said so). */
-  adoptFiled(): void {
+  adoptFiled(armature: boolean): void {
     this.filedAt = this.edits;
+    this.armatureKept = armature;
   }
 
   /** Whether the scene is as it was when last saved to its project (what the strip calls Saved). */
@@ -1065,8 +1080,9 @@ export class ScenePersist {
    * project): taken without a write, as the record already says so or the
    * open writes it anyway.
    */
-  adoptSynced(): void {
+  adoptSynced(armature: boolean): void {
     this.syncedAt = this.edits;
+    this.armatureKept = armature;
   }
 
   private readonly runScheduled = (): void => {
@@ -1098,10 +1114,12 @@ export class ScenePersist {
     // the put runs is not in this record.
     if (scene.project && this.syncedAt === this.edits) scene.synced = true;
     if (this.filedAt === this.edits) scene.filed = true;
+    if ((scene.synced || scene.filed) && this.armatureKept) scene.armatureKept = true;
     const status: SceneStatus = {
       savedAt: scene.savedAt,
       synced: scene.synced === true,
       ...(scene.filed ? { filed: true } : {}),
+      ...(scene.armatureKept ? { armatureKept: true } : {}),
       ...(scene.project ? { project: { ...scene.project } } : {}),
       ...(scene.unsent ? { unsent: scene.unsent } : {}),
       ...(scene.name ? { name: scene.name } : {}),

@@ -9,7 +9,8 @@ export interface StatusToast {
   set(text: string): void;
   /** Take the notice away without a word (what it announced is over and needs no ending). */
   clear(): void;
-  done(text: string): void;
+  /** How it ended; `ms` for one that says more than that it did. */
+  done(text: string, ms?: number): void;
   /**
    * How it went wrong. Given a button (Sign in again), the notice carries
    * it and stays long enough to be used, with a way to dismiss it sooner.
@@ -18,7 +19,7 @@ export interface StatusToast {
 }
 
 /** How long a failure stays: long enough to be read, and to act on. */
-const FAIL_MS = 9000;
+export const FAIL_MS = 9000;
 /** With a button in it, long enough to reach for the button too. */
 const ACTION_MS = 30000;
 
@@ -39,7 +40,7 @@ export function statusToast(text: string): StatusToast {
       el.textContent = t;
     },
     clear: () => el.remove(),
-    done: (t) => finish(t, 'done', 2400),
+    done: (t, ms) => finish(t, 'done', ms ?? 2400),
     fail: (t, button, ms) => {
       if (!button) {
         finish(t, 'failed', FAIL_MS);

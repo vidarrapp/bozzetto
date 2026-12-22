@@ -591,6 +591,8 @@ export function sanitizeScene(scene: SavedScene): SavedScene {
     project: sanitizeLink(scene.project),
     unsent: isProjectId(scene.unsent) ? scene.unsent : undefined,
     synced: scene.synced === true ? true : undefined,
+    filed: scene.filed === true ? true : undefined,
+    armatureKept: scene.armatureKept === true ? true : undefined,
     name: typeof scene.name === 'string' && scene.name.trim() ? scene.name.trim().slice(0, 80) : undefined,
     references: sanitizeReferences(scene.references),
   });

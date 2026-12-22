@@ -1,7 +1,7 @@
 import { Box3, Color as ThreeColor, Euler, Matrix4, Quaternion, Raycaster, Sphere, Vector2, Vector3 } from 'three';
 import { mat4 } from 'gl-matrix';
 import { CM_PER_M, formatLength, LEGACY_ARMATURE_SCALE, UNITS, type UnitsMarker } from '../viewer/units';
-import { clearArmature, fromSavedArmature, handArmature, markFigured, saveArmature, toSavedArmature } from '../armature/persist';
+import { armatureModel, clearArmature, fromSavedArmature, handArmature, markFigured, peekArmature, saveArmature, toSavedArmature } from '../armature/persist';
 import { replaceText, workAtRisk } from '../ui/workAtRisk';
 import { lookTimes } from '../viewer/lookUnits';
 import { armatureWorkspace, type ArmatureSlot } from '../armature/workspace';
@@ -241,7 +241,8 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
   const askedAlready = sentHere === openKey;
   // The scene the device holds now, as the project it is (null for none): opening that same project
   // again keeps its armature, and nothing of it is at risk.
-  const deviceProject = (await loadSceneStatus().catch(() => null))?.project ?? null;
+  const deviceStatus = await loadSceneStatus().catch(() => null);
+  const deviceProject = deviceStatus?.project ?? null;
   const reopened = !!bootLink && deviceProject?.id === bootLink.id && (deviceProject.scope ?? null) === (bootLink.scope ?? null);
   // Work that exists in its project as saved, or in a file, is not at risk: no question for it.
   const replaceWords = saved && !askedAlready ? replaceText(await workAtRisk(reopened)) : null;
@@ -458,6 +459,7 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
     if (!file) {
       // Nothing loaded yet but a record may wait (the page's own load not begun): the record goes too.
       await clearArmature();
+      forgetFigure();
       return false;
     }
     armatureSelected = false;
@@ -1902,7 +1904,21 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
   let cleanState: unknown = session.getStateManager().getCurrentState();
   let armatureEditSeq = 0;
   let armatureCleanSeq = 0;
-  let sceneSavedArmature = !saved || !!opened?.from || bootSynced || saved?.filed === true;
+  // The scene's armature lives inside the .bozz scene: what the opened one carries is kept for the preload
+  // below. The same project opened again keeps this device's own instead where that one would be lost for
+  // it, unasked: it stands on a model no file holds, or the scene was last saved without a word of it
+  // (SceneStatus.armatureKept).
+  const deviceArmature = reopened && saved?.armature ? await peekArmature() : null;
+  const deviceOnly =
+    !!deviceArmature &&
+    (!!deviceArmature.model || (deviceStatus?.synced === true && !deviceStatus.armatureKept && !(deviceArmature.project && deviceArmature.synced)));
+  const bootArmature = saved?.armature && !deviceOnly ? fromSavedArmature(saved.armature, saved.savedAt) : null;
+  /**
+   * Whether the scene, as last saved or opened, has its armature in that save. A scene opened on purpose
+   * brings its own or starts with none; one that is this device's project again may keep an armature the
+   * project has not got.
+   */
+  let sceneSavedArmature = openedExplicitly || objMesh ? !!bootArmature || !reopened : saved?.armatureKept === true;
   const cleanPoint = (): { state: unknown; arm: number } => ({
     state: session.getStateManager().getCurrentState(),
     arm: armatureEditSeq,
@@ -1961,8 +1977,8 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
     decorate: (scene) => {
       library.saveInto(scene);
       scene.settings = collectSettings();
-      const arm = armatureSlot?.record();
-      if (arm) scene.armature = toSavedArmature(arm);
+      const arm = armatureSlot?.record() ?? null;
+      if (arm && !armatureModel(arm)) scene.armature = toSavedArmature(arm);
     },
     prepare: () => library.beginRestore(),
     abandon: () => library.endRestore(),
@@ -1975,11 +1991,15 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
     hasArmature: hasSceneArmature,
     armatureAtRisk: () => {
       if (!armatureSlot?.atRisk()) return false;
+      if (armatureModel(armatureSlot.record())) return true;
       return !sceneSavedArmature || armatureEditSeq !== armatureCleanSeq;
     },
+    armatureModel: () => armatureModel(armatureSlot?.record() ?? null),
+    known: () => armatureSlot?.known() ?? Promise.resolve(),
     onSceneReplaced: async (sameProject, armature, savedAt) => {
       // A scene carrying its own armature restores it; otherwise the old scene's armature goes
-      // unless it is the same project reopened.
+      // unless it is the same project reopened. One on a model no file holds stays for its own project.
+      if (sameProject && armatureModel(armatureSlot?.record() ?? null)) return;
       if (armature) {
         await armatureSlot?.restore(fromSavedArmature(armature, savedAt));
         scenePanel?.refresh();
@@ -1993,6 +2013,8 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
       persist.clearFiled();
       await persist.idle();
       await clearSavedScene();
+      // The slot is the opened scene's now, to be written with whatever comes next.
+      persist.markDirty(false);
     },
     cleanPoint,
     onSceneClean: markSceneClean,
@@ -2041,21 +2063,20 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
       refreshReadout();
     },
     syncPoint: () => persist.editCount(),
-    onSynced: (at) => {
-      persist.markSynced(at);
+    onSynced: (at, armature) => {
+      persist.markSynced(at, armature);
       refreshReadout();
     },
-    onFiled: (at) => persist.markFiled(at),
+    onFiled: (at, armature) => persist.markFiled(at, armature),
   });
   strip.onRename = (name) => fileActions.rename(name);
   // A scene always has a name: the project's, the one it was kept under,
   // the autosave's, or today's study.
   fileActions.adoptName(openedName ?? bootLink?.title ?? saved?.name ?? (saved?.savedAt ? defaultSceneName(new Date(saved.savedAt)) : await newSceneName()));
   fileActions.adoptLink(bootLink);
-  // The armature lives inside the .bozz scene: if the opened scene carries one, keep it for the
-  // preload below; otherwise a scene opened on purpose (template, another project, device copy,
-  // imported model) starts with none so an old armature never carries across scenes.
-  const bootArmature = saved?.armature ? fromSavedArmature(saved.armature, saved.savedAt) : null;
+  // The opened scene's armature is the device's record from here; a scene opened on purpose (template,
+  // another project, device copy, imported model) without one starts with none, so an old armature
+  // never carries across scenes.
   if (bootArmature) {
     if (mayStore()) await saveArmature(bootArmature);
   } else if ((openedExplicitly || objMesh) && !reopened) {
@@ -2676,8 +2697,8 @@ export async function mountSculptMode(viewer: Viewer): Promise<() => void> {
     return true;
   };
   persist.install();
-  if (bootLink && bootSynced) persist.adoptSynced();
-  if (saved?.filed === true) persist.adoptFiled();
+  if (bootLink && bootSynced) persist.adoptSynced(sceneSavedArmature);
+  if (saved?.filed === true) persist.adoptFiled(sceneSavedArmature);
   // A scene opened from a library card or from Projects replaces the one in
   // the autosave: write it, with its link, as soon as the grace allows, so
   // a reload before the first stroke comes back to it and not to whatever

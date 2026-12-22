@@ -3,7 +3,7 @@ import { fileMenuItems } from './menuShape';
 import { keyFor } from './viewMenu';
 import { recentMenuItem } from './recentMenu';
 import { recordRecent } from '../../ui/recent';
-import { statusToast, type StatusToast } from './statusToast';
+import { FAIL_MS, statusToast, type StatusToast } from './statusToast';
 import { downloadBlob, stampName } from '../bridge/SceneFile';
 import { NotUploadedError, type FileActions } from '../bridge/FileActions';
 import { AuthExpiredError, type Role, type SignInVia } from '../../admin/api';
@@ -116,6 +116,7 @@ export class FileMenu {
             const blob = await this.actions.packFile(this.includeReferences);
             downloadBlob(blob, stampName('bozz'));
             this.actions.markClean(); // this scene now exists outside the browser
+            this.sayLeftOut();
           },
         },
         // The pictures stay with the person's own file; the library and Publish never get them.
@@ -139,6 +140,7 @@ export class FileMenu {
             const kept = await this.actions.keepOnDevice();
             recordRecent({ id: kept.id, kind: 'lib', name: kept.name, place: 'This device' });
             this.menu.note('Kept on this device');
+            this.sayLeftOut();
           },
         },
       ],
@@ -200,6 +202,12 @@ export class FileMenu {
     if (this.role !== null && this.role !== 'guest') return this.saveToLibrary();
     const kept = (await this.hooks.keepNow?.()) ?? false;
     this.menu.note(kept ? 'Kept on this device' : 'Saving on this device is off. File, Save file keeps this work.');
+  }
+
+  /** After a save as a file or on this device: what of the scene it does not hold, if anything. */
+  private sayLeftOut(): void {
+    const left = this.actions.leftOut();
+    if (left) statusToast('').fail(`The scene is saved. ${left}`);
   }
 
   /** File > Rename…: ask for the name, and give it to the scene. */
@@ -298,6 +306,7 @@ export class FileMenu {
       // sign-in offered: signing in again would not lift it.
       if (role === 'suspended') statusToast('').fail(`${this.suspension} The scene was saved as a .bozz file instead.`);
       else this.menu.note('Saved as a .bozz file');
+      this.sayLeftOut();
       return;
     }
     const place = this.place();
@@ -308,7 +317,8 @@ export class FileMenu {
     const status = statusToast(`Saving to ${place}...`);
     try {
       const link = await this.actions.uploadToProjects((text) => status.set(text));
-      status.done(`Saved to ${place}: ${link.title}`);
+      const left = this.actions.leftOut();
+      status.done(`Saved to ${place}: ${link.title}${left ? `. ${left}` : ''}`, left ? FAIL_MS : undefined);
       this.noteOpened();
       if (role === 'expired') void this.onSignInChange?.();
     } catch (err) {
