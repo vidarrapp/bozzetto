@@ -11,6 +11,8 @@
 //   keeps the model.
 // - savedWorkOldRecord: a scene saved by a build from before armatures were saved with the scene says
 //   nothing of its armature, so that armature is asked about before it is replaced.
+// - savedWorkQueue: an armature in the scene writes nothing by standing there. It wrote its figure mark
+//   on every frame, and a save, the one of a page that closes too, waited behind all of them.
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { openSculpt } from './lib.mjs';
@@ -331,6 +333,28 @@ export const suites = {
     } finally {
       await ctx.close();
     }
+  },
+
+  async savedWorkQueue(page, base, t) {
+    await openSculpt(page, base, '&q=low');
+    await pose(page);
+    await page.evaluate(() => window.__sculpt.persist.settle());
+    const idle = await page.evaluate(async () => {
+      const { transaction } = IDBDatabase.prototype;
+      let made = 0;
+      IDBDatabase.prototype.transaction = function (...args) {
+        made++;
+        return transaction.apply(this, args);
+      };
+      let frames = 0;
+      for (const until = performance.now() + 3000; performance.now() < until; frames++) {
+        window.__sculpt.viewer.invalidate();
+        await new Promise((r) => requestAnimationFrame(r));
+      }
+      IDBDatabase.prototype.transaction = transaction;
+      return { frames, made };
+    });
+    t.ok(idle.frames > 5 && idle.made <= 2, `frames drawn with an armature in the scene leave the store alone (${show(idle)})`);
   },
 
   async savedWorkOldRecord(page, base, t) {
