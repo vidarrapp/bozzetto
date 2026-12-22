@@ -42,7 +42,7 @@ A posable mannequin, for reference or as the start of a sculpt, and the first of
 
 Pick **Create → New scene** in the gallery. No sign-in needed, and nothing leaves your device unless you sign in and save or publish.
 
-- **Brushes.** Nine on `1` to `9`: Crease, Move, Standard clay, Inflate, Pinch, Flatten, Rake, Drag and Polish. `Shift` smooths and `Alt` carves from any brush. Each brush keeps its own size and settings.
+- **Brushes.** Nine on `1` to `9`: Crease, Move, Standard clay, Inflate, Pinch, Flatten, Rake, Drag and Polish. `Shift` smooths from any brush, and `Alt` turns a stroke over: Standard clay carves, and Crease, which cuts, raises. Each brush keeps its own size and settings.
 - **Pencil pressure.** Apple Pencil pressure drives the strength of the stroke. Strength is set in centimetres for the brushes that push the surface.
 - **Profile curves.** Clay, Crease, Polish and the Rake's tines each have a falloff curve you can edit, with presets.
 - **Masking.** Paint a mask with `Ctrl`, mask one side of an edge loop with `Ctrl`+`Shift`+drag, and extract a masked region as a new object.
@@ -135,7 +135,7 @@ Every key can be changed under **Edit → Preferences**. **Help → Hotkeys** (`
 
 | Input | Action |
 | --- | --- |
-| Drag on the model with the pen or mouse | Sculpt (`Alt` carves, `Shift` smooths) |
+| Drag on the model with the pen or mouse | Sculpt (`Alt` turns the stroke over, `Shift` smooths) |
 | `1` to `9` | Brushes |
 | `B` / `S`, held while dragging | Brush size / strength |
 | `X` | Symmetry for the current brush |
