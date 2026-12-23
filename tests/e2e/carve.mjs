@@ -287,7 +287,7 @@ export const suites = {
     t.ok(r.masked > 0 && r.presses === '0/1', `a drag on the model masks, and the app has one press of the left button (${show(r)})`);
     r = await step(drag(on, [80, 0]), { altKey: true });
     t.ok(r.masked < r.from, `with Alt it unmasks (${show(r)})`);
-    await page.evaluate(() => window.__sculpt.session.maskOperation('clear'));
+    await page.keyboard.press('Control+c'); // clear the mask
     was = await state();
     r = await step(drag(off, [0, 100]));
     t.ok(r.zoom > 1.05 && r.masked === 0, `a drag down off the model zooms out and masks nothing (${show(r)})`);
@@ -302,11 +302,11 @@ export const suites = {
     r = await step(drag(off, [0, 0]));
     r = await step(drag(on, [0, 90]), { shiftKey: true });
     t.ok(r.masked > was.n * 0.2 && r.masked < was.n * 0.8, `Ctrl + Shift + drag masks a side of an edge loop (${show(r)})`);
-    await page.evaluate(() => window.__sculpt.session.maskOperation('clear'));
+    await page.keyboard.press('Control+c'); // clear the mask
     was = await state();
     r = await step(drag(on, [80, 0]), {}, 'pen');
     t.ok(r.masked > 0, `a pen's tip with Ctrl masks as the mouse does (${show(r)})`);
-    await page.evaluate(() => window.__sculpt.session.maskOperation('clear'));
+    await page.keyboard.press('Control+c'); // clear the mask
     was = await state();
 
     // Firefox gives no capture for a pointer it never sent down, so what goes on over a panel has to be brought back.
@@ -320,7 +320,7 @@ export const suites = {
     }, on);
     r = await step([]);
     t.ok(r.masked > 0 && !(await page.evaluate(() => window.__sculpt.input.penBusy())), `a drag let go over a panel is over (${show(r)})`);
-    await page.evaluate(() => window.__sculpt.session.maskOperation('clear'));
+    await page.keyboard.press('Control+c'); // clear the mask
     was = await state();
 
     // The browser's own menu, which Shift asks for whatever the page says, can take the release.
@@ -332,7 +332,7 @@ export const suites = {
     t.ok(Math.abs(was.far - left) < 1e-6, 'nor does a zoom go on after it');
     r = await step([...drag(on, [0, 90]).slice(0, -1), ...drag(on, [80, 0]).slice(1)]);
     t.ok(r.masked > 0 && r.presses === '0/1,0/1', `and the press after it is a press (${show(r)})`);
-    await page.evaluate(() => window.__sculpt.session.maskOperation('clear'));
+    await page.keyboard.press('Control+c'); // clear the mask
     was = await state();
 
     // The right button is still the right button's.
@@ -345,7 +345,7 @@ export const suites = {
     t.eq(r.presses, '0/1', 'the right button let go while the left is held is no press');
 
     // Chrome and Safari give Ctrl and the left button its pointerdown, and nothing is made of that.
-    await page.evaluate(() => window.__sculpt.session.maskOperation('clear'));
+    await page.keyboard.press('Control+c'); // clear the mask
     was = await state();
     const real = await stroke(page, { keys: ['Control'] });
     was = await state();
