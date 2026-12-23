@@ -1217,10 +1217,10 @@ each has an invisible pick circle 44 px across.
   selected, and its move gizmo moves it. Dimmer while the joint cannot bend toward it.
 - **Look-at** (head): the same arrowhead and dashed line, to a point in the
   scene (kept in the record, in every undo step, mirrored by Mirror pose and
-  put back a head and a half in front of the face by Reset pose; a record with
-  none gets it there). Dragging it moves it in the plane that faces the camera
-  through where it is, anywhere on the screen, under the pointer. The head
-  faces it all the time, after anything that changes the figure: the head and
+  put back half a metre in front of the head by Reset pose, on every figure
+  alike; a record with none gets it there). Dragging it moves it in the plane
+  that faces the camera through where it is, anywhere on the screen, under
+  the pointer. The head faces it all the time, after anything that changes the figure: the head and
   the neck are worked out from the chest as it stands, as a turn and a tilt
   with no roll, so they are a function of the body's pose and the point (the
   hips away and back leave the head as it was). The neck takes about half the

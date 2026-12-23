@@ -119,8 +119,13 @@ export const LOOK_TILT_MAX = 60;
  */
 export const LOOK_NECK_SHARE = 0.5;
 export const LOOK_TORSO_SHARE = 0.12;
-/** How far in front of the head its look-at target sits, in head heights. */
-const LOOK_DISTANCE = 1.5;
+/**
+ * How far in front of the head its look-at target starts, in metres: half a metre (owner call), from
+ * where the look starts (LOOK_FROM). A length in the scene, as POLE_DISTANCE is, the same on every
+ * figure. It was one and a half of the head's bone, which on a mannequin is a stub of about 6 cm, so
+ * the target sat 9 cm out, inside the head.
+ */
+const LOOK_DISTANCE = 0.5;
 /** How far along its bone the head's look-at starts from: about eye height. */
 const LOOK_FROM = 0.55;
 /** How far from its joint a pole target starts by default, in metres (50 cm absolute). */
@@ -1236,11 +1241,9 @@ export class Armature {
     return out.set(0, 0, 1).applyQuaternion(_lq);
   }
 
-  /** How far the look-at target starts from the head: a head and a half in front of it. */
+  /** How far the look-at target starts from the head: half a metre, whatever the figure's size and proportions. */
   lookDistance(): number {
-    const rest = this.look ? this.rest.get(this.look.head) : undefined;
-    const p = this.look ? this.props.get(this.look.head) : undefined;
-    return rest ? LOOK_DISTANCE * rest.length * (p?.length ?? 1) : 0;
+    return this.look ? this.len(LOOK_DISTANCE) : 0;
   }
 
   /** Where a new look-at target goes: out from the head along where it faces. */
