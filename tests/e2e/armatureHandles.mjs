@@ -163,6 +163,9 @@ const chainPose = (page) =>
   });
 const poseGap = (p, q, bones = ['neck', 'head']) => Math.max(...bones.flatMap((b) => p[b].map((v, i) => Math.abs(v - q[b][i]))));
 
+/** How far in front of the head a new look-at target sits, in centimetres: half a metre, on every figure. */
+const LOOK_OUT = 50;
+
 const lookAtPoint = (page) => page.evaluate(() => window.__armature.state().look);
 
 /** Drag the look-at target by `dx, dy` page pixels with the mouse; returns where the pointer ended. */
@@ -179,14 +182,14 @@ async function armatureHandlesLook(page, base, t) {
   await boot(page, base);
   const state0 = await page.evaluate(() => window.__armature.state());
   t.ok(Array.isArray(state0.look) && state0.look.length === 3, `the record keeps the look-at target as a point in the world (${state0.look})`);
-  const front = await page.evaluate(() => {
+  const front = await page.evaluate((out) => {
     const arm = window.__armature.armature;
     const V = arm.root.position.constructor;
     const eye = arm.lookFromWorld(new V());
     const f = arm.lookForward(new V());
-    return eye.addScaledVector(f, arm.lookDistance()).toArray();
-  });
-  t.ok(dist(state0.look, front) < 0.05, `a new figure has it in front of the head, a head and a half out (${dist(state0.look, front).toFixed(3)} cm off)`);
+    return eye.addScaledVector(f, out).toArray();
+  }, LOOK_OUT);
+  t.ok(dist(state0.look, front) < 0.05, `a new figure has it in front of the head, half a metre out (${dist(state0.look, front).toFixed(3)} cm off)`);
 
   // Dragged far to one side by the mouse: the handle goes where the pointer goes, anywhere on the screen.
   const grab = await page.evaluate(() => window.__armature.ballOnScreen('look:head'));
@@ -346,7 +349,7 @@ async function armatureHandlesLook(page, base, t) {
   t.ok(dist(opened.look, kept.s) < 1e-3 && opened.pose === kept.pose, 'a project file opened gives the target back');
 
   // A record from before the target was kept: it goes in front of the head.
-  const old = await page.evaluate(() => {
+  const old = await page.evaluate((out) => {
     const a = window.__armature;
     const arm = a.armature;
     const V = arm.root.position.constructor;
@@ -355,8 +358,8 @@ async function armatureHandlesLook(page, base, t) {
     arm.restore(s);
     const eye = arm.lookFromWorld(new V());
     const f = arm.lookForward(new V());
-    return { look: a.state().look, expect: eye.addScaledVector(f, arm.lookDistance()).toArray() };
-  });
+    return { look: a.state().look, expect: eye.addScaledVector(f, out).toArray() };
+  }, LOOK_OUT);
   t.ok(old.look && dist(old.look, old.expect) < 0.05, `an old record, with none, has it in front of the head as it faces (${old.look ? dist(old.look, old.expect).toFixed(3) : 'none'} cm off)`);
 
   // Mirror pose and Reset pose.
@@ -378,7 +381,7 @@ async function armatureHandlesLook(page, base, t) {
   });
   t.ok(Math.abs(mirrored.after[0] - (2 * mirrored.mid - mirrored.before[0])) < 0.05 && Math.abs(mirrored.after[1] - mirrored.before[1]) < 0.05 && Math.abs(mirrored.after[2] - mirrored.before[2]) < 0.05, `Mirror pose reflects the target across the hips' middle (x ${mirrored.before[0].toFixed(1)} to ${mirrored.after[0].toFixed(1)})`);
   t.ok((await faceError(page)) < 0.6, 'and the head faces it');
-  const reset = await page.evaluate(() => {
+  const reset = await page.evaluate((out) => {
     const a = window.__armature;
     const arm = a.armature;
     const V = arm.root.position.constructor;
@@ -386,9 +389,53 @@ async function armatureHandlesLook(page, base, t) {
     a.commit();
     const eye = arm.lookFromWorld(new V());
     const f = arm.lookForward(new V());
-    return { look: a.state().look, expect: eye.addScaledVector(f, arm.lookDistance()).toArray() };
-  });
+    return { look: a.state().look, expect: eye.addScaledVector(f, out).toArray() };
+  }, LOOK_OUT);
   t.ok(dist(reset.look, reset.expect) < 0.05, `Reset pose puts the target back in front of the head (${dist(reset.look, reset.expect).toFixed(3)} cm off)`);
+
+  // Half a metre is a length in the scene: the same on a mannequin and on the blocks, and on the
+  // smallest and the largest figure the panel's sliders make, and the head looks straight at it on
+  // each. A target the person placed is theirs: it keeps its own distance as the head turns, and a
+  // record that has one, nearer than a new one's, reads back with it where it was.
+  for (const figure of ['mannequin-male-realistic', 'mannequin-female-stylized', 'placeholder-female']) {
+    await page.evaluate((id) => window.__armature.figure(id), figure);
+    await page.waitForFunction((id) => window.__armature.armature.rig.id === id, figure, { timeout: 30_000 });
+    const sizes = await page.evaluate(() => {
+      const a = window.__armature;
+      const arm = a.armature;
+      const V = arm.root.position.constructor;
+      const read = (what) => {
+        const eye = arm.lookFromWorld(new V());
+        const to = arm.lookTarget(new V()).sub(eye);
+        const d = to.length();
+        return { what, d, ahead: arm.lookForward(new V()).dot(to.normalize()), inRange: arm.lookInRange() };
+      };
+      const all = (k) => {
+        for (const b of arm.rig.bones) arm.setProportions(b.name, { size: k, length: k }, false);
+        arm.resetPose();
+        arm.holdLook();
+      };
+      const out = [read('as it comes')];
+      for (const k of [0.5, 2]) {
+        all(k);
+        out.push(read(`every part at ${k}`));
+      }
+      all(1);
+      const eye = arm.lookFromWorld(new V());
+      a.look(eye.x, eye.y, eye.z + 20);
+      a.turn('head', 0, 15, 0);
+      const carried = read('carried').d;
+      const saved = a.state();
+      arm.resetPose();
+      arm.restore(saved);
+      const back = a.state().look;
+      arm.resetPose();
+      return { out, carried, gone: Math.hypot(...back.map((v, i) => v - saved.look[i])) };
+    });
+    for (const s of sizes.out) t.ok(Math.abs(s.d - LOOK_OUT) < 0.05 && s.ahead > 0.9999 && s.inRange, `${figure}, ${s.what}: the target starts ${s.d.toFixed(2)} cm from the head, straight ahead of it`);
+    t.ok(Math.abs(sizes.carried - 20) < 0.5, `${figure}: a target placed 20 cm out keeps its own distance as the head is turned by hand (${sizes.carried.toFixed(2)} cm)`);
+    t.ok(sizes.gone < 1e-3, `${figure}: and a record with it reads back with it where it was (${sizes.gone.toExponential(1)} cm off)`);
+  }
 }
 
 /** The knee's or elbow's angle round the limb, as the aim reads it, for a world point. */

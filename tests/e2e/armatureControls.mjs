@@ -385,7 +385,7 @@ async function armatureLook(page, base, t) {
   await page.waitForTimeout(500);
   const palette = await page.evaluate(() => window.__armature.handlePalette());
 
-  // The target: in front of the face, along where the head faces, a head and a half away.
+  // The target: in front of the face, along where the head faces, half a metre away.
   const front = await page.evaluate(() => {
     const a = window.__armature;
     const arm = a.armature;
@@ -393,15 +393,13 @@ async function armatureLook(page, base, t) {
     const from = arm.lookFromWorld(new V());
     const arrow = a.handleLook('look:head');
     const dash = a.handleLook('dash:head');
-    const head = arm.jointWorld('head');
-    const tip = arm.effectorWorld('head', new V(), 1);
-    return { from: from.toArray(), arrow, dash, forward: arm.lookForward(new V()).toArray(), headHeight: head.distanceTo(tip), hasChain: arm.chains().some((c) => c.id === 'head') };
+    return { from: from.toArray(), arrow, dash, forward: arm.lookForward(new V()).toArray(), hasChain: arm.chains().some((c) => c.id === 'head') };
   });
   const off = front.arrow.position.map((v, i) => v - front.from[i]);
   t.ok(!front.hasChain, "the head has no reach chain any more: its handle is the look-at target");
   t.ok(
-    Math.abs(Math.hypot(...off) / front.headHeight - 1.5) < 0.1 && off[2] > 0.95 * Math.hypot(...off),
-    `the look-at target sits ${(Math.hypot(...off) / front.headHeight).toFixed(2)} head heights in front of the face, along where the head faces`,
+    Math.abs(Math.hypot(...off) - 50) < 0.05 && off[2] > 0.95 * Math.hypot(...off),
+    `the look-at target sits ${Math.hypot(...off).toFixed(2)} cm in front of the head, along where the head faces`,
   );
   t.ok(
     front.arrow.shape === 'arrow' && dist(front.arrow.toward, front.from) < 1e-6 && front.dash.shape === 'dash' && dist(front.dash.from, front.from) < 1e-6 && dist(front.dash.toward, front.arrow.position) < 1e-6,
