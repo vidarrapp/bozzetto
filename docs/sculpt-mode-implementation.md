@@ -434,6 +434,7 @@ and return on exit.
 | alt + click | select model under cursor | inert until multi-mesh ships |
 | alt + q | isolate model | reserved (multi-mesh) |
 | ctrl + left drag | mask (paint) | temporary Masking tool while held |
+| ctrl + left press, Firefox on a Mac | as in every other browser | Firefox sends it as a pointermove (button 2, buttons 1), never a pointerdown; `src/ui/ctrlPress.ts` makes the pointerdown. With shift as well Firefox opens its own menu, which a page cannot prevent |
 | ctrl + alt + left drag | unmask | Masking tool, negative |
 | ctrl + z / ctrl + shift + z | undo / redo | |
 | ctrl + d | subdivide (add a level) | top level only; confirm dialog past 4M tris (upstream parity, restored after a 4070 held 60fps at 4M), hard ceiling 16M |
