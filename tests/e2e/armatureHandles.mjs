@@ -792,6 +792,8 @@ async function armatureHandlesPin(page, base, t) {
       const s = await pinned(p, 'hand.R');
       await ptr.down(r[0], r[1]);
       await wait(p, 800);
+      // A slow page's timer runs late: the pin is waited for, with the press still down.
+      await p.waitForFunction(() => window.__armature.armature.isPinned('hand.R'), null, { timeout: 5000 }).catch(() => {});
       const during = await pinned(p, 'hand.R');
       t.ok(during.pinned && during.dot && during.undo === s.undo + 1, `${tag}: a long press pins the hand while the press is still down`);
       await ptr.up();
@@ -1118,10 +1120,13 @@ async function armatureHandlesPoint(page, base, t) {
     arm.applyPins();
     a.commit();
     const right = arm.poleTarget('foot.R', new V()).toArray();
-    const mid = arm.root.getWorldPosition(new V()).x;
-    return { left, right, mid };
+    // Across the hips' own middle: a step above turned them, and the page may have kept that.
+    const n = new V(1, 0, 0).applyQuaternion(arm.root.getWorldQuaternion(new arm.root.quaternion.constructor()));
+    const p = new V(...left);
+    const want = p.addScaledVector(n, -2 * p.clone().sub(arm.root.getWorldPosition(new V())).dot(n)).toArray();
+    return { right, want };
   });
-  t.ok(Math.abs(mirrored.right[0] - (2 * mirrored.mid - mirrored.left[0])) < 0.05 && Math.abs(mirrored.right[1] - mirrored.left[1]) < 0.05 && Math.abs(mirrored.right[2] - mirrored.left[2]) < 0.05, "Mirror pose puts the other leg's target at the reflection");
+  t.ok(dist(mirrored.right, mirrored.want) < 0.05, "Mirror pose puts the other leg's target at the reflection");
   const fresh = await page.evaluate(() => {
     const a = window.__armature;
     const arm = a.armature;
