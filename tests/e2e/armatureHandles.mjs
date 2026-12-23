@@ -194,10 +194,10 @@ async function armatureHandlesLook(page, base, t) {
   // Dragged far to one side by the mouse: the handle goes where the pointer goes, anywhere on the screen.
   const grab = await page.evaluate(() => window.__armature.ballOnScreen('look:head'));
   const before = await chainPose(page);
-  const far = await dragLook(page, 40, -10);
+  const far = await dragLook(page, 100, -25);
   const held = await page.evaluate(() => ({ at: window.__armature.ballOnScreen('look:head'), look: window.__armature.handleLook('look:head') }));
   const gap = Math.hypot(held.at[0] - far.end[0], held.at[1] - far.end[1]);
-  t.ok(gap < 6, `the target is under the pointer, 40 px aside (${gap.toFixed(1)} px off)`);
+  t.ok(gap < 6, `the target is under the pointer, 100 px aside (${gap.toFixed(1)} px off)`);
   const mid = await chainPose(page);
   await far.up();
   const after = await chainPose(page);
