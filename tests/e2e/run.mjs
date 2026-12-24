@@ -68,6 +68,7 @@ import { suites as stageScene } from './stageScene.mjs';
 import { suites as spotLights } from './spotLights.mjs';
 import { suites as lightGizmo } from './lightGizmo.mjs';
 import { suites as spotLine } from './spotLine.mjs';
+import { suites as groundShadows } from './groundShadows.mjs';
 import { suites as guidePerWorkspace } from './guidePerWorkspace.mjs';
 import { suites as profileCurves } from './profileCurves.mjs';
 import { suites as quadRemesh } from './quadRemesh.mjs';
@@ -135,6 +136,7 @@ const suites = {
   ...spotLights,
   ...lightGizmo,
   ...spotLine,
+  ...groundShadows,
   ...guidePerWorkspace,
   ...objNumbering,
   ...importModel,
