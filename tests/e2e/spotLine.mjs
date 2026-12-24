@@ -1,10 +1,10 @@
 // The shadow-only ground and a spot light (package spotline): a spot's shadow showed a thin dark
 // line along the ground's edge, over the whole width of the light's shadow frustum, and a long
-// shadow stopped at the edge as a hard line. The catcher is now wider than before and its shadow
-// thins out towards its edge.
+// shadow stopped at the edge as a hard line. The catcher is the floor's own plane, and its shadow
+// thins out as the floor does.
 //
 // spotLine: no line along the edge outside the shadow (and none with the spot off), the shadow
-// still dark near the model and thinning to nothing at the edge, the catcher wider than the floor.
+// still dark near the model and thinning to nothing at the edge, the catcher the floor's size.
 import { openSculpt } from './lib.mjs';
 
 const SHOTS = '/tmp/claude-0/-home-user-bozzetto/6fb1e4da-2bbc-5c1e-9aed-93e15a9835c4/scratchpad/app/spotline';
@@ -164,19 +164,20 @@ export const suites = {
     t.eq(bareOff.n, 0, `and none with the spot off (${bareOff.n})`);
     await subjectShown(true);
 
-    // The plane itself: the shadow-only ground is four times the subject's largest side across
-    // (Vidar, 2026-12-18: a metre for the 25 cm sphere, where it was 5.3 m). Floor and back lays it out
-    // again, after the size set by hand above.
-    await page.evaluate(() => window.__bozzetto.setGround('floor'));
-    await frames(page, 3);
-    await page.evaluate(() => window.__bozzetto.setGround('shadow'));
-    await frames(page, 3);
-    const sized = await page.evaluate(() => {
-      const v = window.__bozzetto;
-      const size = v.subjectBox.getSize(v.ground.position.clone());
-      return { span: v.ground.scale.x, side: Math.max(size.x, size.z) };
-    });
-    t.ok(Math.abs(sized.span - sized.side * 4) < 0.01, `the shadow ground is four times the subject's largest side (${sized.span.toFixed(1)} cm for ${sized.side.toFixed(1)} cm)`);
+    // The plane itself: the shadow-only ground is the floor's (owner report, 2026-12-23: the shadow should
+    // fade where the floor does; from 2026-12-18 it was four times the subject's largest side). Floor and
+    // back lays it out again, after the size set by hand above.
+    const sized = async (mode) => {
+      await page.evaluate((m) => window.__bozzetto.setGround(m), mode);
+      await frames(page, 3);
+      return page.evaluate(() => {
+        const { position: at, scale } = window.__bozzetto.ground;
+        return { at: at.toArray(), span: scale.x };
+      });
+    };
+    const floor = await sized('floor');
+    const only = await sized('shadow');
+    t.ok(only.span === floor.span && `${only.at}` === `${floor.at}`, `the shadow ground is the floor's plane (${only.span.toFixed(1)} cm across, the floor ${floor.span.toFixed(1)})`);
     t.eq(await page.evaluate(() => window.__bozzetto.ground.material.depthWrite), false, 'and it writes no depth, so the cavity does not see it');
 
     t.eq(errors.length, 0, `no page errors (${errors.join('; ').slice(0, 200)})`);
