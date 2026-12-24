@@ -648,6 +648,8 @@ export class Viewer {
    * loop draws in that frame first).
    */
   private readbackHold = false;
+  /** Input came while a picture waited to be read: the still frame starts over once it has been (endReadback). */
+  private activityHeld = false;
   /** When the picture last changed (invalidate), for the still frame's wait. */
   private lastChange = 0;
   /** The scene pass, whose MSAA follows the anti-aliasing mode. */
@@ -4096,7 +4098,9 @@ export class Viewer {
 
   /** Input over the view, a key, or a panel control moved (see the constructor). */
   private readonly onActivity = (): void => {
-    this.invalidate();
+    // Not under a smoothed picture that waits to be read: a plain frame would be read in its place.
+    if (this.readbackHold) this.activityHeld = true;
+    else this.invalidate();
     this.wake();
   };
 
@@ -4361,6 +4365,10 @@ export class Viewer {
     if (!this.readbackHold) return;
     this.readbackHold = false;
     this.lampsBack();
+    if (this.activityHeld) {
+      this.activityHeld = false;
+      this.invalidate();
+    }
   }
 
   private setRenderScale(maxRatio: number): void {
