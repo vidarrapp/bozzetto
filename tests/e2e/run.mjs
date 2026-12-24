@@ -65,6 +65,7 @@ import { suites as stage } from './stage.mjs';
 import { suites as stageEdges } from './stageEdges.mjs';
 import { suites as stageLights } from './stageLights.mjs';
 import { suites as stageScene } from './stageScene.mjs';
+import { suites as stageStill } from './stageStill.mjs';
 import { suites as spotLights } from './spotLights.mjs';
 import { suites as lightGizmo } from './lightGizmo.mjs';
 import { suites as spotLine } from './spotLine.mjs';
@@ -132,6 +133,7 @@ const suites = {
   ...stageEdges,
   ...stageLights,
   ...stageScene,
+  ...stageStill,
   ...spotLights,
   ...lightGizmo,
   ...spotLine,

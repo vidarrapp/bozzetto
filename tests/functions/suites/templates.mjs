@@ -149,6 +149,22 @@ export async function run({ checks, off, compileShared, repo }) {
   r = await owner('PUT', '/admin/api/projects/tm-reel', { json: { units: 'cm' } });
   t.report();
 
+  // --- a camera saved whole ---------------------------------------------------------
+  t = checks('functions: a camera saved whole replaces the one before');
+  // Whichever order the fields come back in.
+  const told = (status, camera) => JSON.stringify([status, Object.entries(camera ?? {}).sort(([a], [b]) => (a < b ? -1 : 1))]);
+  const saveCamera = async (camera) => {
+    const { status } = await owner('PUT', '/admin/api/projects/tm-reel', { json: { camera } });
+    return told(status, (await call('GET', '/api/projects/tm-reel')).json?.camera);
+  };
+  // As Viewer.getCameraState writes one: the projection is named only when it is orthographic.
+  const perspective = { autoFrame: false, position: [0, 10, 60], target: [0, 10, 0], focalLength: 50, dof: { enabled: false, fStop: 4, focus: 0.5 } };
+  const orthographic = { ...perspective, projection: 'orthographic' };
+  t.eq(await saveCamera(orthographic), told(200, orthographic), 'an orthographic camera is kept');
+  t.eq(await saveCamera({ autoFrame: false }), told(200, orthographic), 'a patch of one field changes that field alone');
+  t.eq(await saveCamera(perspective), told(200, perspective), 'saved again in perspective, it is that');
+  t.report();
+
   t = checks('functions: manifests name the files host, after a patch');
   r = await owner('PUT', '/admin/api/projects/tm-reel', { json: { title: 'A reel' } });
   m = (await call('GET', '/api/projects/tm-reel')).json;
