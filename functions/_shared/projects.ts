@@ -587,6 +587,15 @@ export interface Patched {
 }
 
 /**
+ * What a whole camera says by leaving it out: Viewer.getCameraState names
+ * the projection only when it is orthographic. A whole camera is known by
+ * its focal length, which it always has; undefined is not written to the
+ * row. A patch of single fields keeps the projection there is.
+ */
+const unsaid = (camera: unknown): object =>
+  camera && typeof camera === 'object' && 'focalLength' in camera ? { projection: undefined } : {};
+
+/**
  * A patch applied to a row, as PUT takes one on either side: fields left
  * out are kept; frames, stages, fps and the row's size are validated; a
  * scene's counts are a completed upload's alone. The same for owner tools
@@ -596,7 +605,7 @@ export function patched(row: ProjectRow, patch: Record<string, unknown>): Patche
   const data = JSON.parse(row.data) as ProjectData;
   const next: ProjectData = {
     defaults: { ...data.defaults, ...((patch.defaults as object) ?? {}) },
-    camera: { ...data.camera, ...((patch.camera as object) ?? {}) },
+    camera: { ...data.camera, ...unsaid(patch.camera), ...((patch.camera as object) ?? {}) },
     lighting: 'lighting' in patch ? patch.lighting : data.lighting,
     material: 'material' in patch ? patch.material : data.material,
     environment: 'environment' in patch ? patch.environment : data.environment,
