@@ -5,6 +5,7 @@ import {
   Frustum,
   Group,
   HemisphereLight,
+  type LightShadow,
   MathUtils,
   Matrix4,
   type Mesh,
@@ -19,7 +20,8 @@ import {
   Vector3,
   VSMShadowMap,
 } from 'three';
-import type { WebGPURenderer } from 'three/webgpu';
+import { float, min, reference, renderGroup, select, smoothstep, vec3, type vec4 } from 'three/tsl';
+import { ShadowNode, type WebGPURenderer } from 'three/webgpu';
 import { detectQuality, SHADOW_TIERS, type ShadowTier } from './quality';
 import { hexColor } from './color';
 import { saveRig as saveRigToLibrary, type SavedRig } from '../ui/rigLibrary';
@@ -433,6 +435,7 @@ export class Lighting {
         // of the subject's radius, set with each fit (applyBlur).
         light.shadow.normalBias = this.normalBiasShare * this.subjectRadius;
       }
+      longShadows(light);
       this.rig.add(light, light.target);
     }
     scene.add(this.rig, this.hemi);
@@ -661,6 +664,7 @@ export class Lighting {
         light.decay = 0;
         light.distance = 0;
         light.shadow.autoUpdate = false;
+        longShadows(light);
         this.scene.add(light, light.target);
         this.spotLights[id] = light;
         this.spotDrawn[id] = null;
@@ -695,6 +699,8 @@ export class Lighting {
     const r = this.subjectRadius;
     shadow.camera.near = Math.max(reach - 2.5 * r, reach * 0.05);
     shadow.camera.far = reach + 4 * r;
+    // Three's own update sees the cone's angle change and not these, so a spot moved kept the depths of where it stood.
+    shadow.camera.updateProjectionMatrix();
     shadow.focus = 1;
     const ref = this.softnessRef();
     const width = 2 * reach * Math.tan(light.angle);
@@ -703,6 +709,13 @@ export class Lighting {
     const range = shadow.camera.far - shadow.camera.near;
     shadow.bias = range > 0 ? (this.userBias * ref) / range : this.userBias;
     shadow.normalBias = this.normalBiasShare * r;
+    // Behind the whole subject as the spot sees it, and as near the map's end as that leaves.
+    let back = 0;
+    const along = this.p1.subVectors(light.target.position, light.position).divideScalar(reach);
+    for (let i = 0; i < 8; i++) back = Math.max(back, corner(this.subjectBox, i, this.p0).sub(light.position).dot(along));
+    const { near, far } = shadow.camera;
+    const depth = Math.max(near, Math.min(far, Math.max(back, near + RECEIVER_DEPTH * range)));
+    (shadow as LightShadow as LongShadow).receiverDepth = (far * (depth - near)) / (depth * range);
   }
 
   private mix(h: number, x: number): number {
@@ -1286,14 +1299,14 @@ export class Lighting {
   }
 
   /**
-   * The height of the plane that catches the subject's shadow (the ground
-   * or the pedestal's top), or null when there is none: the frusta reach
-   * along each light far enough to cover the shadow it throws there.
+   * The plane that catches the subject's shadow (the ground or the
+   * pedestal's top), or null when there is none, and how far from its
+   * middle it is seen (null: not known, as far as the maps are deep): a
+   * close-up covers the shadow thrown there as far as it is seen.
    */
-  setReceiverY(y: number | null): void {
-    if (y === this.receiverY) return;
-    this.receiverY = y;
-    this.fitDirty = true;
+  setReceiver(plane: ShadowReceiver | null): void {
+    if (plane?.y !== this.receiver?.y) this.fitDirty = true;
+    this.receiver = plane;
   }
 
   /** Test and meter hook: how the shadows are fitted right now. */
@@ -1363,7 +1376,7 @@ export class Lighting {
       cam.lookAt(need.target);
       cam.updateMatrixWorld();
       need.dir.subVectors(need.pos, need.target).normalize();
-      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, d0 = Infinity, d1 = -Infinity;
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, d0 = Infinity, d1 = -Infinity, back = -Infinity;
       for (let i = 0; i < 8; i++) {
         const c = corner(box, i, this.p0);
         const p = this.p1.copy(c).applyMatrix4(cam.matrixWorldInverse);
@@ -1371,25 +1384,30 @@ export class Lighting {
         y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y);
         const depth = -p.z;
         d0 = Math.min(d0, depth);
-        d1 = Math.max(d1, depth);
+        back = Math.max(back, depth);
         // The shadow this corner throws on the ground lies further along
         // the same ray: the same texel, deeper.
-        if (this.receiverY !== null && need.dir.y > 1e-3 && c.y > this.receiverY) {
-          d1 = Math.max(d1, depth + Math.min((c.y - this.receiverY) / need.dir.y, GROUND_REACH * R));
+        if (this.receiver && need.dir.y > 1e-3 && c.y > this.receiver.y) {
+          d1 = Math.max(d1, depth + Math.min((c.y - this.receiver.y) / need.dir.y, GROUND_REACH * R));
         }
       }
       need.s.set(x0, x1, y0, y1);
       need.v.set(x0, x1, y0, y1);
       need.d0 = d0;
-      need.d1 = d1;
+      need.d1 = Math.max(d1, back);
+      need.back = back;
     }
 
     // The part of the subject in view (slab), as each light sees it,
     // against the subject's own extent there.
-    if (view && this.slab(view, focus, ids)) {
+    if (view) {
+      const seen = this.slab(view, focus);
       for (const id of ids) {
         const need = this.needs[id];
         const m = this.lights[id].shadow.camera.matrixWorldInverse;
+        this.visCount = seen;
+        this.groundInView(need.dir);
+        if (!this.visCount) continue;
         let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
         for (let k = 0; k < this.visCount; k++) {
           const p = this.p1.copy(this.visPts[k]).applyMatrix4(m);
@@ -1422,13 +1440,12 @@ export class Lighting {
   }
 
   /**
-   * What of the subject is in view, as world points in visPts (visCount of
-   * them): the view's frustum across the subject's depth, cut off a little
+   * What of the subject is in view, as world points in visPts, and how many
+   * of them: the view's frustum across the subject's depth, cut off a little
    * past the orbit target (what a close-up is of: the subject's far side
-   * is behind its near one), and the stretch of ground under its shadow
-   * that the view takes in. False when none of it is in front of the camera.
+   * is behind its near one). None when it is behind the camera.
    */
-  private slab(view: PerspectiveCamera, focus: number | null, ids: LightId[]): boolean {
+  private slab(view: PerspectiveCamera, focus: number | null): number {
     view.updateMatrixWorld();
     const inv = view.matrixWorldInverse;
     const R = this.subjectRadius;
@@ -1451,33 +1468,42 @@ export class Lighting {
       }
     }
 
-    // The ground under the shadow: the rectangle the subject's footprint
-    // and its shadows span on it, clipped to the view's frustum.
-    if (this.receiverY !== null) {
-      const y = this.receiverY;
-      let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
-      for (let i = 0; i < 8; i++) {
-        const c = corner(this.subjectBox, i, this.p0);
-        x0 = Math.min(x0, c.x); x1 = Math.max(x1, c.x); z0 = Math.min(z0, c.z); z1 = Math.max(z1, c.z);
-        if (c.y <= y) continue;
-        for (const id of ids) {
-          const dir = this.needs[id].dir;
-          if (dir.y <= 1e-3) continue;
-          const t = Math.min((c.y - y) / dir.y, GROUND_REACH * R);
-          const gx = c.x - dir.x * t;
-          const gz = c.z - dir.z * t;
-          x0 = Math.min(x0, gx); x1 = Math.max(x1, gx); z0 = Math.min(z0, gz); z1 = Math.max(z1, gz);
-        }
-      }
-      this.viewProj.multiplyMatrices(view.projectionMatrix, inv);
-      this.viewFrustum.setFromProjectionMatrix(this.viewProj, view.coordinateSystem);
-      let poly = [this.g0.set(x0, y, z0), this.g1.set(x1, y, z0), this.g2.set(x1, y, z1), this.g3.set(x0, y, z1)];
-      // The four side planes (three's order: right, left, bottom, top);
-      // between them they hold only what is in front of the camera.
-      for (let k = 0; k < 4 && poly.length; k++) poly = clipPolygon(poly, this.viewFrustum.planes[k]);
-      for (const p of poly) if (this.visCount < this.visPts.length) this.visPts[this.visCount++].copy(p);
+    this.viewProj.multiplyMatrices(view.projectionMatrix, inv);
+    this.viewFrustum.setFromProjectionMatrix(this.viewProj, view.coordinateSystem);
+    return this.visCount;
+  }
+
+  /**
+   * Adds to visPts the stretch of ground under the shadow a light throws
+   * that the view takes in: the rectangle, along the light, that the
+   * subject's footprint and its shadow span on it, as far as the ground is
+   * seen, clipped to the view's frustum (slab's). `dir` is towards the
+   * light.
+   */
+  private groundInView(dir: Vector3): void {
+    if (!this.receiver) return;
+    const { y, x, z, reach } = this.receiver;
+    // The ground's directions along the shadow (u) and across it (w).
+    const flat = Math.hypot(dir.x, dir.z);
+    const ux = flat > 1e-6 ? -dir.x / flat : 1;
+    const uz = flat > 1e-6 ? -dir.z / flat : 0;
+    const seen = reach === null ? Infinity : x * ux + z * uz + reach;
+    let u0 = Infinity, u1 = -Infinity, w0 = Infinity, w1 = -Infinity;
+    for (let i = 0; i < 8; i++) {
+      const c = corner(this.subjectBox, i, this.p0);
+      const u = c.x * ux + c.z * uz;
+      const w = c.z * ux - c.x * uz;
+      u0 = Math.min(u0, u); u1 = Math.max(u1, u); w0 = Math.min(w0, w); w1 = Math.max(w1, w);
+      if (c.y <= y || dir.y <= 1e-3) continue;
+      const t = (c.y - y) / dir.y;
+      u1 = Math.max(u1, reach === null ? u + flat * Math.min(t, GROUND_REACH * this.subjectRadius) : Math.min(u + flat * t, seen));
     }
-    return this.visCount > 0;
+    const at = (p: Vector3, u: number, w: number): Vector3 => p.set(u * ux - w * uz, y, u * uz + w * ux);
+    let poly = [at(this.g0, u0, w0), at(this.g1, u1, w0), at(this.g2, u1, w1), at(this.g3, u0, w1)];
+    // The four side planes (three's order: right, left, bottom, top);
+    // between them they hold only what is in front of the camera.
+    for (let k = 0; k < 4 && poly.length; k++) poly = clipPolygon(poly, this.viewFrustum.planes[k]);
+    for (const p of poly) if (this.visCount < this.visPts.length) this.visPts[this.visCount++].copy(p);
   }
 
   /** Refit one light's frustum when its needed region asks for it; true when it did. */
@@ -1500,7 +1526,8 @@ export class Lighting {
       fit.valid &&
       cx - half >= fit.cx - fit.half && cx + half <= fit.cx + fit.half &&
       cy - half >= fit.cy - fit.half && cy + half <= fit.cy + fit.half &&
-      d0 >= fit.near && d1 <= fit.far;
+      d0 >= fit.near && d1 <= fit.far &&
+      need.back + depthPad <= fit.near + RECEIVER_DEPTH * (fit.far - fit.near);
     if (!this.fitDirty && !turned && inside && !tooBig) return false;
 
     // A turning light keeps its size while that still covers (no breathing
@@ -1625,8 +1652,8 @@ export class Lighting {
   private readonly aimCenter = new Vector3();
   /** The subject the shadows fit to (world). */
   private readonly subjectBox = new Box3();
-  /** The plane catching the subject's shadow, if any (setReceiverY). */
-  private receiverY: number | null = null;
+  /** The plane catching the subject's shadow, if any (setReceiver). */
+  private receiver: ShadowReceiver | null = null;
   /** The view the last fit was for, and its orbit target's distance, reused by fitToBounds. */
   private fitView: PerspectiveCamera | null = null;
   private fitFocus: number | null = null;
@@ -1711,10 +1738,91 @@ const CLOSE_UP_ENGAGE = 0.75;
 const CLOSE_UP_RELEASE = 0.9;
 /** A close-up covers the subject to this many radii past the orbit target (the near side of it). */
 const FOCUS_DEPTH = 0.3;
-/** The ground shadow is covered out to this many subject radii along the light. */
+/**
+ * How deep a map is past the subject, in subject radii along the light:
+ * within it the map holds the ground too, which the blur needs where the
+ * shadow is near what throws it. The shadow does not end there
+ * (longShadows).
+ */
 const GROUND_REACH = 4;
+/** Where in its map's depth a receiver further off is taken to lie (longShadows): behind the subject, short of the end. */
+const RECEIVER_DEPTH = 0.95;
 /** The frustum width, in subject radii, softness was authored against (the old fixed fit). */
 const SOFTNESS_REF_RADII = 6;
+
+/** The plane the subject's shadow falls on, and how far from (x, z) it is seen (setReceiver). */
+export interface ShadowReceiver {
+  y: number;
+  x: number;
+  z: number;
+  reach: number | null;
+}
+
+/** A light's shadow with where a receiver past its map's depth is read (longShadows). */
+type LongShadow = LightShadow & { receiverDepth: number };
+
+type Vec3Node = ReturnType<typeof vec3>;
+type Vec4Node = ReturnType<typeof vec4>;
+type FloatNode = ReturnType<typeof float>;
+
+/** What three's ShadowNode has and its types leave out. */
+interface ShadowSetup {
+  setupShadowCoord(builder: unknown, position: unknown): Vec3Node;
+  setupShadowFilter(builder: unknown, inputs: { shadowCoord: Vec3Node }): FloatNode;
+}
+const setup = ShadowNode.prototype as unknown as ShadowSetup;
+
+/** A value of a light's shadow as the shaders read it, kept up to date as three keeps its own. */
+const shadowValue = (name: string, type: 'float' | 'vec2', of: LightShadow): FloatNode =>
+  (reference(name, type, of) as unknown as { setGroup(group: typeof renderGroup): FloatNode }).setGroup(renderGroup);
+
+/**
+ * A light's shadow with no end (owner report, 2026-12-23: a long shadow was
+ * cut on a straight line, and a faint line ran on across the floor). The
+ * map is no deeper for it, so the model's own shadows are as fine as they
+ * were.
+ *
+ * A point further off than the map is deep is behind all the map holds, so
+ * it is in shadow if anything at all is on its ray. It is therefore read
+ * at receiverDepth, which lies behind the whole subject but short of the
+ * map's end, where the map is empty: over an empty stretch it is lit, and
+ * at the shadow's edge the blur's share of the subject is the share of
+ * shadow. Short of the end, and not at it, since the blur takes in ground
+ * from this side of the end and none from the other: read there, bare
+ * ground is behind the mean depth round it, which was the faint line.
+ *
+ * The blur has the same trouble at the map's four sides, where it repeats
+ * the last texel. The shadow keeps clear of them by the blur and more
+ * (fitLight), so what is within the blur of a side fades to lit.
+ */
+class LongShadowNode extends ShadowNode {
+  private readonly of: LightShadow;
+  constructor(light: DirectionalLight | SpotLight) {
+    super(light, null);
+    this.of = light.shadow;
+  }
+
+  setupShadowCoord(builder: unknown, position: Vec4Node): Vec3Node {
+    const at = setup.setupShadowCoord.call(this, builder, position);
+    // Behind a spot there is no map: past its end, as three has it.
+    return vec3(at.x, at.y, select(position.w.greaterThan(0), min(at.z, shadowValue('receiverDepth', 'float', this.of)), float(2)));
+  }
+
+  setupShadowFilter(builder: unknown, inputs: { shadowCoord: Vec3Node }): FloatNode {
+    const lit = setup.setupShadowFilter.call(this, builder, inputs);
+    const { x, y } = inputs.shadowCoord;
+    const side = min(min(x, x.oneMinus()), min(y, y.oneMinus()));
+    const blur = shadowValue('radius', 'float', this.of).max(1).div((shadowValue('mapSize', 'vec2', this.of) as unknown as Vec3Node).x);
+    return float(lit.oneMinus().mul(smoothstep(0, blur, side)).oneMinus());
+  }
+}
+
+/** Gives a light LongShadowNode: a new one each time three asks, as it makes its own, since it disposes of it when the light stops casting. */
+function longShadows(light: DirectionalLight | SpotLight): void {
+  const shadow = light.shadow as LightShadow as LongShadow;
+  shadow.receiverDepth = RECEIVER_DEPTH;
+  Object.defineProperty(shadow, 'shadowNode', { get: () => new LongShadowNode(light) });
+}
 
 /** A light-space rectangle. */
 class Rect {
@@ -1748,6 +1856,8 @@ interface ShadowNeed {
   /** Depth range along the light: the subject, and its shadow on the ground. */
   d0: number;
   d1: number;
+  /** The depth of the subject's far side. */
+  back: number;
 }
 
 /** The fit in force for a light, in its light space at the time. */
@@ -1762,7 +1872,7 @@ interface ShadowFit {
   far: number;
 }
 
-const newNeed = (): ShadowNeed => ({ pos: new Vector3(), target: new Vector3(), dir: new Vector3(), s: new Rect(), v: new Rect(), d0: 0, d1: 0 });
+const newNeed = (): ShadowNeed => ({ pos: new Vector3(), target: new Vector3(), dir: new Vector3(), s: new Rect(), v: new Rect(), d0: 0, d1: 0, back: 0 });
 const newFit = (): ShadowFit => ({ valid: false, pos: new Vector3(), target: new Vector3(), cx: 0, cy: 0, half: 1, near: 0.1, far: 10 });
 
 /** A convex polygon cut by a plane, keeping the side the normal points to (Sutherland-Hodgman). */

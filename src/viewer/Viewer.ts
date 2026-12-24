@@ -22,6 +22,7 @@ import { pass, mrt, output, normalView, float, vec2, vec3, vec4, pow, uniform, u
 import { RefOverlay, turnValue, turnedSample, type OverlayPicture } from './refBlend';
 import { denoise } from 'three/examples/jsm/tsl/display/DenoiseNode.js';
 import { dof } from 'three/examples/jsm/tsl/display/DepthOfFieldNode.js';
+import { GROUND_FADE_INNER, GROUND_FADE_OUTER, type GroundPlane, groundReach, groundUnder, heldGround } from './ground';
 import { softAo, type SoftGTAONode } from './gtao';
 import type { Material, Matrix4, Object3D, SkinnedMesh, Texture } from 'three';
 import { CaptureGuide, type AspectId } from './CaptureGuide';
@@ -255,48 +256,6 @@ export const SUBJECT_SCALE_MAX = 1e4;
 /** The farthest the played frames may be lifted, in centimetres (StageState.lift). */
 const SUBJECT_LIFT_LIMIT = 1e6;
 
-/** Visible ground disc fade (plane-UV radius from the centre): opaque within
- *  INNER, fully transparent by OUTER. The plane extends past OUTER (invisible)
- *  so it still catches shadows across its full span. */
-const GROUND_FADE_INNER = 0.2;
-const GROUND_FADE_OUTER = 0.36;
-
-/**
- * The fixed floor's drawn extent (owner decision): it no longer follows
- * the subject's size, so it has to read as a floor at any framing. Its
- * disc fades out at least FIXED_FLOOR_RADIUS centimetres from the origin - a
- * room's worth, several metres across - and further once the camera
- * stands back far enough to see that edge, at FIXED_FLOOR_OF_DISTANCE
- * times its distance from what it looks at. Only the fade scales; the
- * floor stays where it is.
- */
-const FIXED_FLOOR_RADIUS = 300;
-const FIXED_FLOOR_OF_DISTANCE = 2;
-/** How far under its height the fixed floor is drawn, so a sole on it does not flicker: a hundredth of a millimetre. */
-const FIXED_FLOOR_SINK = 1e-3;
-
-/**
- * The shadow-only ground (the catcher) is drawn this many times wider than the visible floor's
- * plane, and its shadow thins out over the outer part of its disc, from SHADOW_FADE_INNER to
- * SHADOW_FADE_OUTER (plane-UV radius; 0.5 is the plane's edge) to nothing, so a long shadow
- * dies away and the plane's edge is never seen. Within the old plane's reach (0.5 / GROW =
- * 0.286 of the new span) the shadow is as it was.
- */
-const SHADOW_GROUND_GROW = 1.75;
-/**
- * The shadow ground fitted to the subject (layoutStage) is this many times the subject's largest side
- * across: a metre for a 25 cm sphere (Vidar, 2026-12-18: at most a metre, probably half). It is there to
- * catch the shadows, and its shadow fades out from SHADOW_FADE_INNER to SHADOW_FADE_OUTER of its half-width
- * (35 to 50 cm from the middle for that sphere), so a long shadow thins to nothing before the edge. Three
- * times faded the default key light's own shadow of the sphere before its tip (the shadows suite). It was twelve times the side plus 1, times SHADOW_GROUND_GROW:
- * 5.3 m for the same sphere, and held (layoutHeldFloor, Sculpt on real units) it was sized from the camera's
- * distance, at least 14.6 m. Held, it is now the same size, under the subject; SHADOW_GROUND_GROW is left for
- * a held floor with no subject to size from.
- */
-const SHADOW_GROUND_OF_SIZE = 4;
-const SHADOW_FADE_INNER = 0.35;
-const SHADOW_FADE_OUTER = 0.5;
-
 /** Default stage-surface PBR (the floor / pedestal share one material). */
 const DEFAULT_STAGE_COLOR = '#c9c4bb';
 const DEFAULT_STAGE_ROUGHNESS = 0.9;
@@ -487,8 +446,8 @@ export class Viewer {
   private floorY: number | null = null;
   /** The Floor offset (StageState.floorOffset): where a held floor sits above its base. */
   private floorOffset = 0;
-  /** The held floor's drawn half-width as last laid out, so a frame that changes nothing writes nothing. */
-  private heldFloorRadius = 0;
+  /** The held ground's side as last laid out, so a frame that changes nothing writes nothing. */
+  private heldFloorSpan = 0;
   private stageColor = DEFAULT_STAGE_COLOR;
   private stageRoughness = DEFAULT_STAGE_ROUGHNESS;
   private stageMetalness = 0;
@@ -617,8 +576,6 @@ export class Viewer {
   /** GTAO's and depth of field's depth with the ground plane in it (buildPipeline), and GTAO's normals. */
   private groundDepthRtt: ReturnType<typeof rtt> | null = null;
   private groundNormalRtt: ReturnType<typeof rtt> | null = null;
-  /** What the held shadow ground was last laid out from (layoutHeldFloor), so it is laid out again only when that changes. */
-  private heldShadowKey = '';
   /** Denoise passes drawn since boot. */
   private aoRttRenders = 0;
   /** The cavity's own target and its two blur passes (Softness above zero draws the blur). */
@@ -1728,11 +1685,6 @@ export class Viewer {
     this.pedestal.visible = mode === 'pedestal';
   }
 
-  /** How much wider than the floor's plane the ground is drawn: the shadow catcher is wider, so its shadow can fade out. */
-  private groundGrow(): number {
-    return this.groundMode === 'shadow' ? SHADOW_GROUND_GROW : 1;
-  }
-
   /** Size + position the ground plane and pedestal to the current subject. */
   private layoutStage(): void {
     const size = this.subjectBox.getSize(new Vector3());
@@ -1751,65 +1703,43 @@ export class Viewer {
 
     if (this.floorY !== null) {
       // Fixed (lockFloor): its own size, from the camera (layoutHeldFloor).
-      this.heldFloorRadius = 0;
+      this.heldFloorSpan = 0;
       this.layoutHeldFloor();
       return;
     }
     this.controls.setFarFloor(0);
     // Ground sits at the foot of whatever stands on it (the pedestal, or the
-    // subject directly). A large span so the shadow-catcher reaches the shadows.
-    const standY = this.groundMode === 'pedestal' ? baseY - pedH : baseY;
-    const span =
-      this.groundMode === 'shadow' ? Math.max(size.x, size.z, 1e-3) * SHADOW_GROUND_OF_SIZE : Math.max(size.x, size.z) * 12 + 1;
-    this.ground.scale.set(span, span, 1);
-    this.ground.position.set(center.x, standY - size.y * 0.001, center.z);
+    // subject directly).
+    this.placeGround(groundUnder(size, center, this.groundMode === 'pedestal' ? baseY - pedH : baseY));
+  }
+
+  /** The floor and the shadow ground are one plane (ground.ts): neither mode has a size or a middle of its own. */
+  private placeGround(at: GroundPlane): void {
+    this.ground.scale.set(at.span, at.span, 1);
+    this.ground.position.set(at.x, at.y, at.z);
   }
 
   /**
-   * The fixed floor: at its height, centred on the origin, its fade as
-   * wide as FIXED_FLOOR_RADIUS or as the camera's distance asks, whichever
-   * is more. Run once a frame (refitShadows) as well as on a layout, since
-   * a dolly changes the extent; a frame whose extent moved by less than a
-   * percent writes nothing. It sits a hair under its height, so a sole
-   * planted on it does not flicker through.
+   * The fixed ground: at its height, centred on the origin, its fade as
+   * wide as the camera's distance asks (heldGround). Run once a frame
+   * (refitShadows) as well as on a layout, since a dolly changes the
+   * extent; a frame whose extent moved by less than a percent writes
+   * nothing.
    */
   private layoutHeldFloor(): void {
     const y = this.floorHeight();
     if (y === null) return;
-    if (this.groundMode === 'shadow' && !this.subjectBox.isEmpty()) {
-      // The shadow ground is sized from the subject and lies under it, as layoutStage's does
-      // (SHADOW_GROUND_OF_SIZE), at the held height; Floor keeps its floor sized from the camera.
-      const size = this.subjectBox.getSize(new Vector3());
-      const centre = this.subjectBox.getCenter(new Vector3());
-      const span = Math.max(size.x, size.z, 1e-3) * SHADOW_GROUND_OF_SIZE;
-      const cam = this.camera.position;
-      // The far plane reaches past the plane's far edge, where its shadow has faded (SHADOW_FADE_OUTER of its span).
-      this.controls.setFarFloor(Math.hypot(cam.x - centre.x, cam.z - centre.z) + span * SHADOW_FADE_OUTER + Math.abs(cam.y - y));
-      // Laid out again only when what it is sized from changes, so a frame that moves the camera does nothing here.
-      const key = `${span} ${centre.x} ${centre.z} ${y}`;
-      if (key === this.heldShadowKey) return;
-      this.heldShadowKey = key;
-      this.heldFloorRadius = 0;
-      this.ground.scale.set(span, span, 1);
-      this.ground.position.set(centre.x, y - FIXED_FLOOR_SINK, centre.z);
-      this.invalidate();
-      return;
-    }
-    this.heldShadowKey = '';
-    const radius = Math.max(FIXED_FLOOR_RADIUS, this.controls.targetDistance() * FIXED_FLOOR_OF_DISTANCE);
+    const at = heldGround(y, this.controls.targetDistance());
     // The clip planes follow the subject; the floor must not be cut short
     // by them, so the far plane reaches past the disc's farthest edge.
-    // (The shadow catcher is wider than the floor's disc, and its fade is part of what is seen.)
-    const reach = this.groundMode === 'shadow' ? (radius / GROUND_FADE_OUTER) * this.groundGrow() * SHADOW_FADE_OUTER : radius;
-    this.controls.setFarFloor(Math.hypot(this.camera.position.x, this.camera.position.z) + reach + Math.abs(this.camera.position.y - y));
-    if (Math.abs(radius - this.heldFloorRadius) <= this.heldFloorRadius * 0.01) {
-      if (this.ground.position.y === y - FIXED_FLOOR_SINK) return;
-    } else {
-      this.heldFloorRadius = radius;
-      const span = (radius / GROUND_FADE_OUTER) * this.groundGrow();
-      this.ground.scale.set(span, span, 1);
+    const cam = this.camera.position;
+    this.controls.setFarFloor(Math.hypot(cam.x, cam.z) + groundReach(at.span) + Math.abs(cam.y - y));
+    if (Math.abs(at.span - this.heldFloorSpan) <= this.heldFloorSpan * 0.01) {
+      if (this.ground.position.y === at.y) return;
+      at.span = this.heldFloorSpan;
     }
-    this.ground.position.set(0, y - FIXED_FLOOR_SINK, 0);
+    this.heldFloorSpan = at.span;
+    this.placeGround(at);
     this.invalidate();
   }
 
@@ -3248,8 +3178,13 @@ export class Viewer {
     // and the shadow fit reads where the ground is.
     if (this.floorY !== null) this.layoutHeldFloor();
     this.lighting.setSubjectBounds(this.liveShadowBox());
-    this.lighting.setReceiverY(
-      this.ground.visible ? this.ground.position.y : this.pedestal.visible ? this.subjectBox.min.y : null,
+    const g = this.ground;
+    this.lighting.setReceiver(
+      g.visible
+        ? { y: g.position.y, x: g.position.x, z: g.position.z, reach: groundReach(g.scale.x) }
+        : this.pedestal.visible
+          ? { y: this.subjectBox.min.y, x: 0, z: 0, reach: null }
+          : null,
     );
     if (this.lighting.updateShadowFit(this.camera, this.controls.targetDistance())) this.invalidate();
   }
@@ -4804,16 +4739,18 @@ function clampOrdinal(value: number, count: number): number {
   return Math.min(count - 1, Math.max(0, Math.floor(value)));
 }
 
+/** The ground's alpha: it falls off in a circle round the plane's middle (UV-based, so the disc scales with the plane). */
+const groundAlpha = () => float(1).sub(smoothstep(GROUND_FADE_INNER, GROUND_FADE_OUTER, uv().sub(0.5).length()));
+
 /**
  * The shadow-only ground: black where a light's shadow falls, nothing elsewhere, and its darkness
- * thinning to nothing towards the plane's edge (SHADOW_FADE_INNER to SHADOW_FADE_OUTER), whichever
- * light the shadow is from.
+ * thinning to nothing as the visible floor does, whichever light the shadow is from.
  */
 function makeShadowCatcherMaterial(): ShadowNodeMaterial {
   const m = new ShadowNodeMaterial({ opacity: 0.32 });
   // No depth: the cavity reads the scene pass's depth and must not see the ground (buildPipeline).
   m.depthWrite = false;
-  m.opacityNode = materialOpacity.mul(float(1).sub(smoothstep(SHADOW_FADE_INNER, SHADOW_FADE_OUTER, uv().sub(0.5).length())));
+  m.opacityNode = materialOpacity.mul(groundAlpha());
   return m;
 }
 
@@ -4827,7 +4764,6 @@ function makeFloorMaterial(color: string, roughness: number): MeshStandardNodeMa
   m.transparent = true;
   // No depth: the cavity reads the scene pass's depth and must not see the ground (buildPipeline).
   m.depthWrite = false;
-  const d = uv().sub(0.5).length();
-  m.opacityNode = float(1).sub(smoothstep(GROUND_FADE_INNER, GROUND_FADE_OUTER, d));
+  m.opacityNode = groundAlpha();
   return m;
 }
