@@ -4309,8 +4309,7 @@ export class Viewer {
       await this.renderForReadbackInner(smooth, samples);
     } finally {
       this.readbackDepth--;
-      // The picture is read; the next frame has the lamps back.
-      if (this.lamps.isWanted() && this.readbackDepth === 0) this.invalidate();
+      if (!this.readbackHold) this.lampsBack();
     }
   }
 
@@ -4349,9 +4348,19 @@ export class Viewer {
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
   }
 
+  /**
+   * The next frame has the lamps a picture went without. Asked for once the picture has been read: any
+   * sooner starts the still frame over, and the read finds a plain frame where the smoothed one was.
+   */
+  private lampsBack(): void {
+    if (this.lamps.isWanted() && this.readbackDepth === 0) this.invalidate();
+  }
+
   /** The canvas has been read: the loop's anti-aliasing goes on as before. */
   private endReadback(): void {
+    if (!this.readbackHold) return;
     this.readbackHold = false;
+    this.lampsBack();
   }
 
   private setRenderScale(maxRatio: number): void {
