@@ -10,6 +10,7 @@ import { initTheme } from './ui/theme';
 import { installRangeFill } from './ui/rangeFill';
 import { installSliderBubble } from './ui/sliderBubble';
 import { installSliderScrub } from './ui/sliderScrub';
+import { installCtrlPress } from './ui/ctrlPress';
 import { installTouchGuards } from './ui/touchGuards';
 import { topChip, topbarLeft } from './ui/topbar';
 import { apiFetch, apiManifestUrl } from './net/origin';
@@ -34,6 +35,7 @@ import { ensureDeviceChoice, showDeviceNotice } from './ui/deviceChoice';
  * fallback so it never depends on the db.
  */
 async function main(): Promise<void> {
+  installCtrlPress(); // first: what it changes has to be changed before any other listener
   initTheme();
   followPanelOpacity();
   installRangeFill();

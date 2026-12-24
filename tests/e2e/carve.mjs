@@ -7,8 +7,10 @@
 //   guide says so), and pressed alone it does not open the browser's menu bar, wherever the focus is.
 // - carveKeys: Carve has no key of its own, and the keys a person saved are read as they were.
 // - carveMidStroke: a save made while a stroke is turned over keeps the brush as it was set.
-// - ctrlMask: Ctrl and the left button held paint the mask, with any brush, and Ctrl + Alt takes it
-//   away; the same press as Firefox on a Mac sends it (button 2, as a right click) masks too.
+// - ctrlMask: Ctrl and the left button held paint the mask, with any brush, and Ctrl + Alt takes it away.
+// - ctrlFirefoxMac: every Ctrl gesture as Firefox on a Mac sends it, a press with no pointerdown; the
+//   right button itself still zooms, and a press other browsers send is left as it is.
+// - ctrlFirefoxElsewhere: on Windows and Linux nothing is made of such a move.
 // - detailsDefault: the details overlay is hidden until View > Details or its key shows it.
 import { openSculpt, pickTool } from './lib.mjs';
 
@@ -233,20 +235,139 @@ export const suites = {
       t.ok(free.freed > 0 && free.moved === 0, `${id}: Ctrl + Alt unmasks (${show(free)})`);
       t.eq(await page.evaluate(() => window.__sculpt.input.currentToolIndex()), back, 'the brush is back after it');
     }
-    // Firefox on a Mac reports Ctrl + the left button as the right one.
-    const asRight = await stroke(page, {
+  },
+
+  async ctrlFirefoxMac(page, base, t) {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'platform', { value: 'MacIntel', configurable: true });
+      window.__presses = [];
+      window.addEventListener('pointerdown', (e) => window.__presses.push(`${e.button}/${e.buttons}`), true);
+    });
+    await openSculpt(page, base);
+    const state = () =>
+      page.evaluate(() => {
+        const m = window.__sculpt.session.getMesh();
+        const k = m.getMaterials();
+        let masked = 0;
+        for (let i = 0; i < m.getNbVertices(); i++) if (k[i * 3 + 2] < 0.5) masked++;
+        const c = window.__bozzetto.controls.controls;
+        return { masked, n: m.getNbVertices(), far: Math.hypot(...c.object.position.toArray().map((v, i) => v - c.target.toArray()[i])), presses: window.__presses.splice(0) };
+      });
+    const send = (events, keys = {}, pointerType = 'mouse') =>
+      page.evaluate(
+        ({ events, keys, pointerType }) => {
+          const canvas = window.__sculpt.session.getCanvas();
+          for (const [type, x, y, button, buttons] of events)
+            canvas.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, composed: true, pointerId: 1, pointerType, isPrimary: true, button, buttons, clientX: x, clientY: y, pressure: buttons ? 0.5 : 0, ctrlKey: true, ...keys }));
+        },
+        { events, keys, pointerType },
+      );
+    // As Firefox sends Ctrl and the left button (its bug 1504210): button says right, buttons says left, and
+    // so the press is a pointermove. `buttons` 2 is a true right press, which has its pointerdown.
+    const drag = ([x, y], [dx, dy], buttons = 1) => {
+      const moves = dx || dy ? Array.from({ length: 10 }, (_, i) => ['pointermove', x + (dx * (i + 1)) / 10, y + (dy * (i + 1)) / 10, -1, buttons]) : [];
+      return [['pointermove', x, y, -1, 0], [buttons === 1 ? 'pointermove' : 'pointerdown', x, y, 2, buttons], ...moves, ['pointerup', x + dx, y + dy, 2, 0]];
+    };
+    const box = await page.evaluate(() => {
+      const r = window.__sculpt.session.getCanvas().getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2, h: r.height };
+    });
+    const on = [box.x, box.y];
+    const off = [box.x - box.h * 0.4, box.y - box.h * 0.3];
+
+    let was = await state();
+    const step = async (events, keys, pointerType) => {
+      const before = was;
+      await send(events, keys, pointerType);
+      await page.waitForTimeout(120);
+      was = await state();
+      return { from: before.masked, masked: was.masked, zoom: was.far / before.far, presses: was.presses.join() };
+    };
+    let r = await step(drag(on, [80, 0]));
+    t.ok(r.masked > 0 && r.presses === '0/1', `a drag on the model masks, and the app has one press of the left button (${show(r)})`);
+    r = await step(drag(on, [80, 0]), { altKey: true });
+    t.ok(r.masked < r.from, `with Alt it unmasks (${show(r)})`);
+    await page.keyboard.press('Control+c'); // clear the mask
+    was = await state();
+    r = await step(drag(off, [0, 100]));
+    t.ok(r.zoom > 1.05 && r.masked === 0, `a drag down off the model zooms out and masks nothing (${show(r)})`);
+    r = await step(drag(off, [0, -100]));
+    t.ok(r.zoom < 0.95 && r.masked === 0, `a drag up zooms in (${show(r)})`);
+    r = await step(drag(off, [0, 0]));
+    t.ok(r.masked === was.n && Math.abs(r.zoom - 1) < 1e-6, `a click off the model inverts the mask (${show(r)})`);
+    r = await step(drag(off, [0, 0]));
+    t.eq(r.masked, 0, 'and once more, back');
+    r = await step(drag(on, [0, 0]));
+    t.eq(r.masked, was.n, 'a click on the model masks its poly group');
+    r = await step(drag(off, [0, 0]));
+    r = await step(drag(on, [0, 90]), { shiftKey: true });
+    t.ok(r.masked > was.n * 0.2 && r.masked < was.n * 0.8, `Ctrl + Shift + drag masks a side of an edge loop (${show(r)})`);
+    await page.keyboard.press('Control+c'); // clear the mask
+    was = await state();
+    r = await step(drag(on, [80, 0]), {}, 'pen');
+    t.ok(r.masked > 0, `a pen's tip with Ctrl masks as the mouse does (${show(r)})`);
+    await page.keyboard.press('Control+c'); // clear the mask
+    was = await state();
+
+    // Firefox gives no capture for a pointer it never sent down, so what goes on over a panel has to be brought back.
+    await send(drag(on, [80, 0]).slice(0, -1));
+    await page.evaluate(([x, y]) => {
+      const bar = document.createElement('div');
+      bar.id = 'elsewhere';
+      document.body.append(bar);
+      for (const [type, dx, button, buttons] of [['pointermove', 120, -1, 1], ['pointerup', 120, 2, 0]])
+        bar.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, composed: true, pointerId: 1, pointerType: 'mouse', isPrimary: true, button, buttons, clientX: x + dx, clientY: y, ctrlKey: true }));
+    }, on);
+    r = await step([]);
+    t.ok(r.masked > 0 && !(await page.evaluate(() => window.__sculpt.input.penBusy())), `a drag let go over a panel is over (${show(r)})`);
+    await page.keyboard.press('Control+c'); // clear the mask
+    was = await state();
+
+    // The browser's own menu, which Shift asks for whatever the page says, can take the release.
+    r = await step([...drag(on, [0, 90]).slice(0, -1), ['pointermove', on[0], on[1] + 120, -1, 0]], { shiftKey: true });
+    t.eq(r.masked, 0, 'a press whose release never came is over at the next move, and masks nothing');
+    r = await step([...drag(off, [0, 60]).slice(0, -1), ['pointermove', off[0], off[1] + 60, -1, 0]]);
+    const left = was.far;
+    r = await step([['pointermove', off[0], off[1] + 200, -1, 0]]);
+    t.ok(Math.abs(was.far - left) < 1e-6, 'nor does a zoom go on after it');
+    r = await step([...drag(on, [0, 90]).slice(0, -1), ...drag(on, [80, 0]).slice(1)]);
+    t.ok(r.masked > 0 && r.presses === '0/1,0/1', `and the press after it is a press (${show(r)})`);
+    await page.keyboard.press('Control+c'); // clear the mask
+    was = await state();
+
+    // The right button is still the right button's.
+    r = await step(drag(on, [0, 100], 2));
+    t.ok(r.masked === 0 && r.zoom > 1.02 && r.presses === '2/2', `Ctrl and the right button itself zooms, on the model too (${show(r)})`);
+    r = await step(drag(on, [0, -100], 2), { ctrlKey: false });
+    t.ok(r.masked === 0 && r.zoom < 0.98 && r.presses === '2/2', `and so does the right button alone (${show(r)})`);
+    // Left down, right down, right up: the last is 2/1 too, and no press.
+    r = await step([['pointerdown', ...off, 0, 1], ['pointermove', ...off, 2, 3], ['pointermove', ...off, 2, 1], ['pointerup', ...off, 0, 0]]);
+    t.eq(r.presses, '0/1', 'the right button let go while the left is held is no press');
+
+    // Chrome and Safari give Ctrl and the left button its pointerdown, and nothing is made of that.
+    await page.keyboard.press('Control+c'); // clear the mask
+    was = await state();
+    const real = await stroke(page, { keys: ['Control'] });
+    was = await state();
+    t.ok(real.masked > 0 && was.presses.join() === '0/1', `the press other browsers send masks once, as it did (${show(real)}, ${was.presses.join()})`);
+  },
+
+  async ctrlFirefoxElsewhere(page, base, t) {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'platform', { value: 'Win32', configurable: true });
+      window.__presses = 0;
+      window.addEventListener('pointerdown', () => window.__presses++, true);
+    });
+    await openSculpt(page, base);
+    const r = await stroke(page, {
       act: () =>
         page.evaluate(() => {
           const canvas = window.__sculpt.session.getCanvas();
-          const send = (type, x, buttons) =>
-            canvas.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, composed: true, pointerId: 1, pointerType: 'mouse', isPrimary: true, button: type === 'pointermove' ? -1 : 2, buttons, clientX: x, clientY: 460, ctrlKey: true, pressure: buttons ? 0.5 : 0 }));
-          Object.defineProperty(navigator, 'platform', { value: 'MacIntel', configurable: true });
-          send('pointerdown', 600, 2);
-          for (let i = 1; i <= 10; i++) send('pointermove', 600 + i * 8, 2);
-          send('pointerup', 680, 0);
+          for (const [x, button, buttons] of [[600, -1, 0], [600, 2, 1], [640, -1, 1], [680, -1, 1]])
+            canvas.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, cancelable: true, composed: true, pointerId: 1, pointerType: 'mouse', isPrimary: true, button, buttons, clientX: x, clientY: 460, ctrlKey: true }));
         }),
     });
-    t.ok(asRight.masked > 0, `sent as a right click with Ctrl on a Mac, it masks as well (${show(asRight)})`);
+    t.ok(r.masked === 0 && (await page.evaluate(() => window.__presses)) === 0, `on Windows and Linux nothing is made of such a move (${show(r)})`);
   },
 
   async detailsDefault(page, base, t) {
