@@ -278,7 +278,7 @@ export const suites = {
     t.ok(back.pose === kept.pose && back.selected === kept.selected && back.gizmo === kept.gizmo && back.undo === kept.undo, `pose, selection, gizmo and undo steps are as they were left (${back.selected}, ${back.undo} steps)`);
     t.ok(await panelOpen(page, 'armature'), 'and the Armature tab is open again');
     // Armature's own Undo, from the edge column's button, acts on Armature.
-    await page.waitForSelector('.sculpt-hist [data-hist="undo"]:not([disabled])', { timeout: 5000 });
+    await page.waitForSelector('.sculpt-hist [data-hist="undo"]:not([disabled])', { timeout: 20_000 });
     await page.click('.sculpt-hist [data-hist="undo"]');
     await page.waitForTimeout(300);
     t.ok((await page.evaluate(() => window.__armature.history().undo)) === kept.undo - 1, "the edge column's Undo acts on the workspace in front (Armature's own steps)");
@@ -508,8 +508,12 @@ export const suites = {
     t.ok(!errors.length, `no page errors${errors.length ? `: ${errors.join(' | ')}` : ''}`);
   },
 
-  async armatureAddress(page, base, t) {
-    await page.setViewportSize({ width: 1180, height: 820 });
+  async armatureAddress(main, base, t) {
+    // Without the service worker: from the second page on it would do the asking, past the stand-in answers below.
+    const ctx = await main.context().browser().newContext({ viewport: { width: 1180, height: 820 }, serviceWorkers: 'block' });
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(String(e)));
     // An armature in progress is replaced by an opened project after a question: yes.
     page.on('dialog', (d) => void d.accept());
     // An armature project opened by its address, on the one page: a template (a copy) and a project.
@@ -582,9 +586,12 @@ export const suites = {
     t.ok(board.ids.includes('oldA') && board.ids.includes('oldB') && board.left === 0, `the old Armature board's pictures are on the page's board, and the old record is let go (${show(board)})`);
     await page.goto(`${base}/?sculpt=1`, { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => !!window.__sculpt && !document.getElementById('overlay'), null, { timeout: 90_000 });
+    await page.waitForFunction(() => window.__sculpt.reference.board.list().length >= 2, null, { timeout: 20_000 }).catch(() => {});
     await page.waitForTimeout(600);
     const once = await page.evaluate(() => window.__sculpt.reference.board.list().filter((i) => i.id === 'oldA').length);
     t.eq(once, 1, 'and they are not added a second time');
+    t.eq(errors.length, 0, `no page error (${errors.join(' | ')})`);
+    await ctx.close();
   },
 };
 

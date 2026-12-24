@@ -4,6 +4,7 @@
 // on this device, or the strip's one "Not saved" while saving is off.
 import { chooseFile, fakeProjects, fileItems, savedToast } from './smoke.mjs';
 import { openArmature, openSculpt } from './lib.mjs';
+import { armatureRec } from './sceneState.mjs';
 
 const nameText = (page) => page.evaluate(() => document.querySelector('.bz-readout__name')?.textContent ?? null);
 const wordText = (page) =>
@@ -254,7 +255,8 @@ export const suites = {
     t.ok(labels.includes('Rename…') && labels.includes('Save file') && !labels.some((l) => /library/i.test(l)), `Armature's File has Rename… and Save file for a guest (${labels.join(', ')})`);
     await typeName(page, 'Walker');
     t.eq(await nameText(page), 'Walker', 'tapping the name renames the armature');
-    await page.waitForTimeout(1200);
+    // Written soon after, and later on a slow page: the reload waits for the record, not for a time.
+    for (let i = 0; i < 80 && (await armatureRec(page))?.name !== 'Walker'; i++) await page.waitForTimeout(250);
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => !!window.__armature, null, { timeout: 90_000 });
     t.eq(await settles(page, nameText, 'Walker'), 'Walker', 'the name is kept through a reload');

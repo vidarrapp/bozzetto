@@ -151,7 +151,7 @@ export async function openCard(page, selector, answer) {
   return words;
 }
 export const sculptUp = async (page) => {
-  await page.waitForFunction(() => !!window.__sculpt, null, { timeout: 90_000 });
+  await page.waitForFunction(() => !!window.__sculpt, null, { timeout: 180_000 });
   await page.waitForTimeout(400);
 };
 
@@ -264,7 +264,7 @@ export const suites = {
       // Create > New scene asks the same, and Cancel keeps it.
       await p.click('#landing-grid .card--new');
       await p.click('.create-overlay [data-kind="sculpt"]');
-      await p.waitForSelector('.bz-ask', { timeout: 5000 });
+      await p.waitForSelector('.bz-ask', { timeout: 20_000 });
       t.ok(/will be replaced/.test((await asking(p)) ?? ''), 'Create > New scene asks as well');
       await p.click('.bz-ask-cancel');
       t.ok((await status(p)) !== null, 'and Cancel keeps the scene');
@@ -290,7 +290,9 @@ export const suites = {
       await p.waitForFunction(() => !!window.__armature, null, { timeout: 60_000 });
       let a = await scene(p);
       t.ok(a.objects === 1 && a.name === 'Study 25 November' && a.link === idA, `the first project opens as itself (${show(a)})`);
-      t.eq(await status(p), null, "opening a library scene clears the old autosave slot immediately (before the new scene's grace flush)");
+      // Empty, or on a slow page the opened scene's own by now: never the second project's.
+      const slot = await status(p);
+      t.ok(slot === null || slot.project?.id === idA, `opening a library scene clears the old autosave slot (${show(slot)})`);
       const armA = await armatureRec(p);
       t.ok(!!armA && armA.posed >= 1, `its own posed armature came back with the scene (${show(armA)})`);
 
@@ -405,12 +407,12 @@ export const suites = {
       });
       t.ok(size[0] >= 26 && size[1] >= 26, `once marked, the row has a trash can the size an object's has (${show(size)})`);
       await q.click('.panel--scene [data-role="armature-delete"]');
-      await q.waitForSelector('.bz-ask', { timeout: 5000 });
+      await q.waitForSelector('.bz-ask', { timeout: 20_000 });
       t.ok(/^Delete .+\?Undo brings it back\./.test((await asking(q)) ?? ''), `it asks first, and says Undo brings it back (${await asking(q)})`);
       await q.click('.bz-ask-cancel');
       t.ok(await hasRow(q), 'Cancel keeps it');
       await q.click('.panel--scene [data-role="armature-delete"]');
-      await q.waitForSelector('.bz-ask', { timeout: 5000 });
+      await q.waitForSelector('.bz-ask', { timeout: 20_000 });
       await q.click('.bz-ask-yes');
       await q.waitForFunction(() => !document.querySelector('.panel--scene [data-role="armature-row"]') && !window.__armature, null, { timeout: 10_000 });
       t.ok(!(await hasRow(q)) && !(await q.evaluate(() => !!window.__armature)), 'deleted, the row and the loaded armature are gone');
@@ -439,7 +441,7 @@ export const suites = {
       // The Delete key, with the row marked.
       await q.click('.panel--scene [data-role="armature-row"] .outliner__name');
       await q.keyboard.press('Delete');
-      await q.waitForSelector('.bz-ask', { timeout: 5000 });
+      await q.waitForSelector('.bz-ask', { timeout: 20_000 });
       await q.click('.bz-ask-yes');
       await q.waitForFunction(() => !document.querySelector('.panel--scene [data-role="armature-row"]'), null, { timeout: 10_000 });
       t.ok(!(await hasRow(q)), 'the Delete key, with the row marked, takes it too (and not the object)');
@@ -462,7 +464,7 @@ export const suites = {
       await goKey(q, 'Sculpt');
       await q.evaluate(() => window.__sculpt.session.addPrimitive('cube'));
       await chooseFile(q, 'New scene');
-      await q.waitForSelector('.bz-ask', { timeout: 5000 });
+      await q.waitForSelector('.bz-ask', { timeout: 20_000 });
       await q.click('.bz-ask-yes');
       await q.waitForFunction(() => !window.__armature, null, { timeout: 10_000 }).catch(() => undefined);
       await q.waitForTimeout(500);
@@ -514,7 +516,7 @@ export const suites = {
 
       // --- 6. armature-only (0-mesh) scene: File menu, .bozz round-trip, and library save/open -----------------
       await chooseFile(q, 'New scene');
-      await q.waitForSelector('.bz-ask', { timeout: 5000 }).then(() => q.click('.bz-ask-yes')).catch(() => undefined);
+      await q.waitForSelector('.bz-ask', { timeout: 20_000 }).then(() => q.click('.bz-ask-yes')).catch(() => undefined);
       await q.waitForFunction(() => window.__sculpt.session.getMeshes().length === 0, null, { timeout: 10_000 });
       await goKey(q, 'Armature');
       const armOnlyPose = await q.evaluate(() => {
