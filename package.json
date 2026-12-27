@@ -28,7 +28,7 @@
     "e2e:build": "npm run build:test && node tests/e2e/run.mjs"
   },
   "dependencies": {
-    "@simplewebauthn/browser": "14.0.0",
+    "@simplewebauthn/browser": "14.2.0",
     "@simplewebauthn/server": "14.1.0",
     "client-zip": "2.6.0",
     "gifenc": "^1.0.3",
